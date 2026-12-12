@@ -68,8 +68,9 @@ summary b{white-space:nowrap}
 </div>
 <div id="s"></div>
 <div id="o"></div>
-<div class="bar"><button id="go">Filtrele</button></div>
+<div class="bar"><button id="go" type="button">Filtrele</button></div>
 <script>
+(function(){
 var hosts=["api.bybit.com","api.bytick.com"];
 var $=function(id){return document.getElementById(id)};
 
@@ -131,11 +132,11 @@ function cell(text,cls){
   return s;
 }
 
-// k: kronolojik (en eski başta, son mum sonda)
 function needleDown(k){
   var peak=0,drop=0,low=0;
   k.forEach(function(c){
     var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
+    if(!isFinite(o)||!isFinite(h)||!isFinite(l)||!isFinite(cl))return;
     peak=Math.max(peak,cl<o?h:o);
     if(peak>0){
       var d=(peak-l)/peak*100;
@@ -144,26 +145,28 @@ function needleDown(k){
     peak=Math.max(peak,h);
   });
   var last=Number(k[k.length-1][4]);
-  return {move:drop,back:low>0?(last-low)/low*100:0,dir:"down"};
+  return {move:drop,back:low>0&&isFinite(last)?(last-low)/low*100:0,dir:"down"};
 }
 
 function needleUp(k){
-  var trough=Infinity,spike=0,high=0;
+  var trough=0,hasTrough=false,spike=0,high=0;
   k.forEach(function(c){
     var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
+    if(!isFinite(o)||!isFinite(h)||!isFinite(l)||!isFinite(cl))return;
     var base=cl>o?l:o;
-    trough=Math.min(trough,base);
-    if(isFinite(trough)&&trough>0){
+    if(base>0){trough=!hasTrough?base:Math.min(trough,base);hasTrough=true}
+    if(hasTrough&&trough>0){
       var u=(h-trough)/trough*100;
       if(u>spike){spike=u;high=h}
     }
-    trough=Math.min(trough,l);
+    if(l>0){trough=!hasTrough?l:Math.min(trough,l);hasTrough=true}
   });
   var last=Number(k[k.length-1][4]);
-  return {move:spike,back:high>0?(high-last)/high*100:0,dir:"up"};
+  return {move:spike,back:high>0&&isFinite(last)?(high-last)/high*100:0,dir:"up"};
 }
 
 function needle(k,way){
+  if(!k||!k.length)return {move:0,back:0,dir:"down"};
   var d=needleDown(k),u=needleUp(k);
   if(way==="down")return d;
   if(way==="up")return u;
@@ -172,14 +175,14 @@ function needle(k,way){
 
 function volumeSpike(rawList,len,mult,closedOnly){
   var list=closedOnly?rawList.slice(1):rawList;
-  if(list.length<len+1)return null;
+  if(!list||list.length<len+1)return null;
   var cur=Number(list[0][6])||Number(list[0][5]);
   var sum=0;
   for(var i=1;i<=len;i++){
     sum+=Number(list[i][6])||Number(list[i][5]);
   }
   var avg=sum/len;
-  if(avg<=0)return null;
+  if(!isFinite(cur)||!isFinite(avg)||avg<=0)return null;
   var ratio=cur/avg;
   var isBull=Number(list[0][4])>=Number(list[0][1]);
   return {ratio:ratio,pass:ratio>=mult,isBull:isBull};
@@ -226,8 +229,9 @@ function divergence(k,bull,maxAge,useMfi){
     var a=piv[p],gap=b-a;
     if(gap<5)continue;
     if(gap>60)break;
-    var between=price.slice(a+1,b);
-    if(Math.min.apply(null,between)<price[a])continue;
+    var minMid=Infinity;
+    for(var kIdx=a+1;kIdx<b;kIdx++)if(price[kIdx]<minMid)minMid=price[kIdx];
+    if(minMid<price[a])continue;
     if(price[b]<price[a]&&r[a]!==null&&sign*(r[b]-r[a])>0&&(!m||(m[a]!==null&&sign*(m[b]-m[a])>0)))
       return {age:age,gap:gap,r1:r[a],r2:r[b]};
   }
@@ -252,19 +256,19 @@ function hints(){
   var h={vol:"≥ "+$("min").value+"M $",sp:"≤ %"+$("sp").value,oi:"≥ "+$("oi").value+"M $",
     vp:vpHint,nd:ndHint,rsi:rsiHint,
     dv:t("dvtf")+", "+t("dvway")+($("mfiOn").checked?", MFI":"")};
-  Object.keys(h).forEach(function(k){$("h_"+k).textContent=h[k]});
+  Object.keys(h).forEach(function(k){if($("h_"+k))$("h_"+k).textContent=h[k]});
 }
 function paint(){hints();document.querySelectorAll(".card").forEach(function(c){c.classList.toggle("off",!c.querySelector(".on").checked)})}
 function save(){
   var v={};
-  fields.forEach(function(f){var e=$(f);v[f]=e.type==="checkbox"?e.checked:e.value});
-  try{localStorage.setItem("ayar_v4",JSON.stringify({v:v,order2:order()}))}catch(e){}
+  fields.forEach(function(f){var e=$(f);if(e)v[f]=e.type==="checkbox"?e.checked:e.value});
+  try{localStorage.setItem("ayar_v5",JSON.stringify({v:v,order2:order()}))}catch(e){}
 }
 function load(){
   try{
-    var a=JSON.parse(localStorage.getItem("ayar_v4"));
+    var a=JSON.parse(localStorage.getItem("ayar_v5"));
     if(!a)return;
-    fields.forEach(function(f){var e=$(f);if(a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
+    fields.forEach(function(f){var e=$(f);if(!e||!a.v||a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
     (a.order2||[]).forEach(function(id){var c=document.querySelector('.card[data-id="'+id+'"]');if(c)$("cards").appendChild(c)});
   }catch(e){}
 }
@@ -302,7 +306,7 @@ async function candles(x,interval,limit){
   var key=x.symbol+"|"+interval+"|"+limit;
   if(!cache[key]){
     var r=await get("/v5/market/kline?category=linear&interval="+interval+"&limit="+limit+"&symbol="+encodeURIComponent(x.symbol));
-    cache[key]=r.list;
+    cache[key]=r.list||[];
   }
   return cache[key];
 }
@@ -413,10 +417,4 @@ $("go").onclick=async function(){
   $("o").textContent="";
   try{
     var coins=await coinSet();
-    var list=(await get("/v5/market/tickers?category=linear")).list.filter(function(x){return coins[x.symbol]&&x.symbol.endsWith("USDT")});
-    list.forEach(function(x){x.tags={}});
-    list.sort(function(a,b){return Number(b.turnover24h)-Number(a.turnover24h)});
-    var log=["Toplam: "+list.length+" coin"];
-    var ids=order().filter(function(id){return $("on_"+id).checked});
-    for(var i=0;i<ids.length;i++){
-  
+    var list=
