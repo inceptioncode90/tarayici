@@ -48,8 +48,13 @@ summary b{white-space:nowrap}
 <label>Ortalama mum sayısı<input id="volLen" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Sadece kapanmış mum</label>
 </div></details></div>
-<div class="card" data-id="nd"><span class="handle">☰</span><input type="checkbox" class="on" id="on_nd" aria-label="İğne (sert düşüş)">
-<details><summary><b>İğne (sert düşüş)</b><span class="hint" id="h_nd"></span></summary><div class="body"><label>Son kaç dakika<input id="nm" type="number" inputmode="decimal" value="3"></label><label>En az düşüş (%)<input id="nd" type="number" inputmode="decimal" value="1.5" step="0.1"></label></div></details></div>
+<div class="card" data-id="nd"><span class="handle">☰</span><input type="checkbox" class="on" id="on_nd" aria-label="İğne">
+<details><summary><b>İğne</b><span class="hint" id="h_nd"></span></summary><div class="body">
+<label>Yön<select id="ndWay"><option value="down" selected>Aşağı iğne</option><option value="up">Yukarı iğne</option><option value="both">İkisi de</option></select></label>
+<label>Son kaç dakika<input id="nm" type="number" inputmode="decimal" value="3"></label>
+<label>En az hareket (%)<input id="nd" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
+<label>Min. geri dönüş (%)<input id="ndBack" type="number" inputmode="decimal" value="0" step="0.1"></label>
+</div></details></div>
 <div class="card" data-id="rsi"><span class="handle">☰</span><input type="checkbox" class="on" id="on_rsi" aria-label="RSI" checked>
 <details><summary><b>RSI</b><span class="hint" id="h_rsi"></span></summary><div class="body">
 <label>Zaman dilimi<select id="tf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15" selected>15 dk</option><option value="30">30 dk</option><option value="60">1 saat</option><option value="240">4 saat</option><option value="D">1 gün</option></select></label>
@@ -126,17 +131,43 @@ function cell(text,cls){
   return s;
 }
 
-function needle(k){
+// k: kronolojik (en eski başta, son mum sonda)
+function needleDown(k){
   var peak=0,drop=0,low=0;
   k.forEach(function(c){
     var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
     peak=Math.max(peak,cl<o?h:o);
-    var d=(peak-l)/peak*100;
-    if(d>drop){drop=d;low=l}
+    if(peak>0){
+      var d=(peak-l)/peak*100;
+      if(d>drop){drop=d;low=l}
+    }
     peak=Math.max(peak,h);
   });
   var last=Number(k[k.length-1][4]);
-  return {drop:drop,back:low>0?(last-low)/low*100:0};
+  return {move:drop,back:low>0?(last-low)/low*100:0,dir:"down"};
+}
+
+function needleUp(k){
+  var trough=Infinity,spike=0,high=0;
+  k.forEach(function(c){
+    var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
+    var base=cl>o?l:o;
+    trough=Math.min(trough,base);
+    if(isFinite(trough)&&trough>0){
+      var u=(h-trough)/trough*100;
+      if(u>spike){spike=u;high=h}
+    }
+    trough=Math.min(trough,l);
+  });
+  var last=Number(k[k.length-1][4]);
+  return {move:spike,back:high>0?(high-last)/high*100:0,dir:"up"};
+}
+
+function needle(k,way){
+  var d=needleDown(k),u=needleUp(k);
+  if(way==="down")return d;
+  if(way==="up")return u;
+  return u.move>d.move?u:d;
 }
 
 function volumeSpike(rawList,len,mult,closedOnly){
@@ -209,15 +240,17 @@ function num(id,def){
   return raw===""||!isFinite(v)?def:v;
 }
 
-var fields=["tf","rsiMode","rsiVal","voltf","volMult","volLen","volClosed","dvtf","min","sp","oi","nm","nd","dvway","da","mfiOn","on_vol","on_sp","on_oi","on_vp","on_rsi","on_nd","on_dv"];
+var fields=["tf","rsiMode","rsiVal","voltf","volMult","volLen","volClosed","dvtf","min","sp","oi","ndWay","nm","nd","ndBack","dvway","da","mfiOn","on_vol","on_sp","on_oi","on_vp","on_rsi","on_nd","on_dv"];
 function order(){return Array.prototype.map.call(document.querySelectorAll(".card"),function(c){return c.dataset.id})}
 function hints(){
   var t=function(id){var e=$(id);return e.options[e.selectedIndex].text};
   var rm=$("rsiMode").value,rv=$("rsiVal").value;
   var rsiHint=t("tf")+(rm==="lt"?" < "+rv:rm==="gt"?" > "+rv:"");
   var vpHint=t("voltf")+", ≥ "+$("volMult").value+"x ("+$("volLen").value+"m)"+($("volClosed").checked?", kap.":"");
+  var nb=num("ndBack",0);
+  var ndHint=t("ndWay")+", "+$("nm").value+" dk, ≥ %"+$("nd").value+(nb>0?", dönüş ≥ %"+nb:"");
   var h={vol:"≥ "+$("min").value+"M $",sp:"≤ %"+$("sp").value,oi:"≥ "+$("oi").value+"M $",
-    vp:vpHint,nd:$("nm").value+" dk, ≥ %"+$("nd").value,rsi:rsiHint,
+    vp:vpHint,nd:ndHint,rsi:rsiHint,
     dv:t("dvtf")+", "+t("dvway")+($("mfiOn").checked?", MFI":"")};
   Object.keys(h).forEach(function(k){$("h_"+k).textContent=h[k]});
 }
@@ -225,11 +258,11 @@ function paint(){hints();document.querySelectorAll(".card").forEach(function(c){
 function save(){
   var v={};
   fields.forEach(function(f){var e=$(f);v[f]=e.type==="checkbox"?e.checked:e.value});
-  try{localStorage.setItem("ayar_v3",JSON.stringify({v:v,order2:order()}))}catch(e){}
+  try{localStorage.setItem("ayar_v4",JSON.stringify({v:v,order2:order()}))}catch(e){}
 }
 function load(){
   try{
-    var a=JSON.parse(localStorage.getItem("ayar_v3"));
+    var a=JSON.parse(localStorage.getItem("ayar_v4"));
     if(!a)return;
     fields.forEach(function(f){var e=$(f);if(a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
     (a.order2||[]).forEach(function(id){var c=document.querySelector('.card[data-id="'+id+'"]');if(c)$("cards").appendChild(c)});
@@ -323,12 +356,18 @@ var steps={
     return got.sort(function(a,b){return mode==="gt"?b.rsi-a.rsi:a.rsi-b.rsi});
   },
   nd:async function(l){
-    var mins=Math.min(60,Math.max(1,Math.round(num("nm",3)))),min=num("nd",1.5);
+    var way=$("ndWay").value;
+    var mins=Math.min(60,Math.max(1,Math.round(num("nm",3))));
+    var minMove=num("nd",1.5);
+    var minBack=Math.max(0,num("ndBack",0));
     var got=await scan(l,"İğne aranıyor",async function(x){
-      var n=needle((await candles(x,"1",mins+1)).slice().reverse());
-      if(n.drop<min)return false;
-      x.drop=n.drop;
-      x.tags.nd=["Düşüş "+n.drop.toFixed(2)+"% / dipten +"+n.back.toFixed(2)+"%","down"];
+      var n=needle((await candles(x,"1",mins+1)).slice().reverse(),way);
+      if(n.move<minMove||n.back<minBack)return false;
+      x.drop=n.move;
+      var label=n.dir==="up"
+        ? "▲ Yukarı +"+n.move.toFixed(2)+"% / çekilme -"+n.back.toFixed(2)+"%"
+        : "▼ Aşağı -"+n.move.toFixed(2)+"% / dönüş +"+n.back.toFixed(2)+"%";
+      x.tags.nd=[label,n.dir==="up"?"up":"down"];
       return true;
     });
     return got.sort(function(a,b){return b.drop-a.drop});
@@ -380,33 +419,4 @@ $("go").onclick=async function(){
     var log=["Toplam: "+list.length+" coin"];
     var ids=order().filter(function(id){return $("on_"+id).checked});
     for(var i=0;i<ids.length;i++){
-      var before=list.length;
-      list=await steps[ids[i]](list);
-      log.push((i+1)+". "+names[ids[i]]+": "+before+" → "+list.length);
-    }
-    list=finalSort(list,ids);
-    if(failed)log.push(failed+" istekte veri alınamadı ("+failList.join(" | ")+")");
-    log.push(new Date().toLocaleTimeString("tr-TR"));
-    $("s").textContent=log.join("\n");
-    list.forEach(function(x){
-      var d=document.createElement("div");
-      d.className="r";
-      var p=Number(x.price24hPcnt)*100,v=spread(x);
-      var top=document.createElement("div"),tags=document.createElement("div"),info=document.createElement("div");
-      top.className="line";tags.className="tags";info.className="sm";
-      var name=document.createElement("b");name.textContent=x.symbol;
-      top.appendChild(name);
-      top.appendChild(cell(p.toFixed(2)+"%",p>=0?"up":"down"));
-      ids.forEach(function(id){if(x.tags[id])tags.appendChild(cell(x.tags[id][0],x.tags[id][1]))});
-      info.textContent="Hacim "+(Number(x.turnover24h)/1e6).toFixed(1)+"M · Spread "+(v===null?"-":v.toFixed(3)+"%")+" · AP "+(Number(x.openInterestValue)/1e6).toFixed(1)+"M";
-      d.appendChild(top);d.appendChild(tags);d.appendChild(info);
-      $("o").appendChild(d);
-    });
-  }catch(e){
-    $("s").textContent="Veri alınamadı. "+e.message;
-  }
-  $("go").disabled=false;
-};
-</script>
-</body>
-</html>
+  
