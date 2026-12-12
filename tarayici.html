@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bybit Vadeli Tarayıcı</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 76px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 6px;display:flex;justify-content:space-between;align-items:baseline}h1 small{font-size:11px;color:#789;font-weight:normal}
+input,select,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
+label{display:block;font-size:12px;color:#9ab}
+.card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
+.card.drag{border-color:#2a8;background:#1d3040}
+.card.off{opacity:.5}
+.handle{position:absolute;left:0;top:0;width:36px;height:40px;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;font-size:18px;cursor:grab;color:#9ab;z-index:1}
+.on{position:absolute;right:10px;top:10px;z-index:1}
+summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padding:0 40px 0 36px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary b{white-space:nowrap}
+.hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.body{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}
+.check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420ee;border-top:1px solid #2a3a55;padding:8px}
+#go{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled{opacity:.6}
+#s{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+.r{padding:6px 2px;border-bottom:1px solid #234}
+.line{display:flex;justify-content:space-between;gap:8px}.line b{font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px}
+.rsi{font-weight:bold}.sm{font-size:11px;color:#789}.up{color:#3c8}.down{color:#e66}
+</style>
+</head>
+<body>
+<h1>Vadeli Tarayıcı<small>☰ ile sırala</small></h1>
+<div id="cards">
+<div class="card" data-id="vol"><span class="handle">☰</span><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
+<details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>En az 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
+<div class="card" data-id="sp"><span class="handle">☰</span><input type="checkbox" class="on" id="on_sp" aria-label="Spread" checked>
+<details><summary><b>Spread</b><span class="hint" id="h_sp"></span></summary><div class="body"><label>En fazla spread (%)<input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01"></label></div></details></div>
+<div class="card" data-id="oi"><span class="handle">☰</span><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
+<details><summary><b>Açık pozisyon</b><span class="hint" id="h_oi"></span></summary><div class="body"><label>En az (M$)<input id="oi" type="number" inputmode="decimal" value="2"></label></div></details></div>
+<div class="card" data-id="nd"><span class="handle">☰</span><input type="checkbox" class="on" id="on_nd" aria-label="İğne (sert düşüş)">
+<details><summary><b>İğne (sert düşüş)</b><span class="hint" id="h_nd"></span></summary><div class="body"><label>Son kaç dakika<input id="nm" type="number" inputmode="decimal" value="3"></label><label>En az düşüş (%)<input id="nd" type="number" inputmode="decimal" value="1.5" step="0.1"></label></div></details></div>
+<div class="card" data-id="rsi"><span class="handle">☰</span><input type="checkbox" class="on" id="on_rsi" aria-label="RSI" checked>
+<details><summary><b>RSI</b><span class="hint" id="h_rsi"></span></summary><div class="body"><label>Zaman dilimi<select id="tf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15" selected>15 dk</option><option value="30">30 dk</option><option value="60">1 saat</option><option value="240">4 saat</option><option value="D">1 gün</option></select></label></div></details></div>
+<div class="card" data-id="dv"><span class="handle">☰</span><input type="checkbox" class="on" id="on_dv" aria-label="Uyumsuzluk">
+<details><summary><b>Uyumsuzluk</b><span class="hint" id="h_dv"></span></summary><div class="body"><label>Zaman dilimi<select id="dvtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15" selected>15 dk</option><option value="30">30 dk</option><option value="60">1 saat</option><option value="240">4 saat</option><option value="D">1 gün</option></select></label>
+<label>Tip<select id="dvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
+<label>En fazla kaç mum önce<input id="da" type="number" inputmode="decimal" value="10"></label><label class="check"><input id="mfiOn" type="checkbox"> MFI de onaylasın</label></div></details></div>
+</div>
+<div id="s"></div>
+<div id="o"></div>
+<div class="bar"><button id="go">Filtrele</button></div>
+<script>
+var hosts=["api.bybit.com","api.bytick.com"];
+var $=function(id){return document.getElementById(id)};
+
+async function get(path){
+  var last="";
+  for(var i=0;i<hosts.length;i++){
+    var t;
+    var limit=new Promise(function(_,no){t=setTimeout(function(){no(new Error("zaman aşımı"))},10000)});
+    try{
+      var res=await Promise.race([fetch("https://"+hosts[i]+path),limit]);
+      if(!res.ok)throw new Error("HTTP "+res.status);
+      var j=await Promise.race([res.json(),limit]);
+      if(j.retCode!==0)throw new Error(j.retMsg);
+      return j.result;
+    }catch(e){last+=hosts[i]+": "+e.message+". "}
+    finally{clearTimeout(t)}
+  }
+  throw new Error(last);
+}
+
+var notCoin=["stock","commodity","forex","etf","xstocks","mstocks"];
+
+async function coinSet(){
+  var set={},cursor="",seen={};
+  do{
+    seen[cursor]=true;
+    var r=await get("/v5/market/instruments-info?category=linear&limit=1000"+(cursor?"&cursor="+encodeURIComponent(cursor):""));
+    r.list.forEach(function(x){
+      if(x.contractType==="LinearPerpetual"&&notCoin.indexOf(String(x.symbolType||"").toLowerCase())<0)set[x.symbol]=true;
+    });
+    cursor=r.nextPageCursor||"";
+  }while(cursor&&!seen[cursor]);
+  return set;
+}
+
+function spread(x){
+  var bid=Number(x.bid1Price),ask=Number(x.ask1Price);
+  return bid>0&&ask>=bid?(ask-bid)/((ask+bid)/2)*100:null;
+}
+
+function rsi(closes,n){
+  if(closes.length<=n)return null;
+  var g=0,l=0,i,d;
+  for(i=1;i<=n;i++){d=closes[i]-closes[i-1];if(d>0)g+=d;else l-=d}
+  g/=n;l/=n;
+  for(i=n+1;i<closes.length;i++){
+    d=closes[i]-closes[i-1];
+    g=(g*(n-1)+Math.max(d,0))/n;
+    l=(l*(n-1)+Math.max(-d,0))/n;
+  }
+  if(l===0)return g===0?50:100;
+  return 100-100/(1+g/l);
+}
+
+function cell(text,cls){
+  var s=document.createElement("span");
+  s.textContent=text;
+  if(cls)s.className=cls;
+  return s;
+}
+
+// en derin düşüş: önceki tepeden sonraki dibe (yükseliş düşüş sayılmaz)
+function needle(k){
+  var peak=0,drop=0,low=0;
+  k.forEach(function(c){
+    var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
+    peak=Math.max(peak,cl<o?h:o);
+    var d=(peak-l)/peak*100;
+    if(d>drop){drop=d;low=l}
+    peak=Math.max(peak,h);
+  });
+  var last=Number(k[k.length-1][4]);
+  return {drop:drop,back:low>0?(last-low)/low*100:0};
+}
+
+function rsiSeries(c,n){
+  var out=c.map(function(){return null}),g=0,l=0;
+  for(var i=1;i<c.length;i++){
+    var d=c[i]-c[i-1],up=Math.max(d,0),dn=Math.max(-d,0);
+    if(i<=n){g+=up/n;l+=dn/n}else{g=(g*(n-1)+up)/n;l=(l*(n-1)+dn)/n}
+    if(i>=n)out[i]=l===0?(g===0?50:100):100-100/(1+g/l);
+  }
+  return out;
+}
+
+function mfiSeries(k,n){
+  var tp=k.map(function(x){return (x.h+x.l+x.c)/3});
+  return k.map(function(_,i){
+    if(i<n)return null;
+    var p=0,m=0;
+    for(var j=i-n+1;j<=i;j++){
+      var f=tp[j]*k[j].v;
+      if(tp[j]>tp[j-1])p+=f;else if(tp[j]<tp[j-1])m+=f;
+    }
+    return m===0?(p===0?50:100):100-100/(1+p/m);
+  });
+}
+
+// dip: fiyat daha düşük dip, gösterge daha yüksek dip (tepe için tersi)
+function divergence(k,bull,maxAge,useMfi){
+  var W=3,sign=bull?1:-1;
+  var price=k.map(function(x){return sign*(bull?x.l:x.h)});
+  var piv=[];
+  for(var i=W;i<k.length-W;i++){
+    var ok=true;
+    for(var j=1;j<=W;j++)if(price[i]>=price[i-j]||price[i]>price[i+j])ok=false;
+    if(ok)piv.push(i);
+  }
+  if(!piv.length)return null;
+  var b=piv[piv.length-1],age=k.length-1-b;
+  if(age>maxAge)return null;
+  for(var t=b+1;t<k.length;t++)if(price[t]<price[b])return null;
+  var r=rsiSeries(k.map(function(x){return x.c}),14),m=useMfi?mfiSeries(k,14):null;
+  for(var p=piv.length-2;p>=0;p--){
+    var a=piv[p],gap=b-a;
+    if(gap<5)continue;
+    if(gap>60)break;
+    var between=price.slice(a+1,b);
+    if(Math.min.apply(null,between)<price[a])continue;
+    if(price[b]<price[a]&&r[a]!==null&&sign*(r[b]-r[a])>0&&(!m||(m[a]!==null&&sign*(m[b]-m[a])>0)))
+      return {age:age,gap:gap,r1:r[a],r2:r[b]};
+  }
+  return null;
+}
+
+
+function num(id,def){
+  var raw=String($(id).value).replace(",",".");
+  var v=Number(raw);
+  return raw===""||!isFinite(v)?def:v;
+}
+
+// ayarları ve filtre sırasını sakla
+var fields=["tf","dvtf","min","sp","oi","nm","nd","dvway","da","mfiOn","on_vol","on_sp","on_oi","on_rsi","on_nd","on_dv"];
+function order(){return Array.prototype.map.call(document.querySelectorAll(".card"),function(c){return c.dataset.id})}
+function hints(){
+  var t=function(id){var e=$(id);return e.options[e.selectedIndex].text};
+  var h={vol:"≥ "+$("min").value+"M $",sp:"≤ %"+$("sp").value,oi:"≥ "+$("oi").value+"M $",
+    nd:$("nm").value+" dk, ≥ %"+$("nd").value,rsi:t("tf"),dv:t("dvtf")+", "+t("dvway")+($("mfiOn").checked?", MFI":"")};
+  Object.keys(h).forEach(function(k){$("h_"+k).textContent=h[k]});
+}
+function paint(){hints();document.querySelectorAll(".card").forEach(function(c){c.classList.toggle("off",!c.querySelector(".on").checked)})}
+function save(){
+  var v={};
+  fields.forEach(function(f){var e=$(f);v[f]=e.type==="checkbox"?e.checked:e.value});
+  try{localStorage.setItem("ayar",JSON.stringify({v:v,order2:order()}))}catch(e){}
+}
+function load(){
+  try{
+    var a=JSON.parse(localStorage.getItem("ayar"));
+    if(!a)return;
+    fields.forEach(function(f){var e=$(f);if(a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
+    (a.order2||[]).forEach(function(id){var c=document.querySelector('.card[data-id="'+id+'"]');if(c)$("cards").appendChild(c)});
+  }catch(e){}
+}
+load();paint();
+document.addEventListener("change",function(){paint();save()});
+
+// sürükle bırak (dokunmatik ve fare)
+document.querySelectorAll(".handle").forEach(function(h){
+  var card=h.closest(".card");
+  h.addEventListener("pointerdown",function(e){
+    e.preventDefault();
+    card.classList.add("drag");
+    function move(ev){
+      var others=Array.prototype.filter.call($("cards").children,function(c){return c!==card});
+      var next=others.find(function(c){var r=c.getBoundingClientRect();return ev.clientY<r.top+r.height/2});
+      if(next){if(card.nextElementSibling!==next)$("cards").insertBefore(card,next)}
+      else if($("cards").lastElementChild!==card)$("cards").appendChild(card);
+      if(ev.clientY<60)window.scrollBy(0,-12);
+      if(ev.clientY>window.innerHeight-60)window.scrollBy(0,12);
+    }
+    function end(){
+      card.classList.remove("drag");
+      window.removeEventListener("pointermove",move);
+      window.removeEventListener("pointerup",end);
+      window.removeEventListener("pointercancel",end);
+      save();
+    }
+    window.addEventListener("pointermove",move);
+    window.addEventListener("pointerup",end);
+    window.addEventListener("pointercancel",end);
+  });
+});
+
+var cache={},failed=0;
+async function candles(x,interval,limit){
+  var key=x.symbol+"|"+interval+"|"+limit;
+  if(!cache[key]){
+    var r=await get("/v5/market/kline?category=linear&interval="+interval+"&limit="+limit+"&symbol="+encodeURIComponent(x.symbol));
+    cache[key]=r.list; // en yeni mum başta
+  }
+  return cache[key];
+}
+
+async function scan(list,title,fn){
+  var keep=[],done=0;
+  for(var i=0;i<list.length;i+=8){
+    var res=await Promise.all(list.slice(i,i+8).map(async function(x){
+      var ok=false;
+      try{ok=await fn(x)}catch(e){failed++}
+      $("s").textContent=title+" "+(++done)+"/"+list.length;
+      return ok?x:null;
+    }));
+    res.forEach(function(x){if(x)keep.push(x)});
+  }
+  return keep;
+}
+
+var names={vol:"Hacim",sp:"Spread",oi:"Açık pozisyon",rsi:"RSI",nd:"İğne",dv:"Uyumsuzluk"};
+var steps={
+  vol:async function(l){var m=num("min",10);return l.filter(function(x){return Number(x.turnover24h)>=m*1e6})},
+  sp:async function(l){var m=num("sp",0.1);return l.filter(function(x){var v=spread(x);return v!==null&&v<=m+1e-9})},
+  oi:async function(l){var m=num("oi",2);return l.filter(function(x){return Number(x.openInterestValue)>=m*1e6})},
+  rsi:async function(l){
+    var tf=$("tf").value;
+    var got=await scan(l,"RSI hesaplanıyor",async function(x){
+      var k=await candles(x,tf,200);
+      x.rsi=rsi(k.map(function(c){return Number(c[4])}).reverse(),14);
+      if(x.rsi===null)return false;
+      x.tags.rsi=["RSI "+x.rsi.toFixed(1),"rsi"];
+      return true;
+    });
+    return got.sort(function(a,b){return a.rsi-b.rsi});
+  },
+  nd:async function(l){
+    var mins=Math.min(60,Math.max(1,Math.round(num("nm",3)))),min=num("nd",1.5);
+    var got=await scan(l,"İğne aranıyor",async function(x){
+      var n=needle((await candles(x,"1",mins+1)).slice().reverse());
+      if(n.drop<min)return false;
+      x.drop=n.drop;
+      x.tags.nd=["Düşüş "+n.drop.toFixed(2)+"% / dipten +"+n.back.toFixed(2)+"%","down"];
+      return true;
+    });
+    return got.sort(function(a,b){return b.drop-a.drop});
+  },
+  dv:async function(l){
+    var tf=$("dvtf").value,way=$("dvway").value,useMfi=$("mfiOn").checked;
+    var maxAge=Math.min(50,Math.max(3,Math.round(num("da",10))));
+    var got=await scan(l,"Uyumsuzluk aranıyor",async function(x){
+      // ilk satır kapanmamış mum, hesaba katılmaz
+      var k=(await candles(x,tf,200)).slice(1).reverse().map(function(c){return {h:Number(c[2]),l:Number(c[3]),c:Number(c[4]),v:Number(c[5])}});
+      var text=[],age=1e9,cls="";
+      [true,false].forEach(function(bull){
+        if(way!=="both"&&way!==(bull?"bull":"bear"))return;
+        var d=divergence(k,bull,maxAge,useMfi);
+        if(!d)return;
+        text.push((bull?"Pozitif (dip) ▲":"Negatif (tepe) ▼")+(useMfi?" RSI+MFI":"")+", "+d.age+" mum önce");
+        age=Math.min(age,d.age);cls=bull?"up":"down";
+      });
+      if(!text.length)return false;
+      x.age=age;
+      x.tags.dv=[text.join(" | "),text.length>1?"rsi":cls];
+      return true;
+    });
+    return got.sort(function(a,b){return a.age-b.age});
+  }
+};
+
+// sonuç sırası: en üstteki açık mum filtresinin ölçüsü, yoksa hacim
+function finalSort(list,ids){
+  var first=ids.find(function(id){return id==="rsi"||id==="nd"||id==="dv"});
+  return list.sort(function(a,b){
+    if(first==="rsi")return a.rsi-b.rsi;
+    if(first==="nd")return b.drop-a.drop;
+    if(first==="dv")return a.age-b.age;
+    return Number(b.turnover24h)-Number(a.turnover24h);
+  });
+}
+
+$("go").onclick=async function(){
+  save();
+  cache={};failed=0;
+  $("go").disabled=true;
+  $("s").textContent="Yükleniyor...";
+  $("o").textContent="";
+  try{
+    var coins=await coinSet();
+    var list=(await get("/v5/market/tickers?category=linear")).list.filter(function(x){return coins[x.symbol]&&x.symbol.endsWith("USDT")});
+    list.forEach(function(x){x.tags={}});
+    list.sort(function(a,b){return Number(b.turnover24h)-Number(a.turnover24h)});
+    var log=["Toplam: "+list.length+" coin"];
+    var ids=order().filter(function(id){return $("on_"+id).checked});
+    for(var i=0;i<ids.length;i++){
+      var before=list.length;
+      list=await steps[ids[i]](list);
+      log.push((i+1)+". "+names[ids[i]]+": "+before+" → "+list.length);
+    }
+    finalSort(list,ids);
+    if(failed)log.push(failed+" istekte veri alınamadı");
+    log.push(new Date().toLocaleTimeString("tr-TR"));
+    $("s").textContent=log.join("\n");
+    list.forEach(function(x){
+      var d=document.createElement("div");
+      d.className="r";
+      var p=Number(x.price24hPcnt)*100,v=spread(x);
+      var top=document.createElement("div"),tags=document.createElement("div"),info=document.createElement("div");
+      top.className="line";tags.className="tags";info.className="sm";
+      var name=document.createElement("b");name.textContent=x.symbol;
+      top.appendChild(name);
+      top.appendChild(cell(p.toFixed(2)+"%",p>=0?"up":"down"));
+      ids.forEach(function(id){if(x.tags[id])tags.appendChild(cell(x.tags[id][0],x.tags[id][1]))});
+      info.textContent="Hacim "+(Number(x.turnover24h)/1e6).toFixed(1)+"M · Spread "+(v===null?"-":v.toFixed(3)+"%")+" · AP "+(Number(x.openInterestValue)/1e6).toFixed(1)+"M";
+      d.appendChild(top);d.appendChild(tags);d.appendChild(info);
+      $("o").appendChild(d);
+    });
+  }catch(e){
+    $("s").textContent="Veri alınamadı. "+e.message;
+  }
+  $("go").disabled=false;
+};
+</script>
+</body>
+</html>
