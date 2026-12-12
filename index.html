@@ -66,64 +66,52 @@ summary b{white-space:nowrap}
 <label>Tip<select id="dvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
 <label>En fazla kaç mum önce<input id="da" type="number" inputmode="decimal" value="10"></label><label class="check"><input id="mfiOn" type="checkbox"> MFI de onaylasın</label></div></details></div>
 </div>
-<div id="s">Hazır — Filtrele butonuna bas.</div>
+<div id="s">JS yükleniyor...</div>
 <div id="o"></div>
 <div class="bar"><button id="go" type="button">Filtrele</button></div>
 <script>
+window.onerror=function(msg,src,line,col){
+  var el=document.getElementById("s");
+  if(el)el.textContent="HATA: "+msg+" (satır "+line+":"+col+")";
+};
+window.addEventListener("unhandledrejection",function(ev){
+  var el=document.getElementById("s");
+  if(el)el.textContent="PROMISE HATA: "+(ev.reason&&ev.reason.message?ev.reason.message:ev.reason);
+});
+
 var hosts=["api.bybit.com","api.bytick.com"];
 var $=function(id){return document.getElementById(id)};
 
-function fetchJson(url){
-  return new Promise(function(resolve,reject){
-    var done=false;
-    var timer=setTimeout(function(){
-      if(!done){done=true;reject(new Error("zaman aşımı"))}
-    },15000);
-    fetch(url).then(function(res){
+async function get(path){
+  var last="";
+  for(var i=0;i<hosts.length;i++){
+    var t;
+    var limit=new Promise(function(_,no){t=setTimeout(function(){no(new Error("zaman aşımı"))},15000)});
+    try{
+      var res=await Promise.race([fetch("https://"+hosts[i]+path),limit]);
       if(!res.ok)throw new Error("HTTP "+res.status);
-      return res.json();
-    }).then(function(j){
-      if(done)return;
-      done=true;clearTimeout(timer);
-      if(j.retCode!==0)reject(new Error(j.retMsg||"API hatası"));
-      else resolve(j.result);
-    }).catch(function(e){
-      if(!done){done=true;clearTimeout(timer);reject(e)}
-    });
-  });
-}
-
-function get(path){
-  var idx=0,errs=[];
-  function next(){
-    if(idx>=hosts.length)return Promise.reject(new Error(errs.join(" | ")));
-    var h=hosts[idx++];
-    return fetchJson("https://"+h+path).catch(function(e){
-      errs.push(h+": "+(e&&e.message?e.message:e));
-      return next();
-    });
+      var j=await Promise.race([res.json(),limit]);
+      if(j.retCode!==0)throw new Error(j.retMsg);
+      return j.result;
+    }catch(e){last+=hosts[i]+": "+e.message+". "}
+    finally{clearTimeout(t)}
   }
-  return next();
+  throw new Error(last);
 }
 
 var notCoin=["stock","commodity","forex","etf","xstocks","mstocks"];
 
-function coinSet(){
-  var set={},seen={};
-  function page(cursor){
-    if(seen[cursor])return Promise.resolve(set);
+async function coinSet(){
+  var set={},cursor="",seen={};
+  do{
     seen[cursor]=true;
-    var q="/v5/market/instruments-info?category=linear&limit=1000"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
-    return get(q).then(function(r){
-      (r.list||[]).forEach(function(x){
-        if(x.contractType==="LinearPerpetual"&&notCoin.indexOf(String(x.symbolType||"").toLowerCase())<0){
-          set[x.symbol]=true;
-        }
-      });
-      return r.nextPageCursor?page(r.nextPageCursor):set;
+    var r=await get("/v5/market/instruments-info?category=linear&limit=1000"+(cursor?"&cursor="+encodeURIComponent(cursor):""));
+    r.list.forEach(function(x){
+      if(x.contractType==="LinearPerpetual"&&notCoin.indexOf(String(x.symbolType||"").toLowerCase())<0)set[x.symbol]=true;
     });
-  }
-  return page("");
+    cursor=r.nextPageCursor||"";
+  }while(cursor&&!seen[cursor]);
+  return set;
 }
 
 function spread(x){
@@ -156,7 +144,6 @@ function needleDown(k){
   var peak=0,drop=0,low=0;
   k.forEach(function(c){
     var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
-    if(!isFinite(o)||!isFinite(h)||!isFinite(l)||!isFinite(cl))return;
     peak=Math.max(peak,cl<o?h:o);
     if(peak>0){
       var d=(peak-l)/peak*100;
@@ -165,14 +152,13 @@ function needleDown(k){
     peak=Math.max(peak,h);
   });
   var last=Number(k[k.length-1][4]);
-  return {move:drop,back:low>0&&isFinite(last)?(last-low)/low*100:0,dir:"down"};
+  return {move:drop,back:low>0?(last-low)/low*100:0,dir:"down"};
 }
 
 function needleUp(k){
   var trough=0,hasTrough=false,spike=0,high=0;
   k.forEach(function(c){
     var o=Number(c[1]),h=Number(c[2]),l=Number(c[3]),cl=Number(c[4]);
-    if(!isFinite(o)||!isFinite(h)||!isFinite(l)||!isFinite(cl))return;
     var base=cl>o?l:o;
     if(base>0){trough=!hasTrough?base:Math.min(trough,base);hasTrough=true}
     if(hasTrough&&trough>0){
@@ -182,11 +168,10 @@ function needleUp(k){
     if(l>0){trough=!hasTrough?l:Math.min(trough,l);hasTrough=true}
   });
   var last=Number(k[k.length-1][4]);
-  return {move:spike,back:high>0&&isFinite(last)?(high-last)/high*100:0,dir:"up"};
+  return {move:spike,back:high>0?(high-last)/high*100:0,dir:"up"};
 }
 
 function needle(k,way){
-  if(!k||!k.length)return {move:0,back:0,dir:"down"};
   var d=needleDown(k),u=needleUp(k);
   if(way==="down")return d;
   if(way==="up")return u;
@@ -195,14 +180,14 @@ function needle(k,way){
 
 function volumeSpike(rawList,len,mult,closedOnly){
   var list=closedOnly?rawList.slice(1):rawList;
-  if(!list||list.length<len+1)return null;
+  if(list.length<len+1)return null;
   var cur=Number(list[0][6])||Number(list[0][5]);
   var sum=0;
   for(var i=1;i<=len;i++){
     sum+=Number(list[i][6])||Number(list[i][5]);
   }
   var avg=sum/len;
-  if(!isFinite(cur)||!isFinite(avg)||avg<=0)return null;
+  if(avg<=0)return null;
   var ratio=cur/avg;
   var isBull=Number(list[0][4])>=Number(list[0][1]);
   return {ratio:ratio,pass:ratio>=mult,isBull:isBull};
@@ -249,9 +234,8 @@ function divergence(k,bull,maxAge,useMfi){
     var a=piv[p],gap=b-a;
     if(gap<5)continue;
     if(gap>60)break;
-    var minMid=Infinity;
-    for(var kIdx=a+1;kIdx<b;kIdx++)if(price[kIdx]<minMid)minMid=price[kIdx];
-    if(minMid<price[a])continue;
+    var between=price.slice(a+1,b);
+    if(Math.min.apply(null,between)<price[a])continue;
     if(price[b]<price[a]&&r[a]!==null&&sign*(r[b]-r[a])>0&&(!m||(m[a]!==null&&sign*(m[b]-m[a])>0)))
       return {age:age,gap:gap,r1:r[a],r2:r[b]};
   }
@@ -276,23 +260,24 @@ function hints(){
   var h={vol:"≥ "+$("min").value+"M $",sp:"≤ %"+$("sp").value,oi:"≥ "+$("oi").value+"M $",
     vp:vpHint,nd:ndHint,rsi:rsiHint,
     dv:t("dvtf")+", "+t("dvway")+($("mfiOn").checked?", MFI":"")};
-  Object.keys(h).forEach(function(k){if($("h_"+k))$("h_"+k).textContent=h[k]});
+  Object.keys(h).forEach(function(k){$("h_"+k).textContent=h[k]});
 }
 function paint(){hints();document.querySelectorAll(".card").forEach(function(c){c.classList.toggle("off",!c.querySelector(".on").checked)})}
 function save(){
   var v={};
-  fields.forEach(function(f){var e=$(f);if(e)v[f]=e.type==="checkbox"?e.checked:e.value});
-  try{localStorage.setItem("ayar_v6",JSON.stringify({v:v,order2:order()}))}catch(e){}
+  fields.forEach(function(f){var e=$(f);v[f]=e.type==="checkbox"?e.checked:e.value});
+  try{localStorage.setItem("ayar_v7",JSON.stringify({v:v,order2:order()}))}catch(e){}
 }
 function load(){
   try{
-    var a=JSON.parse(localStorage.getItem("ayar_v6"));
+    var a=JSON.parse(localStorage.getItem("ayar_v7"));
     if(!a)return;
-    fields.forEach(function(f){var e=$(f);if(!e||!a.v||a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
+    fields.forEach(function(f){var e=$(f);if(a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
     (a.order2||[]).forEach(function(id){var c=document.querySelector('.card[data-id="'+id+'"]');if(c)$("cards").appendChild(c)});
   }catch(e){}
 }
 load();paint();
+$("s").textContent="Hazır — Filtrele butonuna bas.";
 document.addEventListener("change",function(){paint();save()});
 
 document.querySelectorAll(".handle").forEach(function(h){
@@ -322,101 +307,116 @@ document.querySelectorAll(".handle").forEach(function(h){
 });
 
 var cache={},failed=0,failList=[];
-function candles(x,interval,limit){
+async function candles(x,interval,limit){
   var key=x.symbol+"|"+interval+"|"+limit;
-  if(cache[key])return Promise.resolve(cache[key]);
-  return get("/v5/market/kline?category=linear&interval="+interval+"&limit="+limit+"&symbol="+encodeURIComponent(x.symbol)).then(function(r){
-    cache[key]=r.list||[];
-    return cache[key];
-  });
+  if(!cache[key]){
+    var r=await get("/v5/market/kline?category=linear&interval="+interval+"&limit="+limit+"&symbol="+encodeURIComponent(x.symbol));
+    cache[key]=r.list;
+  }
+  return cache[key];
 }
 
-function scan(list,title,fn){
-  var keep=[],done=0,idx=0;
-  function batch(){
-    if(idx>=list.length)return Promise.resolve(keep);
-    var chunk=list.slice(idx,idx+4);
-    idx+=4;
-    return Promise.all(chunk.map(function(x){
-      return Promise.resolve().then(function(){return fn(x)}).then(function(ok){
-        done++;
-        $("s").textContent=title+" "+done+"/"+list.length;
-        return ok?x:null;
-      }).catch(function(e){
-        done++;
-        failed++;
-        if(failList.length<3)failList.push(x.symbol+": "+(e&&e.message?e.message:e));
-        $("s").textContent=title+" "+done+"/"+list.length;
-        return null;
-      });
-    })).then(function(res){
-      res.forEach(function(x){if(x)keep.push(x)});
-      return batch();
-    });
+async function scan(list,title,fn){
+  var keep=[],done=0;
+  for(var i=0;i<list.length;i+=4){
+    var res=await Promise.all(list.slice(i,i+4).map(async function(x){
+      var ok=false;
+      try{ok=await fn(x)}catch(e){failed++;if(failList.length<3)failList.push(x.symbol+": "+e.message)}
+      $("s").textContent=title+" "+(++done)+"/"+list.length;
+      return ok?x:null;
+    }));
+    res.forEach(function(x){if(x)keep.push(x)});
   }
-  return batch();
+  return keep;
 }
 
 var names={vol:"Hacim",sp:"Spread",oi:"Açık pozisyon",vp:"Hacim patlaması",rsi:"RSI",nd:"İğne",dv:"Uyumsuzluk"};
 var steps={
-  vol:function(l){var m=num("min",10);return Promise.resolve(l.filter(function(x){return Number(x.turnover24h)>=m*1e6}))},
-  sp:function(l){var m=num("sp",0.1);return Promise.resolve(l.filter(function(x){var v=spread(x);return v!==null&&v<=m+1e-9}))},
-  oi:function(l){var m=num("oi",2);return Promise.resolve(l.filter(function(x){return Number(x.openInterestValue)>=m*1e6}))},
-  vp:function(l){
+  vol:async function(l){var m=num("min",10);return l.filter(function(x){return Number(x.turnover24h)>=m*1e6})},
+  sp:async function(l){var m=num("sp",0.1);return l.filter(function(x){var v=spread(x);return v!==null&&v<=m+1e-9})},
+  oi:async function(l){var m=num("oi",2);return l.filter(function(x){return Number(x.openInterestValue)>=m*1e6})},
+  vp:async function(l){
     var tf=$("voltf").value;
     var mult=Math.max(1,num("volMult",3));
     var len=Math.min(100,Math.max(5,Math.round(num("volLen",20))));
     var closedOnly=$("volClosed").checked;
-    return scan(l,"Hacim patlaması aranıyor",function(x){
-      return candles(x,tf,len+5).then(function(raw){
-        var sp=volumeSpike(raw,len,mult,closedOnly);
-        if(!sp||!sp.pass)return false;
-        x.spike=sp.ratio;
-        x.tags.vp=["Hacim "+sp.ratio.toFixed(1)+"x",sp.isBull?"up":"down"];
-        return true;
-      });
-    }).then(function(got){return got.sort(function(a,b){return b.spike-a.spike})});
+    var got=await scan(l,"Hacim patlaması aranıyor",async function(x){
+      var raw=await candles(x,tf,len+5);
+      var sp=volumeSpike(raw,len,mult,closedOnly);
+      if(!sp||!sp.pass)return false;
+      x.spike=sp.ratio;
+      x.tags.vp=["Hacim "+sp.ratio.toFixed(1)+"x",sp.isBull?"up":"down"];
+      return true;
+    });
+    return got.sort(function(a,b){return b.spike-a.spike});
   },
-  rsi:function(l){
+  rsi:async function(l){
     var tf=$("tf").value,mode=$("rsiMode").value,thresh=num("rsiVal",30);
-    return scan(l,"RSI hesaplanıyor",function(x){
-      return candles(x,tf,200).then(function(k){
-        var val=rsi(k.map(function(c){return Number(c[4])}).reverse(),14);
-        if(val===null)return false;
-        if(mode==="lt"&&!(val<thresh))return false;
-        if(mode==="gt"&&!(val>thresh))return false;
-        x.rsi=val;
-        x.tags.rsi=["RSI "+x.rsi.toFixed(1),"rsi"];
-        return true;
-      });
-    }).then(function(got){return got.sort(function(a,b){return mode==="gt"?b.rsi-a.rsi:a.rsi-b.rsi})});
+    var got=await scan(l,"RSI hesaplanıyor",async function(x){
+      var k=await candles(x,tf,200);
+      var val=rsi(k.map(function(c){return Number(c[4])}).reverse(),14);
+      if(val===null)return false;
+      if(mode==="lt"&&!(val<thresh))return false;
+      if(mode==="gt"&&!(val>thresh))return false;
+      x.rsi=val;
+      x.tags.rsi=["RSI "+x.rsi.toFixed(1),"rsi"];
+      return true;
+    });
+    return got.sort(function(a,b){return mode==="gt"?b.rsi-a.rsi:a.rsi-b.rsi});
   },
-  nd:function(l){
+  nd:async function(l){
     var way=$("ndWay").value;
     var mins=Math.min(60,Math.max(1,Math.round(num("nm",3))));
     var minMove=num("nd",1.5);
     var minBack=Math.max(0,num("ndBack",0));
-    return scan(l,"İğne aranıyor",function(x){
-      return candles(x,"1",mins+1).then(function(k){
-        var n=needle(k.slice().reverse(),way);
-        if(n.move<minMove||n.back<minBack)return false;
-        x.drop=n.move;
-        var label=n.dir==="up"
-          ? "▲ Yukarı +"+n.move.toFixed(2)+"% / çekilme -"+n.back.toFixed(2)+"%"
-          : "▼ Aşağı -"+n.move.toFixed(2)+"% / dönüş +"+n.back.toFixed(2)+"%";
-        x.tags.nd=[label,n.dir==="up"?"up":"down"];
-        return true;
-      });
-    }).then(function(got){return got.sort(function(a,b){return b.drop-a.drop})});
+    var got=await scan(l,"İğne aranıyor",async function(x){
+      var n=needle((await candles(x,"1",mins+1)).slice().reverse(),way);
+      if(n.move<minMove||n.back<minBack)return false;
+      x.drop=n.move;
+      var label=n.dir==="up"
+        ? "▲ Yukarı +"+n.move.toFixed(2)+"% / çekilme -"+n.back.toFixed(2)+"%"
+        : "▼ Aşağı -"+n.move.toFixed(2)+"% / dönüş +"+n.back.toFixed(2)+"%";
+      x.tags.nd=[label,n.dir==="up"?"up":"down"];
+      return true;
+    });
+    return got.sort(function(a,b){return b.drop-a.drop});
   },
-  dv:function(l){
+  dv:async function(l){
     var tf=$("dvtf").value,way=$("dvway").value,useMfi=$("mfiOn").checked;
     var maxAge=Math.min(50,Math.max(3,Math.round(num("da",10))));
-    return scan(l,"Uyumsuzluk aranıyor",function(x){
-      return candles(x,tf,200).then(function(raw){
-        var k=raw.slice(1).reverse().map(function(c){return {h:Number(c[2]),l:Number(c[3]),c:Number(c[4]),v:Number(c[5])}});
-        var text=[],age=1e9,cls="";
-        [true,false].forEach(function(bull){
-          if(way!=="both"&&way!==(bull?"bull":"bear"))return;
-          var d=divergence(k,bull,maxAge,useMfi);
-          if(!d)retur
+    var got=await scan(l,"Uyumsuzluk aranıyor",async function(x){
+      var k=(await candles(x,tf,200)).slice(1).reverse().map(function(c){return {h:Number(c[2]),l:Number(c[3]),c:Number(c[4]),v:Number(c[5])}});
+      var text=[],age=1e9,cls="";
+      [true,false].forEach(function(bull){
+        if(way!=="both"&&way!==(bull?"bull":"bear"))return;
+        var d=divergence(k,bull,maxAge,useMfi);
+        if(!d)return;
+        text.push((bull?"Pozitif (dip) ▲":"Negatif (tepe) ▼")+(useMfi?" RSI+MFI":"")+", "+d.age+" mum önce");
+        age=Math.min(age,d.age);cls=bull?"up":"down";
+      });
+      if(!text.length)return false;
+      x.age=age;
+      x.tags.dv=[text.join(" | "),text.length>1?"rsi":cls];
+      return true;
+    });
+    return got.sort(function(a,b){return a.age-b.age});
+  }
+};
+
+function finalSort(list,ids){
+  var first=ids.find(function(id){return id==="vp"||id==="rsi"||id==="nd"||id==="dv"});
+  return list.slice().sort(function(a,b){
+    if(first==="vp")return b.spike-a.spike;
+    if(first==="rsi")return $("rsiMode").value==="gt"?b.rsi-a.rsi:a.rsi-b.rsi;
+    if(first==="nd")return b.drop-a.drop;
+    if(first==="dv")return a.age-b.age;
+    return Number(b.turnover24h)-Number(a.turnover24h);
+  });
+}
+
+$("go").onclick=async function(){
+  save();
+  cache={};failed=0;failList=[];
+  $("go").disabled=true;
+  $("s").textContent="Yükleniyor...";
+  $("o").t
