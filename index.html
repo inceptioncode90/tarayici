@@ -41,7 +41,7 @@ summary b{white-space:nowrap}
 <details><summary><b>Spread</b><span class="hint" id="h_sp"></span></summary><div class="body"><label>En fazla spread (%)<input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01"></label></div></details></div>
 <div class="card" data-id="oi"><span class="handle">☰</span><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
 <details><summary><b>Açık pozisyon</b><span class="hint" id="h_oi"></span></summary><div class="body"><label>En az (M$)<input id="oi" type="number" inputmode="decimal" value="2"></label></div></details></div>
-<div class="card" data-id="vp"><span class="handle">☰</span><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması">
+<div class="card" data-id="vp"><span class="handle">☰</span><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
 <label>Zaman dilimi<select id="voltf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option><option value="240">4 saat</option></select></label>
 <label>En az çarpan (x)<input id="volMult" type="number" inputmode="decimal" value="3" step="0.5"></label>
@@ -72,7 +72,7 @@ async function get(path){
   var last="";
   for(var i=0;i<hosts.length;i++){
     var t;
-    var limit=new Promise(function(_,no){t=setTimeout(function(){no(new Error("zaman aşımı"))},10000)});
+    var limit=new Promise(function(_,no){t=setTimeout(function(){no(new Error("zaman aşımı"))},15000)});
     try{
       var res=await Promise.race([fetch("https://"+hosts[i]+path),limit]);
       if(!res.ok)throw new Error("HTTP "+res.status);
@@ -139,9 +139,7 @@ function needle(k){
   return {drop:drop,back:low>0?(last-low)/low*100:0};
 }
 
-// Bybit kline: [startTime, open, high, low, close, volume, turnover]
 function volumeSpike(rawList,len,mult,closedOnly){
-  // rawList: en yeni mum başta (index 0)
   var list=closedOnly?rawList.slice(1):rawList;
   if(list.length<len+1)return null;
   var cur=Number(list[0][6])||Number(list[0][5]);
@@ -227,11 +225,11 @@ function paint(){hints();document.querySelectorAll(".card").forEach(function(c){
 function save(){
   var v={};
   fields.forEach(function(f){var e=$(f);v[f]=e.type==="checkbox"?e.checked:e.value});
-  try{localStorage.setItem("ayar",JSON.stringify({v:v,order2:order()}))}catch(e){}
+  try{localStorage.setItem("ayar_v3",JSON.stringify({v:v,order2:order()}))}catch(e){}
 }
 function load(){
   try{
-    var a=JSON.parse(localStorage.getItem("ayar"));
+    var a=JSON.parse(localStorage.getItem("ayar_v3"));
     if(!a)return;
     fields.forEach(function(f){var e=$(f);if(a.v[f]===undefined)return;if(e.type==="checkbox")e.checked=a.v[f];else e.value=a.v[f]});
     (a.order2||[]).forEach(function(id){var c=document.querySelector('.card[data-id="'+id+'"]');if(c)$("cards").appendChild(c)});
@@ -278,10 +276,10 @@ async function candles(x,interval,limit){
 
 async function scan(list,title,fn){
   var keep=[],done=0;
-  for(var i=0;i<list.length;i+=8){
-    var res=await Promise.all(list.slice(i,i+8).map(async function(x){
+  for(var i=0;i<list.length;i+=4){
+    var res=await Promise.all(list.slice(i,i+4).map(async function(x){
       var ok=false;
-      try{ok=await fn(x)}catch(e){failed++;if(failList.length<5)failList.push(x.symbol)}
+      try{ok=await fn(x)}catch(e){failed++;if(failList.length<3)failList.push(x.symbol+": "+e.message)}
       $("s").textContent=title+" "+(++done)+"/"+list.length;
       return ok?x:null;
     }));
@@ -387,7 +385,7 @@ $("go").onclick=async function(){
       log.push((i+1)+". "+names[ids[i]]+": "+before+" → "+list.length);
     }
     list=finalSort(list,ids);
-    if(failed)log.push(failed+" istekte veri alınamadı ("+failList.join(", ")+")");
+    if(failed)log.push(failed+" istekte veri alınamadı ("+failList.join(" | ")+")");
     log.push(new Date().toLocaleTimeString("tr-TR"));
     $("s").textContent=log.join("\n");
     list.forEach(function(x){
