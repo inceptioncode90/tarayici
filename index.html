@@ -36,6 +36,10 @@ summary b{white-space:nowrap}
 .star.sel{border-color:#fc3;color:#fc3}
 #tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}#tgo:disabled{opacity:.6}
 #ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+#o .r,#to .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}
+.stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
+.stat small{display:block;font-size:11px;color:#789}.stat b{font-size:15px;white-space:nowrap}
 .rsi{font-weight:bold}.sm{font-size:11px;color:#789}.up{color:#3c8}.down{color:#e66}
 </style>
 </head>
@@ -447,7 +451,7 @@ var steps = {
         var sp = volumeSpike(raw, len, mult, closedOnly);
         if (!sp || !sp.pass) return false;
         x.spike = sp.ratio;
-        x.tags.vp = ["Hacim " + sp.ratio.toFixed(1) + "x", sp.isBull ? "up" : "down"];
+        x.tags.vp = [["Patlama", sp.ratio.toFixed(1) + "x", sp.isBull ? "up" : "down"]];
         return true;
       });
     }).then(function(got) { return got.sort(function(a, b) { return b.spike - a.spike; }); });
@@ -461,7 +465,7 @@ var steps = {
         if (mode === "lt" && !(val < thresh)) return false;
         if (mode === "gt" && !(val > thresh)) return false;
         x.rsi = val;
-        x.tags.rsi = ["RSI " + x.rsi.toFixed(1), "rsi"];
+        x.tags.rsi = [["RSI", x.rsi.toFixed(1), "rsi"]];
         return true;
       });
     }).then(function(got) { return got.sort(function(a, b) { return mode === "gt" ? b.rsi - a.rsi : a.rsi - b.rsi; }); });
@@ -476,10 +480,11 @@ var steps = {
         var n = needle(k.slice().reverse(), way, minMove, minBack);
         if (n.move < minMove || n.back < minBack) return false;
         x.drop = n.move;
-        var label = n.dir === "up"
-          ? "▲ Yukarı +" + n.move.toFixed(2) + "% / çekilme -" + n.back.toFixed(2) + "%"
-          : "▼ Aşağı -" + n.move.toFixed(2) + "% / dönüş +" + n.back.toFixed(2) + "%";
-        x.tags.nd = [label, n.dir === "up" ? "up" : "down"];
+        var up = n.dir === "up";
+        x.tags.nd = [
+          [up ? "İğne ▲" : "İğne ▼", (up ? "+" : "-") + n.move.toFixed(2) + "%", up ? "up" : "down"],
+          [up ? "Çekilme" : "Dönüş", (up ? "-" : "+") + n.back.toFixed(2) + "%", ""]
+        ];
         return true;
       });
     }).then(function(got) { return got.sort(function(a, b) { return b.drop - a.drop; }); });
@@ -533,13 +538,19 @@ $("go").addEventListener("click", function() {
       d.className = "r";
       var p = Number(x.price24hPcnt) * 100, v = spread(x);
       var top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
-      top.className = "line"; tags.className = "tags"; info.className = "sm";
+      top.className = "line"; tags.className = "stats"; info.className = "sm";
       var name = document.createElement("b"); name.textContent = x.symbol;
       top.appendChild(name);
-      top.appendChild(cell(p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
+      top.appendChild(cell("24s " + p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
       top.appendChild(starButton(x.symbol));
-      ids.forEach(function(id) { if (x.tags[id]) tags.appendChild(cell(x.tags[id][0], x.tags[id][1])); });
-      info.textContent = "Hacim " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · Spread " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
+      ids.forEach(function(id) {
+        (x.tags[id] || []).forEach(function(t) {
+          var box = document.createElement("div"), label = document.createElement("small"), val = document.createElement("b");
+          box.className = "stat"; label.textContent = t[0]; val.textContent = t[1]; val.className = t[2];
+          box.appendChild(label); box.appendChild(val); tags.appendChild(box);
+        });
+      });
+      info.textContent = "24s hacim " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · Spread " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
       d.appendChild(top); d.appendChild(tags); d.appendChild(info);
       $("o").appendChild(d);
     });
