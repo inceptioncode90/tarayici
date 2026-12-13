@@ -612,6 +612,8 @@ function reversal(raw, g) {
   var after = raw.filter(function(c) { return Number(c[0]) >= g.t; }).reverse();
   if (!after.length || Number(after[0][0]) !== g.t) return { state: "old" };
   var openTime = Number(raw[0][0]), confirmed = false;
+  g.tip = Number(after[0][down ? 3 : 2]);
+  g.ref = Number(after[0][down ? 2 : 3]);
   for (var i = 0; i < after.length; i++) {
     var c = after[i];
     if (down ? Number(c[3]) < g.tip : Number(c[2]) > g.tip) return { state: confirmed ? "lost" : "broken" };
@@ -637,7 +639,8 @@ function checkReversals() {
     var chunk = list.slice(idx, idx + 4);
     idx += 4;
     return Promise.all(chunk.map(function(symbol) {
-      var g = igneBy[symbol], tf = g ? g.tf : $("ndtf").value;
+      var tf = $("ndtf").value, g = igneBy[symbol];
+      if (g && g.tf !== tf) { delete igneBy[symbol]; saveIgne(); g = null; }
       return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) {
         var raw = r.list || [];
         if (!g) {
@@ -647,6 +650,7 @@ function checkReversals() {
           igneBy[symbol] = g; saveIgne();
         }
         revBy[symbol] = reversal(raw, g);
+        saveIgne();
       }).catch(function() { revBy[symbol] = { state: "error" }; });
     })).then(batch);
   }
