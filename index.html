@@ -415,4 +415,273 @@ function scan(list, title, fn) {
     return Promise.all(chunk.map(function(x) {
       return Promise.resolve().then(function() { return fn(x); }).then(function(ok) {
         done++;
-        $("s").textConten
+        $("s").textContent = title + " " + done + "/" + list.length;
+        return ok ? x : null;
+      }).catch(function(e) {
+        done++;
+        failed++;
+        if (failList.length < 3) failList.push(x.symbol + ": " + (e && e.message ? e.message : e));
+        $("s").textContent = title + " " + done + "/" + list.length;
+        return null;
+      });
+    })).then(function(res) {
+      res.forEach(function(x) { if (x) keep.push(x); });
+      return batch();
+    });
+  }
+  return batch();
+}
+
+var names = { vol: "Hacim", sp: "Spread", oi: "Açık pozisyon", vp: "Hacim patlaması", rsi: "RSI", nd: "İğne" };
+var steps = {
+  vol: function(l) { var m = num("min", 10); return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m * 1e6; })); },
+  sp: function(l) { var m = num("sp", 0.1); return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; })); },
+  oi: function(l) { var m = num("oi", 2); return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m * 1e6; })); },
+  vp: function(l) {
+    var tf = $("voltf").value;
+    var mult = Math.max(1, num("volMult", 3));
+    var len = Math.min(100, Math.max(5, Math.round(num("volLen", 20))));
+    var closedOnly = $("volClosed").checked;
+    return scan(l, "Hacim patlaması aranıyor", function(x) {
+      return candles(x, tf, len + 5).then(function(raw) {
+        var sp = volumeSpike(raw, len, mult, closedOnly);
+        if (!sp || !sp.pass) return false;
+        x.spike = sp.ratio;
+        x.tags.vp = ["Hacim " + sp.ratio.toFixed(1) + "x", sp.isBull ? "up" : "down"];
+        return true;
+      });
+    }).then(function(got) { return got.sort(function(a, b) { return b.spike - a.spike; }); });
+  },
+  rsi: function(l) {
+    var tf = $("tf").value, mode = $("rsiMode").value, thresh = num("rsiVal", 30);
+    return scan(l, "RSI hesaplanıyor", function(x) {
+      return candles(x, tf, 200).then(function(k) {
+        var val = rsi(k.map(function(c) { return Number(c[4]); }).reverse(), 14);
+        if (val === null) return false;
+        if (mode === "lt" && !(val < thresh)) return false;
+        if (mode === "gt" && !(val > thresh)) return false;
+        x.rsi = val;
+        x.tags.rsi = ["RSI " + x.rsi.toFixed(1), "rsi"];
+        return true;
+      });
+    }).then(function(got) { return got.sort(function(a, b) { return mode === "gt" ? b.rsi - a.rsi : a.rsi - b.rsi; }); });
+  },
+  nd: function(l) {
+    var way = $("ndWay").value;
+    var mins = Math.min(60, Math.max(1, Math.round(num("nm", 3))));
+    var minMove = num("nd", 1.5);
+    var minBack = Math.max(0, num("ndBack", 0));
+    return scan(l, "İğne aranıyor", function(x) {
+      return candles(x, "1", mins + 1).then(function(k) {
+        var n = needle(k.slice().reverse(), way, minMove, minBack);
+        if (n.move < minMove || n.back < minBack) return false;
+        x.drop = n.move;
+        var label = n.dir === "up"
+          ? "▲ Yukarı +" + n.move.toFixed(2) + "% / çekilme -" + n.back.toFixed(2) + "%"
+          : "▼ Aşağı -" + n.move.toFixed(2) + "% / dönüş +" + n.back.toFixed(2) + "%";
+        x.tags.nd = [label, n.dir === "up" ? "up" : "down"];
+        return true;
+      });
+    }).then(function(got) { return got.sort(function(a, b) { return b.drop - a.drop; }); });
+  }
+};
+
+function finalSort(list, ids) {
+  var first = ids.find(function(id) { return id === "vp" || id === "rsi" || id === "nd"; });
+  return list.slice().sort(function(a, b) {
+    if (first === "vp") return b.spike - a.spike;
+    if (first === "rsi") return $("rsiMode").value === "gt" ? b.rsi - a.rsi : a.rsi - b.rsi;
+    if (first === "nd") return b.drop - a.drop;
+    return Number(b.turnover24h) - Number(a.turnover24h);
+  });
+}
+
+$("go").addEventListener("click", function() {
+  save();
+  cache = {}; failed = 0; failList = [];
+  $("go").disabled = true;
+  $("s").textContent = "Yükleniyor...";
+  $("o").textContent = "";
+  var log = [];
+  var ids = order().filter(function(id) { return $("on_" + id).checked; });
+  coinSet().then(function(coins) {
+    return get("/v5/market/tickers?category=linear").then(function(r) {
+      var list = (r.list || []).filter(function(x) { return coins[x.symbol] && x.symbol.endsWith("USDT"); });
+      list.forEach(function(x) { x.tags = {}; });
+      list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
+      log.push("Toplam: " + list.length + " coin");
+      var idx = 0;
+      function runStep() {
+        if (idx >= ids.length) return Promise.resolve(list);
+        var id = ids[idx++];
+        var before = list.length;
+        return steps[id](list).then(function(nextList) {
+          list = nextList;
+          log.push(idx + ". " + names[id] + ": " + before + " -> " + list.length);
+          return runStep();
+        });
+      }
+      return runStep();
+    });
+  }).then(function(list) {
+    list = finalSort(list, ids);
+    if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
+    log.push(new Date().toLocaleTimeString("tr-TR"));
+    $("s").textContent = log.join("\n");
+    list.forEach(function(x) {
+      var d = document.createElement("div");
+      d.className = "r";
+      var p = Number(x.price24hPcnt) * 100, v = spread(x);
+      var top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
+      top.className = "line"; tags.className = "tags"; info.className = "sm";
+      var name = document.createElement("b"); name.textContent = x.symbol;
+      top.appendChild(name);
+      top.appendChild(cell(p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
+      top.appendChild(starButton(x.symbol));
+      ids.forEach(function(id) { if (x.tags[id]) tags.appendChild(cell(x.tags[id][0], x.tags[id][1])); });
+      info.textContent = "Hacim " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · Spread " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
+      d.appendChild(top); d.appendChild(tags); d.appendChild(info);
+      $("o").appendChild(d);
+    });
+  }).catch(function(e) {
+    $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
+  }).then(function() {
+    $("go").disabled = false;
+  });
+});
+
+/* ---- Takip sayfası ---- */
+var WATCH_KEY = "takip_v1";
+var watch = [], tickers = {}, hitsBy = {}, busy = false;
+try { watch = JSON.parse(localStorage.getItem(WATCH_KEY)) || []; } catch (e) {}
+
+function paintStars() {
+  document.querySelectorAll(".star").forEach(function(b) {
+    var on = watch.indexOf(b.dataset.symbol) >= 0;
+    b.textContent = on ? "★ Takipte" : "☆ Takip et";
+    b.classList.toggle("sel", on);
+  });
+  $("tab_watch").textContent = "Takip (" + watch.length + ")";
+}
+function toggleWatch(symbol) {
+  var i = watch.indexOf(symbol);
+  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; } else watch.push(symbol);
+  try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch (e) {}
+  paintStars();
+}
+function starButton(symbol) {
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "star"; b.dataset.symbol = symbol;
+  var on = watch.indexOf(symbol) >= 0;
+  b.textContent = on ? "★ Takipte" : "☆ Takip et";
+  if (on) b.classList.add("sel");
+  b.addEventListener("click", function() { toggleWatch(symbol); });
+  return b;
+}
+
+function renderWatch() {
+  $("to").textContent = "";
+  if (!watch.length) {
+    $("ts").textContent = "Takip listen boş. Tarama sonuçlarında ☆ Takip et'e bas.";
+    return;
+  }
+  var age = function(s) { return hitsBy[s] && hitsBy[s].age !== undefined ? hitsBy[s].age : 1e9; };
+  watch.slice().sort(function(a, b) { return age(a) - age(b); }).forEach(function(symbol) {
+    var x = tickers[symbol], h = hitsBy[symbol];
+    var d = document.createElement("div"), top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
+    d.className = "r"; top.className = "line"; tags.className = "tags"; info.className = "sm";
+    var name = document.createElement("b"); name.textContent = symbol;
+    top.appendChild(name);
+    if (x) {
+      var p = Number(x.price24hPcnt) * 100;
+      top.appendChild(cell(x.lastPrice));
+      top.appendChild(cell(p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
+      info.textContent = "Hacim " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
+    }
+    var del = document.createElement("button");
+    del.type = "button"; del.textContent = "✕"; del.setAttribute("aria-label", symbol + " takipten çıkar");
+    del.addEventListener("click", function() { toggleWatch(symbol); renderWatch(); });
+    top.appendChild(del);
+    if (h) tags.appendChild(cell(h.text, h.cls));
+    d.appendChild(top); d.appendChild(tags); d.appendChild(info);
+    $("to").appendChild(d);
+  });
+}
+
+function loadTickers() {
+  return get("/v5/market/tickers?category=linear").then(function(r) {
+    tickers = {};
+    (r.list || []).forEach(function(x) { tickers[x.symbol] = x; });
+  });
+}
+
+function showPage(isWatch) {
+  $("page_scan").hidden = isWatch; $("page_watch").hidden = !isWatch;
+  $("go").hidden = isWatch; $("tgo").hidden = !isWatch;
+  $("tab_scan").classList.toggle("sel", !isWatch);
+  $("tab_watch").classList.toggle("sel", isWatch);
+  window.scrollTo(0, 0);
+  if (!isWatch || busy) return;
+  renderWatch();
+  if (!watch.length) return;
+  $("ts").textContent = "Fiyatlar yükleniyor...";
+  loadTickers().then(function() {
+    if (busy) return;
+    renderWatch();
+    if (watch.length) $("ts").textContent = "Fiyatlar: " + new Date().toLocaleTimeString("tr-TR");
+  }).catch(function(e) {
+    if (!busy) $("ts").textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
+  });
+}
+$("tab_scan").addEventListener("click", function() { showPage(false); });
+$("tab_watch").addEventListener("click", function() { showPage(true); });
+
+/* eski sonuçlar yeni ayarlarla karışmasın */
+["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
+  $(id).addEventListener("change", function() { hitsBy = {}; if (!busy) renderWatch(); });
+});
+
+$("tgo").addEventListener("click", function() {
+  if (!watch.length) { renderWatch(); return; }
+  save();
+  var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
+  var maxAge = Math.min(50, Math.max(3, Math.round(num("tda", 10))));
+  var list = watch.slice(), found = {}, idx = 0, done = 0, errors = [];
+  busy = true; hitsBy = {};
+  var lock = ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn"];
+  lock.forEach(function(id) { $(id).disabled = true; });
+  $("ts").textContent = "Uyumsuzluk aranıyor...";
+  function batch() {
+    if (idx >= list.length) return Promise.resolve();
+    var chunk = list.slice(idx, idx + 4);
+    idx += 4;
+    return Promise.all(chunk.map(function(symbol) {
+      return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) {
+        var hit = divHit(r.list || [], way, maxAge, useMfi);
+        if (hit) found[symbol] = hit.age;
+        hitsBy[symbol] = hit || { text: "Uyumsuzluk yok", cls: "sm" };
+      }).catch(function() {
+        errors.push(symbol);
+        hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
+      }).then(function() {
+        $("ts").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
+      });
+    })).then(batch);
+  }
+  loadTickers().catch(function() {}).then(batch).then(function() {
+    renderWatch();
+    $("ts").textContent = Object.keys(found).length + "/" + list.length + " coinde uyumsuzluk"
+      + (errors.length ? " · " + errors.length + " coinde veri alınamadı" : "")
+      + " · " + new Date().toLocaleTimeString("tr-TR");
+  }).catch(function(e) {
+    $("ts").textContent = "Tarama başarısız. " + (e && e.message ? e.message : e);
+  }).then(function() {
+    busy = false;
+    lock.forEach(function(id) { $(id).disabled = false; });
+  });
+});
+
+paintStars();
+</script>
+</body>
+</html>
