@@ -620,17 +620,33 @@ function reversal(raw, g) {
   }
   return { state: confirmed ? "yes" : "wait" };
 }
+/* en yeni iğne: İğne ayarlarıyla, son 30 mum */
+function findIgne(raw) {
+  var tf = $("ndtf").value, maxBody = Math.min(100, Math.max(0, num("ndBody", 35)));
+  for (var i = 0; i < Math.min(30, raw.length); i++) {
+    var n = needle([raw[i]], $("ndWay").value, num("nd", 1), maxBody);
+    if (n) return { dir: n.dir, tip: n.tip, ref: n.ref, t: n.t, tf: tf };
+  }
+  return null;
+}
 function checkReversals() {
-  var list = watch.filter(function(s) { return igneBy[s]; });
+  var list = watch.slice();
   var idx = 0;
   function batch() {
     if (idx >= list.length) return Promise.resolve();
     var chunk = list.slice(idx, idx + 4);
     idx += 4;
     return Promise.all(chunk.map(function(symbol) {
-      var g = igneBy[symbol];
-      return get("/v5/market/kline?category=linear&interval=" + g.tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) {
-        revBy[symbol] = reversal(r.list || [], g);
+      var g = igneBy[symbol], tf = g ? g.tf : $("ndtf").value;
+      return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) {
+        var raw = r.list || [];
+        if (!g) {
+          g = findIgne(raw);
+          if (!g) { revBy[symbol] = { state: "none" }; return; }
+          if (watch.indexOf(symbol) < 0) return;
+          igneBy[symbol] = g; saveIgne();
+        }
+        revBy[symbol] = reversal(raw, g);
       }).catch(function() { revBy[symbol] = { state: "error" }; });
     })).then(batch);
   }
@@ -638,7 +654,12 @@ function checkReversals() {
 }
 function igneLines(symbol, x) {
   var g = igneBy[symbol];
-  if (!g) return [];
+  var r0 = revBy[symbol];
+  if (!g) {
+    if (!r0) return [];
+    if (r0.state === "error") return [["Dönüş verisi alınamadı", "down"]];
+    return [["Son 30 mumda iğne yok (" + $("ndtf").options[$("ndtf").selectedIndex].text + ", fitil >= %" + $("nd").value + ")", "sm"]];
+  }
   var down = g.dir === "down", r = revBy[symbol];
   var tfText = g.tf === "60" ? "1 saat" : g.tf + " dk";
   var head = (down ? "Alt" : "Üst") + " iğne ucu " + g.tip + " (" + tfText + ", " + new Date(g.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + ")";
