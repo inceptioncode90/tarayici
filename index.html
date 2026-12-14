@@ -56,7 +56,7 @@ summary b{white-space:nowrap}
 <details><summary><b>Spread</b><span class="hint" id="h_sp"></span></summary><div class="body"><label>En fazla spread (%)<input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01"></label></div></details></div>
 <div class="card" data-id="oi"><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
 <details><summary><b>Açık pozisyon</b><span class="hint" id="h_oi"></span></summary><div class="body"><label>En az (M$)<input id="oi" type="number" inputmode="decimal" value="2"></label></div></details></div>
-<h2>Sinyal <small>biri yeterli</small></h2>
+<h2>Arama <small>birini seç</small></h2>
 <div class="card" data-id="nd"><input type="checkbox" class="on" id="on_nd" aria-label="İğne">
 <details><summary><b>İğne</b><span class="hint" id="h_nd"></span></summary><div class="body">
 <label>Yön<select id="ndWay"><option value="down" selected>Alt iğne</option><option value="up">Üst iğne</option><option value="both">İkisi de</option></select></label>
@@ -65,14 +65,6 @@ summary b{white-space:nowrap}
 <label>En az fitil boyu (%)<input id="nd" type="number" inputmode="decimal" value="1" step="0.1"></label>
 <label>En fazla gövde (mumun %'si)<input id="ndBody" type="number" inputmode="numeric" value="35" step="5"></label>
 </div></details></div>
-<div class="card" data-id="mv"><input type="checkbox" class="on" id="on_mv" aria-label="Ani hareket">
-<details><summary><b>Ani hareket</b><span class="hint" id="h_mv"></span></summary><div class="body">
-<label>Yön<select id="mvWay"><option value="down">Düşüş</option><option value="up">Yükseliş</option><option value="both" selected>İkisi de</option></select></label>
-<label>Son kaç dakika<input id="mvMin" type="number" inputmode="decimal" value="3"></label>
-<label>En az hareket (%)<input id="mvMove" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
-<label>Min. geri dönüş (%)<input id="mvBack" type="number" inputmode="decimal" value="0" step="0.1"></label>
-</div></details></div>
-<h2>Ek şart <small>işaretliyse şart</small></h2>
 <div class="card" data-id="vp"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
 <label>Zaman dilimi<select id="voltf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option><option value="240">4 saat</option></select></label>
@@ -86,7 +78,7 @@ summary b{white-space:nowrap}
 </div>
 <div id="page_watch" hidden>
 <div class="box">
-<label>Uyumsuzluk zaman dilimi<select id="tdvtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15" selected>15 dk</option><option value="30">30 dk</option><option value="60">1 saat</option><option value="240">4 saat</option><option value="D">1 gün</option></select></label>
+<label>Zaman dilimi (iğne + uyumsuzluk)<select id="tdvtf"><option value="1" selected>1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option></select></label>
 <label>Tip<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
 <label>En fazla kaç mum önce<input id="tda" type="number" inputmode="decimal" value="10"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI de onaylasın</label>
@@ -238,50 +230,6 @@ function bestNeedle(raw, count, way, minWick, maxBody) {
   return best;
 }
 
-/* ani hareket: birkaç muma yayılan sert hareket ve geri dönüş */
-function needleDown(k) {
-  var peak = 0, drop = 0, low = 0;
-  k.forEach(function(c) {
-    var o = Number(c[1]), h = Number(c[2]), l = Number(c[3]), cl = Number(c[4]);
-    if (!isFinite(o) || !isFinite(h) || !isFinite(l) || !isFinite(cl)) return;
-    peak = Math.max(peak, cl < o ? h : o);
-    if (peak > 0) {
-      var d = (peak - l) / peak * 100;
-      if (d > drop) { drop = d; low = l; }
-    }
-    peak = Math.max(peak, h);
-  });
-  var last = Number(k[k.length - 1][4]);
-  return { move: drop, back: low > 0 && isFinite(last) ? (last - low) / low * 100 : 0, dir: "down" };
-}
-
-function needleUp(k) {
-  var trough = 0, hasTrough = false, spike = 0, high = 0;
-  k.forEach(function(c) {
-    var o = Number(c[1]), h = Number(c[2]), l = Number(c[3]), cl = Number(c[4]);
-    if (!isFinite(o) || !isFinite(h) || !isFinite(l) || !isFinite(cl)) return;
-    var base = cl > o ? l : o;
-    if (base > 0) { trough = !hasTrough ? base : Math.min(trough, base); hasTrough = true; }
-    if (hasTrough && trough > 0) {
-      var u = (h - trough) / trough * 100;
-      if (u > spike) { spike = u; high = h; }
-    }
-    if (l > 0) { trough = !hasTrough ? l : Math.min(trough, l); hasTrough = true; }
-  });
-  var last = Number(k[k.length - 1][4]);
-  return { move: spike, back: high > 0 && isFinite(last) ? (high - last) / high * 100 : 0, dir: "up" };
-}
-
-function swing(k, way, minMove, minBack) {
-  if (!k || !k.length) return { move: 0, back: 0, dir: "down" };
-  var d = needleDown(k), u = needleUp(k);
-  if (way === "down") return d;
-  if (way === "up") return u;
-  var ok = function(n) { return n.move >= minMove && n.back >= minBack; };
-  if (ok(u) !== ok(d)) return ok(u) ? u : d;
-  return u.move > d.move ? u : d;
-}
-
 function volumeSpike(rawList, len, mult, closedOnly) {
   var list = closedOnly ? rawList.slice(1) : rawList;
   if (!list || list.length < len + 1) return null;
@@ -375,7 +323,7 @@ function num(id, def) {
   return raw === "" || !isFinite(v) ? def : v;
 }
 
-var fields = ["voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_nd", "on_mv", "mvWay", "mvMin", "mvMove", "mvBack", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_nd", "tdvtf", "tdvway", "tda", "tmfiOn"];
 function hints() {
   var t = function(id) { var e = $(id); return e.options[e.selectedIndex].text; };
   var vpHint = t("voltf") + ", >= " + $("volMult").value + "x (" + $("volLen").value + "m)" + ($("volClosed").checked ? ", kap." : "");
@@ -386,7 +334,6 @@ function hints() {
     oi: ">= " + $("oi").value + "M $",
     vp: vpHint,
     nd: ndHint,
-    mv: t("mvWay") + ", " + $("mvMin").value + " dk, >= %" + $("mvMove").value + (num("mvBack", 0) > 0 ? ", dönüş >= %" + $("mvBack").value : "")
   };
   Object.keys(h).forEach(function(k) { if ($("h_" + k)) $("h_" + k).textContent = h[k]; });
 }
@@ -413,6 +360,9 @@ function load() {
   } catch (e) {}
 }
 load();
+$("tdvtf").value = $("ndtf").value;
+$("ndtf").addEventListener("change", function() { $("tdvtf").value = $("ndtf").value; hitsBy = {}; });
+$("tdvtf").addEventListener("change", function() { $("ndtf").value = $("tdvtf").value; });
 if ($("on_nd").checked) $("on_vp").checked = false;
 [["on_nd", "on_vp"], ["on_vp", "on_nd"]].forEach(function(p) {
   $(p[0]).addEventListener("change", function() { if ($(p[0]).checked) $(p[1]).checked = false; });
@@ -458,8 +408,8 @@ function scan(list, title, fn) {
   return batch();
 }
 
-var ORDER = ["vol", "sp", "oi", "vp", "nd", "mv"];
-var names = { vol: "Hacim", sp: "Spread", oi: "Açık pozisyon", vp: "Hacim patlaması", nd: "İğne", mv: "Ani hareket" };
+var ORDER = ["vol", "sp", "oi", "vp", "nd"];
+var names = { vol: "Hacim", sp: "Spread", oi: "Açık pozisyon", vp: "Hacim patlaması", nd: "İğne" };
 var steps = {
   vol: function(l) { var m = num("min", 10); return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m * 1e6; })); },
   sp: function(l) { var m = num("sp", 0.1); return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; })); },
@@ -482,24 +432,6 @@ var steps = {
         return true;
       });
     }).then(function(got) { return got.sort(function(a, b) { return b.spike - a.spike; }); });
-  },
-  mv: function(l) {
-    var way = $("mvWay").value;
-    var mins = Math.min(60, Math.max(1, Math.round(num("mvMin", 3))));
-    var minMove = num("mvMove", 1.5), minBack = Math.max(0, num("mvBack", 0));
-    return scan(l, "Ani hareket aranıyor", function(x) {
-      return candles(x, "1", mins + 1).then(function(k) {
-        var n = swing(k.slice().reverse(), way, minMove, minBack);
-        if (n.move < minMove || n.back < minBack) return false;
-        x.move = n.move;
-        var up = n.dir === "up";
-        x.tags.mv = [
-          [up ? "Yükseliş" : "Düşüş", (up ? "+" : "-") + n.move.toFixed(2) + "%", up ? "up" : "down"],
-          [up ? "Çekilme" : "Dönüş", (up ? "-" : "+") + n.back.toFixed(2) + "%", ""]
-        ];
-        return true;
-      });
-    }).then(function(got) { return got.sort(function(a, b) { return b.move - a.move; }); });
   },
   nd: function(l) {
     var way = $("ndWay").value, tf = $("ndtf").value;
@@ -532,7 +464,7 @@ function finalSort(list, ids) {
   var has = function(id) { return ids.indexOf(id) >= 0; };
   return list.slice().sort(function(a, b) {
     if (has("nd") && (a.score || 0) !== (b.score || 0)) return (b.score || 0) - (a.score || 0);
-    if (has("nd") || has("mv")) return Math.max(b.drop || 0, b.move || 0) - Math.max(a.drop || 0, a.move || 0);
+    if (has("nd")) return b.drop - a.drop;
     if (has("vp")) return b.spike - a.spike;
     return Number(b.turnover24h) - Number(a.turnover24h);
   });
@@ -552,7 +484,7 @@ $("go").addEventListener("click", function() {
       list.forEach(function(x) { x.tags = {}; });
       list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
       log.push("Toplam: " + list.length + " coin");
-      var signals = ids.filter(function(id) { return id === "nd" || id === "mv"; });
+      var signals = ids.filter(function(id) { return id === "nd"; });
       var plan = ids.filter(function(id) { return signals.indexOf(id) < 0; }).map(function(id) { return [id]; });
       if (signals.length) {
         var at = plan.filter(function(p) { return ORDER.indexOf(p[0]) < ORDER.indexOf("nd"); }).length;
@@ -735,7 +667,11 @@ function renderWatch() {
     $("ts").textContent = "Takip listen boş. Tarama sonuçlarında ☆ Takip et'e bas.";
     return;
   }
-  var rank = function(s) { return (revBy[s] && revBy[s].state === "signal" ? 0 : 1000) - (revBy[s] && revBy[s].loud ? 500 : 0) + (hitsBy[s] && hitsBy[s].age !== undefined ? hitsBy[s].age : 500); };
+  var rank = function(s) {
+    var r = revBy[s], st = r && r.state;
+    if (st === "signal") return r.loud ? 0 : 1;
+    return st === "plain" ? 2 : st === "broken" || st === "old" ? 4 : 3;
+  };
   watch.slice().sort(function(a, b) { return rank(a) - rank(b); }).forEach(function(symbol) {
     var x = tickers[symbol], h = hitsBy[symbol];
     var d = document.createElement("div"), top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
@@ -788,7 +724,8 @@ $("tab_scan").addEventListener("click", function() { showPage(false); });
 $("tab_watch").addEventListener("click", function() { showPage(true); });
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
-["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
+$("tdvtf").addEventListener("change", function() { hitsBy = {}; revBy = {}; showPage(true); });
+["tdvway", "tda", "tmfiOn"].forEach(function(id) {
   $(id).addEventListener("change", function() { hitsBy = {}; if (!busy) renderWatch(); });
 });
 
