@@ -80,12 +80,6 @@ summary b{white-space:nowrap}
 <label>Ortalama mum sayısı<input id="volLen" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Sadece kapanmış mum</label>
 </div></details></div>
-<div class="card" data-id="rsi"><input type="checkbox" class="on" id="on_rsi" aria-label="RSI" checked>
-<details><summary><b>RSI</b><span class="hint" id="h_rsi"></span></summary><div class="body">
-<label>Zaman dilimi<select id="tf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15" selected>15 dk</option><option value="30">30 dk</option><option value="60">1 saat</option><option value="240">4 saat</option><option value="D">1 gün</option></select></label>
-<label>Koşul<select id="rsiMode"><option value="all" selected>Tümü (sırala)</option><option value="lt">Altında (&lt;)</option><option value="gt">Üstünde (&gt;)</option></select></label>
-<label>Eşik değeri<input id="rsiVal" type="number" inputmode="decimal" value="30" step="1"></label>
-</div></details></div>
 </div>
 <div id="s">JS yükleniyor...</div>
 <div id="o"></div>
@@ -172,23 +166,6 @@ function coinSet() {
 function spread(x) {
   var bid = Number(x.bid1Price), ask = Number(x.ask1Price);
   return bid > 0 && ask >= bid ? (ask - bid) / ((ask + bid) / 2) * 100 : null;
-}
-
-function rsi(closes, n) {
-  if (closes.length <= n) return null;
-  var g = 0, l = 0, i, d;
-  for (i = 1; i <= n; i++) {
-    d = closes[i] - closes[i - 1];
-    if (d > 0) g += d; else l -= d;
-  }
-  g /= n; l /= n;
-  for (i = n + 1; i < closes.length; i++) {
-    d = closes[i] - closes[i - 1];
-    g = (g * (n - 1) + Math.max(d, 0)) / n;
-    l = (l * (n - 1) + Math.max(-d, 0)) / n;
-  }
-  if (l === 0) return g === 0 ? 50 : 100;
-  return 100 - 100 / (1 + g / l);
 }
 
 function cell(text, cls) {
@@ -398,11 +375,9 @@ function num(id, def) {
   return raw === "" || !isFinite(v) ? def : v;
 }
 
-var fields = ["tf", "rsiMode", "rsiVal", "voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_rsi", "on_nd", "on_mv", "mvWay", "mvMin", "mvMove", "mvBack", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_nd", "on_mv", "mvWay", "mvMin", "mvMove", "mvBack", "tdvtf", "tdvway", "tda", "tmfiOn"];
 function hints() {
   var t = function(id) { var e = $(id); return e.options[e.selectedIndex].text; };
-  var rm = $("rsiMode").value, rv = $("rsiVal").value;
-  var rsiHint = t("tf") + (rm === "lt" ? " < " + rv : rm === "gt" ? " > " + rv : "");
   var vpHint = t("voltf") + ", >= " + $("volMult").value + "x (" + $("volLen").value + "m)" + ($("volClosed").checked ? ", kap." : "");
   var ndHint = t("ndWay") + ", " + t("ndtf") + " x " + $("nm").value + ", fitil >= %" + $("nd").value + ", gövde <= %" + $("ndBody").value;
   var h = {
@@ -411,8 +386,7 @@ function hints() {
     oi: ">= " + $("oi").value + "M $",
     vp: vpHint,
     nd: ndHint,
-    mv: t("mvWay") + ", " + $("mvMin").value + " dk, >= %" + $("mvMove").value + (num("mvBack", 0) > 0 ? ", dönüş >= %" + $("mvBack").value : ""),
-    rsi: rsiHint
+    mv: t("mvWay") + ", " + $("mvMin").value + " dk, >= %" + $("mvMove").value + (num("mvBack", 0) > 0 ? ", dönüş >= %" + $("mvBack").value : "")
   };
   Object.keys(h).forEach(function(k) { if ($("h_" + k)) $("h_" + k).textContent = h[k]; });
 }
@@ -484,8 +458,8 @@ function scan(list, title, fn) {
   return batch();
 }
 
-var ORDER = ["vol", "sp", "oi", "vp", "nd", "mv", "rsi"];
-var names = { vol: "Hacim", sp: "Spread", oi: "Açık pozisyon", vp: "Hacim patlaması", rsi: "RSI", nd: "İğne", mv: "Ani hareket" };
+var ORDER = ["vol", "sp", "oi", "vp", "nd", "mv"];
+var names = { vol: "Hacim", sp: "Spread", oi: "Açık pozisyon", vp: "Hacim patlaması", nd: "İğne", mv: "Ani hareket" };
 var steps = {
   vol: function(l) { var m = num("min", 10); return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m * 1e6; })); },
   sp: function(l) { var m = num("sp", 0.1); return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; })); },
@@ -508,20 +482,6 @@ var steps = {
         return true;
       });
     }).then(function(got) { return got.sort(function(a, b) { return b.spike - a.spike; }); });
-  },
-  rsi: function(l) {
-    var tf = $("tf").value, mode = $("rsiMode").value, thresh = num("rsiVal", 30);
-    return scan(l, "RSI hesaplanıyor", function(x) {
-      return candles(x, tf, 200).then(function(k) {
-        var val = rsi(k.map(function(c) { return Number(c[4]); }).reverse(), 14);
-        if (val === null) return false;
-        if (mode === "lt" && !(val < thresh)) return false;
-        if (mode === "gt" && !(val > thresh)) return false;
-        x.rsi = val;
-        x.tags.rsi = [["RSI", x.rsi.toFixed(1), "rsi"]];
-        return true;
-      });
-    }).then(function(got) { return got.sort(function(a, b) { return mode === "gt" ? b.rsi - a.rsi : a.rsi - b.rsi; }); });
   },
   mv: function(l) {
     var way = $("mvWay").value;
@@ -567,15 +527,13 @@ var steps = {
   }
 };
 
-/* Sıralama: sinyal varsa en büyük sinyal; yoksa hacim patlaması; yoksa RSI koşulu; yoksa 24s hacim. */
+/* Sıralama: sinyal varsa en büyük sinyal; yoksa hacim patlaması; yoksa 24s hacim. */
 function finalSort(list, ids) {
   var has = function(id) { return ids.indexOf(id) >= 0; };
-  var mode = $("rsiMode").value;
   return list.slice().sort(function(a, b) {
     if (has("nd") && (a.score || 0) !== (b.score || 0)) return (b.score || 0) - (a.score || 0);
     if (has("nd") || has("mv")) return Math.max(b.drop || 0, b.move || 0) - Math.max(a.drop || 0, a.move || 0);
     if (has("vp")) return b.spike - a.spike;
-    if (has("rsi") && mode !== "all") return mode === "gt" ? b.rsi - a.rsi : a.rsi - b.rsi;
     return Number(b.turnover24h) - Number(a.turnover24h);
   });
 }
