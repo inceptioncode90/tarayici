@@ -80,7 +80,7 @@ summary b{white-space:nowrap}
 </div>
 <div id="page_watch" hidden>
 <div class="box">
-<label>⏱ Dilim<select id="tdvtf"><option value="1" selected>1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option></select></label>
+<label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="1" selected>1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option></select></label>
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
 <label>⇄ Max. mum yaşı<input id="tda" type="number" inputmode="decimal" value="10"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
@@ -311,17 +311,18 @@ function divHit(raw, way, maxAge, useMfi) {
   var k = raw.slice(1).reverse().map(function(c) {
     return { h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], age = 1e9, cls = "";
+  var text = [], age = 1e9, cls = "", found = {};
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
     if (!d) return;
+    found[bull ? "bull" : "bear"] = true;
     text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + d.age + " mum");
     age = Math.min(age, d.age);
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, bull: !!found.bull, bear: !!found.bear };
 }
 
 function num(id, def) {
@@ -367,9 +368,6 @@ function load() {
   } catch (e) {}
 }
 load();
-$("tdvtf").value = $("ndtf").value;
-$("ndtf").addEventListener("change", function() { $("tdvtf").value = $("ndtf").value; hitsBy = {}; });
-$("tdvtf").addEventListener("change", function() { $("ndtf").value = $("tdvtf").value; });
 if ($("on_nd").checked) $("on_vp").checked = false;
 [["on_nd", "on_vp"], ["on_vp", "on_nd"]].forEach(function(p) {
   $(p[0]).addEventListener("change", function() { if ($(p[0]).checked) $(p[1]).checked = false; });
@@ -557,7 +555,7 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1";
 var watch = [], tickers = {}, hitsBy = {}, busy = false;
 try { watch = JSON.parse(localStorage.getItem(WATCH_KEY)) || []; } catch (e) {}
-var IGNE_KEY = "takip_igne_v1", igneBy = {}, revBy = {};
+var IGNE_KEY = "takip_igne_v1", igneBy = {}, revBy = {}, newBy = {};
 try { igneBy = JSON.parse(localStorage.getItem(IGNE_KEY)) || {}; } catch (e) {}
 function saveIgne() { try { localStorage.setItem(IGNE_KEY, JSON.stringify(igneBy)); } catch (e) {} }
 
@@ -591,10 +589,13 @@ function checkReversals() {
     var chunk = list.slice(idx, idx + 4);
     idx += 4;
     return Promise.all(chunk.map(function(symbol) {
-      var tf = $("ndtf").value, g = igneBy[symbol];
-      if (g && g.tf !== tf) { delete igneBy[symbol]; saveIgne(); g = null; }
-      return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) {
-        var raw = r.list || [];
+      var g = igneBy[symbol];
+      /* kayitli igne kendi diliminde izlenir */
+      var load = function(tf) {
+        return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) { return r.list || []; });
+      };
+      delete newBy[symbol];
+      return load(g ? g.tf : $("ndtf").value).then(function(raw) {
         /* kayıtlı iğne hacim sınırının altındaysa bırak */
         if (g) {
           var cur = reversal(raw, g);
@@ -607,19 +608,21 @@ function checkReversals() {
           igneBy[symbol] = g; saveIgne();
         }
         revBy[symbol] = reversal(raw, g);
-        if (revBy[symbol].state === "broken" || revBy[symbol].state === "old") {
-          var fresh = findIgne(raw);
-          if (fresh && fresh.t > g.t && watch.indexOf(symbol) >= 0) {
-            igneBy[symbol] = fresh;
-            revBy[symbol] = reversal(raw, fresh);
-          }
-        }
         saveIgne();
+        /* yeni igne kendiliginden gecmez, sadece teklif edilir */
+        var tf = $("ndtf").value;
+        return (tf === g.tf ? Promise.resolve(raw) : load(tf)).then(function(now) {
+          var fresh = findIgne(now);
+          if (!fresh || (fresh.tf === g.tf && fresh.t <= g.t)) return;
+          var st = reversal(now, fresh).state;
+          if (st !== "broken" && st !== "old") newBy[symbol] = fresh;
+        }).catch(function() {});
       }).catch(function() { revBy[symbol] = { state: "error" }; });
     })).then(batch);
   }
   return batch();
 }
+function tfName(tf) { return tf === "60" ? "1 saat" : tf + " dk"; }
 function igneLines(symbol, x) {
   var g = igneBy[symbol];
   var r0 = revBy[symbol];
@@ -629,8 +632,8 @@ function igneLines(symbol, x) {
     return [["⌀ İğne yok · " + $("ndtf").options[$("ndtf").selectedIndex].text + " · fitil %" + $("nd").value + "+ · hacim " + $("volMult").value + "x+", "sm"]];
   }
   var down = g.dir === "down", r = revBy[symbol];
-  var tfText = g.tf === "60" ? "1 saat" : g.tf + " dk";
-  var head = (down ? "Alt" : "Üst") + " iğne · stop " + g.tip + " · 🕒 " + new Date(g.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  
+  var head = (down ? "Alt" : "Üst") + " iğne · " + tfName(g.tf) + " · stop " + g.tip + " · 🕒 " + new Date(g.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   if (x) {
     var dist = (Number(x.lastPrice) - g.tip) / g.tip * 100;
     head += " · fark " + (dist >= 0 ? "+" : "") + dist.toFixed(2) + "%";
@@ -657,7 +660,7 @@ function paintStars() {
 }
 function toggleWatch(symbol) {
   var i = watch.indexOf(symbol);
-  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete igneBy[symbol]; delete revBy[symbol]; saveIgne(); } else watch.push(symbol);
+  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete igneBy[symbol]; delete revBy[symbol]; delete newBy[symbol]; saveIgne(); } else watch.push(symbol);
   try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch (e) {}
   paintStars();
 }
@@ -671,11 +674,19 @@ function starButton(symbol, igne) {
     toggleWatch(symbol);
     if (igne && watch.indexOf(symbol) >= 0) { igneBy[symbol] = igne; saveIgne(); }
   });
-  /* takipteki coinde yeni iğne bulunduysa onu esas al */
-  if (igne && on) { igneBy[symbol] = igne; delete revBy[symbol]; saveIgne(); }
+  /* kayıtlı iğne varsa tarama üstüne yazmaz */
+  if (igne && on && !igneBy[symbol]) { igneBy[symbol] = igne; delete revBy[symbol]; saveIgne(); }
   return b;
 }
 
+/* iğne yönü ile uyumsuzluk ters mi */
+function conflict(symbol) {
+  var g = igneBy[symbol], r = revBy[symbol], h = hitsBy[symbol];
+  if (!g || !r || r.state !== "signal" || !h) return "";
+  if (g.dir === "down" && h.bear) return "⚠ Çelişki: iğne LONG, uyumsuzluk Negatif";
+  if (g.dir === "up" && h.bull) return "⚠ Çelişki: iğne SHORT, uyumsuzluk Pozitif";
+  return "";
+}
 function renderWatch() {
   $("to").textContent = "";
   if (!watch.length) {
@@ -684,7 +695,7 @@ function renderWatch() {
   }
   var rank = function(s) {
     var r = revBy[s], st = r && r.state;
-    if (st === "signal") return r.loud ? 0 : 1;
+    if (st === "signal") return conflict(s) ? 1.5 : r.loud ? 0 : 1;
     return st === "plain" ? 2 : st === "broken" || st === "old" ? 4 : 3;
   };
   watch.slice().sort(function(a, b) { return rank(a) - rank(b); }).forEach(function(symbol) {
@@ -704,8 +715,23 @@ function renderWatch() {
     del.addEventListener("click", function() { toggleWatch(symbol); renderWatch(); });
     top.appendChild(del);
     igneLines(symbol, x).forEach(function(t) { tags.appendChild(cell(t[0], t[1])); });
-    if (h) tags.appendChild(cell(h.text, h.cls));
-    d.appendChild(top); d.appendChild(tags); d.appendChild(info);
+    if (h) tags.appendChild(cell(h.text + " · " + tfName(h.tf || $("tdvtf").value), h.cls));
+    var warn = conflict(symbol);
+    d.appendChild(top);
+    if (warn) { var w = cell(warn, "dir"); w.style.color = "#fc3"; d.appendChild(w); }
+    d.appendChild(tags);
+    var nw = newBy[symbol];
+    if (nw) {
+      var nb = document.createElement("button");
+      nb.type = "button"; nb.style.marginTop = "6px"; nb.style.fontSize = "13px";
+      nb.textContent = "Yeni " + (nw.dir === "down" ? "alt" : "üst") + " iğne · " + tfName(nw.tf) + " · stop " + nw.tip + " → geç";
+      nb.addEventListener("click", function() {
+        if (busy) return;
+        igneBy[symbol] = nw; delete newBy[symbol]; delete revBy[symbol]; saveIgne(); showPage(true);
+      });
+      d.appendChild(nb);
+    }
+    d.appendChild(info);
     $("to").appendChild(d);
   });
 }
@@ -739,8 +765,7 @@ $("tab_scan").addEventListener("click", function() { showPage(false); });
 $("tab_watch").addEventListener("click", function() { showPage(true); });
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
-$("tdvtf").addEventListener("change", function() { hitsBy = {}; revBy = {}; showPage(true); });
-["tdvway", "tda", "tmfiOn"].forEach(function(id) {
+["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
   $(id).addEventListener("change", function() { hitsBy = {}; if (!busy) renderWatch(); });
 });
 
@@ -763,6 +788,7 @@ $("tgo").addEventListener("click", function() {
         var hit = divHit(r.list || [], way, maxAge, useMfi);
         if (hit) found[symbol] = hit.age;
         hitsBy[symbol] = hit || { text: "⇄ yok", cls: "sm" };
+        hitsBy[symbol].tf = tf;
       }).catch(function() {
         errors.push(symbol);
         hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
