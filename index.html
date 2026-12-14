@@ -439,6 +439,10 @@ function load() {
   } catch (e) {}
 }
 load();
+if ($("on_nd").checked) $("on_vp").checked = false;
+[["on_nd", "on_vp"], ["on_vp", "on_nd"]].forEach(function(p) {
+  $(p[0]).addEventListener("change", function() { if ($(p[0]).checked) $(p[1]).checked = false; });
+});
 paint();
 $("s").textContent = "Hazır — Filtrele butonuna bas.";
 
@@ -665,8 +669,10 @@ function reversal(raw, g) {
   for (var p = 0; p < i; p++) {
     if (down ? Number(raw[p][3]) < g.tip : Number(raw[p][2]) > g.tip) return { state: "broken" };
   }
-  var sw = sweep(raw, i, g.dir);
-  return { state: sw.score ? "signal" : "plain", label: dirLabel(g.dir, sw), open: i === 0 };
+  var sw = sweep(raw, i, g.dir), sum = 0;
+  for (var v = i + 1; v <= i + 20 && v < raw.length; v++) sum += Number(raw[v][5]);
+  var vol = i + 20 < raw.length && sum > 0 ? Number(raw[i][5]) / (sum / 20) : null;
+  return { vol: vol, loud: vol !== null && vol >= num("volMult", 3), state: sw.score ? "signal" : "plain", label: dirLabel(g.dir, sw), open: i === 0 };
 }
 /* en yeni iğne: İğne ayarlarıyla, son 30 mum */
 function findIgne(raw) {
@@ -696,6 +702,13 @@ function checkReversals() {
           igneBy[symbol] = g; saveIgne();
         }
         revBy[symbol] = reversal(raw, g);
+        if (revBy[symbol].state === "broken" || revBy[symbol].state === "old") {
+          var fresh = findIgne(raw);
+          if (fresh && fresh.t > g.t && watch.indexOf(symbol) >= 0) {
+            igneBy[symbol] = fresh;
+            revBy[symbol] = reversal(raw, fresh);
+          }
+        }
         saveIgne();
       }).catch(function() { revBy[symbol] = { state: "error" }; });
     })).then(batch);
@@ -724,7 +737,9 @@ function igneLines(symbol, x) {
     old: ["İğne çok eski, takipten çıkarabilirsin", "sm"],
     error: ["İğne verisi alınamadı", "down"]
   };
-  return [[head, "sm"]].concat(r ? [states[r.state]] : []);
+  var out = [[head, "sm"]].concat(r ? [states[r.state]] : []);
+  if (r && r.vol != null) out.push(["İğne hacmi " + r.vol.toFixed(1) + "x" + (r.loud ? " ✓" : ""), r.loud ? "up" : "sm"]);
+  return out;
 }
 
 function paintStars() {
@@ -762,7 +777,7 @@ function renderWatch() {
     $("ts").textContent = "Takip listen boş. Tarama sonuçlarında ☆ Takip et'e bas.";
     return;
   }
-  var rank = function(s) { return (revBy[s] && revBy[s].state === "signal" ? 0 : 1000) + (hitsBy[s] && hitsBy[s].age !== undefined ? hitsBy[s].age : 500); };
+  var rank = function(s) { return (revBy[s] && revBy[s].state === "signal" ? 0 : 1000) - (revBy[s] && revBy[s].loud ? 500 : 0) + (hitsBy[s] && hitsBy[s].age !== undefined ? hitsBy[s].age : 500); };
   watch.slice().sort(function(a, b) { return rank(a) - rank(b); }).forEach(function(symbol) {
     var x = tickers[symbol], h = hitsBy[symbol];
     var d = document.createElement("div"), top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
