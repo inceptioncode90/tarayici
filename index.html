@@ -188,35 +188,7 @@ function needle(k, way, minWick, maxBody) {
   return best;
 }
 
-/* stop avı: iğne seviyeyi kırıp aynı mumda geri kapandı mı? k en yeniden eskiye, i iğne mumu */
-function sweep(k, i, dir) {
-  var down = dir === "down", col = down ? 3 : 2;
-  var v = function(j) { return (down ? 1 : -1) * Number(k[j][col]); };
-  var tip = v(i), close = (down ? 1 : -1) * Number(k[i][4]);
-  var hit = function(level) { return tip < level && close > level; };
-  var res = { n20: false, fr: false };
-  if (i + 20 < k.length) {
-    var min = Infinity;
-    for (var j = i + 1; j <= i + 20; j++) min = Math.min(min, v(j));
-    res.n20 = hit(min);
-  }
-  /* kırılmamış son fraktal: sağındaki 2 mum iğneden önce kapanmış olmalı */
-  var seen = Infinity;
-  for (var f = i + 1; f + 2 < k.length; f++) {
-    if (f >= i + 3 && v(f) < seen && v(f) < v(f + 1) && v(f) < v(f + 2) && v(f) <= v(f - 1) && v(f) <= v(f - 2)) {
-      res.fr = hit(v(f));
-      break;
-    }
-    seen = Math.min(seen, v(f));
-  }
-  res.score = res.n20 && res.fr ? 3 : res.n20 ? 2 : res.fr ? 1 : 0;
-  return res;
-}
-function dirLabel(dir, sw) {
-  if (!sw.score) return "";
-  return (dir === "down" ? "LONG ▲ " : "SHORT ▼ ") + (sw.score === 3 ? "20 mum + fraktal" : sw.score === 2 ? "20 mum" : "fraktal");
-}
-/* son count mum içinde: önce etiketi güçlü olan, eşitse fitili uzun olan */
+/* iğne mumunun hacmi, önceki 20 mumun ortalamasına oranla */
 function volAt(raw, i) {
   var sum = 0;
   for (var j = i + 1; j <= i + 20 && j < raw.length; j++) sum += Number(raw[j][5]);
@@ -230,9 +202,8 @@ function bestNeedle(raw, count, way, minWick, maxBody, minVol) {
     n.vol = volAt(raw, i);
     /* hacim sınırının altındaki iğne alınmaz */
     if (n.vol === null || n.vol < minVol) continue;
-    n.sw = sweep(raw, i, n.dir);
     n.open = i === 0;
-    if (!best || n.sw.score > best.sw.score || (n.sw.score === best.sw.score && n.wick > best.wick)) best = n;
+    if (!best || n.wick > best.wick) best = n;
   }
   return best;
 }
@@ -448,7 +419,6 @@ var steps = {
         var n = bestNeedle(k, count, way, minWick, maxBody, minVol);
         if (!n) return false;
         x.drop = n.wick;
-        x.score = n.sw.score;
         x.igne = { dir: n.dir, tip: n.tip, ref: n.ref, t: n.t, tf: tf };
         var up = n.dir === "up";
         x.tags.nd = [
@@ -457,19 +427,17 @@ var steps = {
         ];
         x.tags.nd.push(["📊 Hacim", n.vol.toFixed(1) + "x", ""]);
         x.tags.nd.push(["Stop", String(n.tip), ""]);
-        x.yon = n.sw.score ? [dirLabel(n.dir, n.sw), up ? "down" : "up"] : null;
         x.open = n.open;
         return true;
       });
-    }).then(function(got) { return got.sort(function(a, b) { return b.score - a.score || b.drop - a.drop; }); });
+    }).then(function(got) { return got.sort(function(a, b) { return b.drop - a.drop; }); });
   }
 };
 
-/* Sıralama: sinyal varsa en büyük sinyal; yoksa hacim patlaması; yoksa 24s hacim. */
+/* Sıralama: iğne varsa en uzun fitil; yoksa hacim patlaması; yoksa 24s hacim. */
 function finalSort(list, ids) {
   var has = function(id) { return ids.indexOf(id) >= 0; };
   return list.slice().sort(function(a, b) {
-    if (has("nd") && (a.score || 0) !== (b.score || 0)) return (b.score || 0) - (a.score || 0);
     if (has("nd")) return b.drop - a.drop;
     if (has("vp")) return b.spike - a.spike;
     return Number(b.turnover24h) - Number(a.turnover24h);
@@ -487,7 +455,7 @@ $("go").addEventListener("click", function() {
   coinSet().then(function(coins) {
     return get("/v5/market/tickers?category=linear").then(function(r) {
       var list = (r.list || []).filter(function(x) { return coins[x.symbol] && x.symbol.endsWith("USDT"); });
-      list.forEach(function(x) { x.tags = {}; x.yon = null; x.open = false; });
+      list.forEach(function(x) { x.tags = {}; x.open = false; });
       list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
       log.push(String(list.length));
       var signals = ids.filter(function(id) { return id === "nd"; });
@@ -540,7 +508,7 @@ $("go").addEventListener("click", function() {
       });
       info.textContent = "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
       d.appendChild(top);
-      if (x.yon || x.open) d.appendChild(cell((x.yon ? x.yon[0] : "Yön yok") + (x.open ? " ⏳" : ""), "dir " + (x.yon ? x.yon[1] : "sm")));
+      if (x.open) d.appendChild(cell("⏳ Mum henüz kapanmadı", "dir sm"));
       d.appendChild(tags); d.appendChild(info);
       $("o").appendChild(d);
     });
@@ -555,21 +523,18 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1";
 var watch = [], tickers = {}, hitsBy = {}, busy = false;
 try { watch = JSON.parse(localStorage.getItem(WATCH_KEY)) || []; } catch (e) {}
-var IGNE_KEY = "takip_igne_v1", igneBy = {}, revBy = {}, newBy = {};
+var IGNE_KEY = "takip_igne_v1", igneBy = {}, revBy = {};
 try { igneBy = JSON.parse(localStorage.getItem(IGNE_KEY)) || {}; } catch (e) {}
 function saveIgne() { try { localStorage.setItem(IGNE_KEY, JSON.stringify(igneBy)); } catch (e) {} }
 
-/* iğnenin durumu: ucu sonradan kırıldıysa iptal; yön etiketi iğne mumundan, teyit beklenmez */
-function reversal(raw, g) {
-  var down = g.dir === "down", i = -1;
+/* kayıtlı iğnenin güncel durumu: stop (uç) ve hacim */
+function igneInfo(raw, g) {
+  var i = -1;
   for (var j = 0; j < raw.length; j++) if (Number(raw[j][0]) === g.t) { i = j; break; }
-  if (i < 0) return { state: "old" };
-  g.tip = Number(raw[i][down ? 3 : 2]);
-  for (var p = 0; p < i; p++) {
-    if (down ? Number(raw[p][3]) < g.tip : Number(raw[p][2]) > g.tip) return { state: "broken" };
-  }
-  var sw = sweep(raw, i, g.dir), vol = volAt(raw, i);
-  return { vol: vol, loud: vol !== null && vol >= num("volMult", 3), state: sw.score ? "signal" : "plain", label: dirLabel(g.dir, sw), open: i === 0 };
+  if (i < 0) return { vol: null, loud: false, open: false };
+  g.tip = Number(raw[i][g.dir === "down" ? 3 : 2]);
+  var vol = volAt(raw, i);
+  return { vol: vol, loud: vol !== null && vol >= num("volMult", 3), open: i === 0 };
 }
 /* en yeni iğne: İğne ayarlarıyla, son 30 mum */
 function findIgne(raw) {
@@ -594,11 +559,10 @@ function checkReversals() {
       var load = function(tf) {
         return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) { return r.list || []; });
       };
-      delete newBy[symbol];
       return load(g ? g.tf : $("ndtf").value).then(function(raw) {
         /* kayıtlı iğne hacim sınırının altındaysa bırak */
         if (g) {
-          var cur = reversal(raw, g);
+          var cur = igneInfo(raw, g);
           if (cur.vol != null && !cur.loud) { delete igneBy[symbol]; saveIgne(); g = null; }
         }
         if (!g) {
@@ -607,16 +571,8 @@ function checkReversals() {
           if (watch.indexOf(symbol) < 0) return;
           igneBy[symbol] = g; saveIgne();
         }
-        revBy[symbol] = reversal(raw, g);
+        revBy[symbol] = igneInfo(raw, g);
         saveIgne();
-        /* yeni igne kendiliginden gecmez, sadece teklif edilir */
-        var tf = $("ndtf").value;
-        return (tf === g.tf ? Promise.resolve(raw) : load(tf)).then(function(now) {
-          var fresh = findIgne(now);
-          if (!fresh || (fresh.tf === g.tf && fresh.t <= g.t)) return;
-          var st = reversal(now, fresh).state;
-          if (st !== "broken" && st !== "old") newBy[symbol] = fresh;
-        }).catch(function() {});
       }).catch(function() { revBy[symbol] = { state: "error" }; });
     })).then(batch);
   }
@@ -638,14 +594,8 @@ function igneLines(symbol, x) {
     var dist = (Number(x.lastPrice) - g.tip) / g.tip * 100;
     head += " · fark " + (dist >= 0 ? "+" : "") + dist.toFixed(2) + "%";
   }
-  var states = {
-    signal: [r && r.label + (r.open ? " ⏳" : ""), "dir " + (down ? "up" : "down")],
-    plain: ["Yön yok" + (r && r.open ? " ⏳" : ""), "dir sm"],
-    broken: ["✖ İptal · stop kırıldı", "dir sm"],
-    old: ["⌛ İğne çok eski", "dir sm"],
-    error: ["İğne verisi alınamadı", "down"]
-  };
-  var out = (r ? [states[r.state]] : []).concat([[head, "sm"]]);
+  if (r && r.open) head += " ⏳";
+  var out = [[head, "sm"]];
   if (r && r.vol != null) out.push(["📊 İğne " + r.vol.toFixed(1) + "x" + (r.loud ? " ✓" : ""), r.loud ? "up" : "sm"]);
   return out;
 }
@@ -660,7 +610,7 @@ function paintStars() {
 }
 function toggleWatch(symbol) {
   var i = watch.indexOf(symbol);
-  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete igneBy[symbol]; delete revBy[symbol]; delete newBy[symbol]; saveIgne(); } else watch.push(symbol);
+  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete igneBy[symbol]; delete revBy[symbol]; saveIgne(); } else watch.push(symbol);
   try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch (e) {}
   paintStars();
 }
@@ -679,14 +629,6 @@ function starButton(symbol, igne) {
   return b;
 }
 
-/* iğne yönü ile uyumsuzluk ters mi */
-function conflict(symbol) {
-  var g = igneBy[symbol], r = revBy[symbol], h = hitsBy[symbol];
-  if (!g || !r || r.state !== "signal" || !h) return "";
-  if (g.dir === "down" && h.bear) return "⚠ Çelişki: iğne LONG, uyumsuzluk Negatif";
-  if (g.dir === "up" && h.bull) return "⚠ Çelişki: iğne SHORT, uyumsuzluk Pozitif";
-  return "";
-}
 function renderWatch() {
   $("to").textContent = "";
   if (!watch.length) {
@@ -694,9 +636,8 @@ function renderWatch() {
     return;
   }
   var rank = function(s) {
-    var r = revBy[s], st = r && r.state;
-    if (st === "signal") return conflict(s) ? 1.5 : r.loud ? 0 : 1;
-    return st === "plain" ? 2 : st === "broken" || st === "old" ? 4 : 3;
+    var r = revBy[s];
+    return !r || r.state === "error" ? 2 : r.state === "none" ? 3 : r.loud ? 0 : 1;
   };
   watch.slice().sort(function(a, b) { return rank(a) - rank(b); }).forEach(function(symbol) {
     var x = tickers[symbol], h = hitsBy[symbol];
@@ -716,21 +657,8 @@ function renderWatch() {
     top.appendChild(del);
     igneLines(symbol, x).forEach(function(t) { tags.appendChild(cell(t[0], t[1])); });
     if (h) tags.appendChild(cell(h.text + " · " + tfName(h.tf || $("tdvtf").value), h.cls));
-    var warn = conflict(symbol);
     d.appendChild(top);
-    if (warn) { var w = cell(warn, "dir"); w.style.color = "#fc3"; d.appendChild(w); }
     d.appendChild(tags);
-    var nw = newBy[symbol];
-    if (nw) {
-      var nb = document.createElement("button");
-      nb.type = "button"; nb.style.marginTop = "6px"; nb.style.fontSize = "13px";
-      nb.textContent = "Yeni " + (nw.dir === "down" ? "alt" : "üst") + " iğne · " + tfName(nw.tf) + " · stop " + nw.tip + " → geç";
-      nb.addEventListener("click", function() {
-        if (busy) return;
-        igneBy[symbol] = nw; delete newBy[symbol]; delete revBy[symbol]; saveIgne(); showPage(true);
-      });
-      d.appendChild(nb);
-    }
     d.appendChild(info);
     $("to").appendChild(d);
   });
