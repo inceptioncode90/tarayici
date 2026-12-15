@@ -81,6 +81,8 @@ summary b{white-space:nowrap}
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
 <label>⇄ Max. mum yaşı<input id="tda" type="number" inputmode="decimal" value="10"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
+<label>🔄 Otomatik yenile<select id="tauto"><option value="0" selected>Kapalı</option><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option></select></label>
+<label class="check"><input id="talert" type="checkbox" checked> 🔔 Ses / titreşim</label>
 </div>
 <div id="ts"></div>
 <div id="to"></div>
@@ -288,17 +290,18 @@ function divHit(raw, way, maxAge, useMfi) {
   var k = raw.slice(1).reverse().map(function(c) {
     return { h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], age = Infinity, cls = "";
+  var text = [], keys = [], age = Infinity, cls = "";
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
     if (!d) return;
     text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + (d.age === 0 ? "son mum" : d.age + " mum önce"));
     age = Math.min(age, d.age);
+    keys.push(bull ? "B" : "S");
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, key: keys.join("") };
 }
 
 /* Haftalık RSI(14): açık hafta dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
@@ -310,7 +313,7 @@ function weeklyRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "tdvtf", "tdvway", "tda", "tmfiOn", "tauto", "talert"];
 
 function hints() {
   var tf = $("voltf");
@@ -458,6 +461,7 @@ $("go").addEventListener("click", function() {
 /* ---- Takip sayfası ---- */
 var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []), tickers = {}, hitsBy = {}, weeklyBy = {}, busy = false, pageSeq = 0;
+var seenBy = {}, freshBy = {}, lastRun = 0, audioCtx = null;
 var WEEKLY_TTL = 5 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
 
@@ -471,7 +475,7 @@ function paintStars() {
 }
 function toggleWatch(symbol) {
   var i = watch.indexOf(symbol);
-  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete weeklyBy[symbol]; } else watch.push(symbol);
+  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete weeklyBy[symbol]; delete seenBy[symbol]; delete freshBy[symbol]; } else watch.push(symbol);
   store(WATCH_KEY, watch);
   paintStars();
 }
@@ -493,7 +497,7 @@ function renderWatch() {
     return;
   }
   /* uyumsuzluğu en yeni olan üstte; bulunmayanlar ekleme sırasıyla altta */
-  var rank = function(s) { var h = hitsBy[s]; return h && h.age !== undefined ? h.age : 1e6; };
+  var rank = function(s) { var h = hitsBy[s]; return freshBy[s] ? -1 : h && h.age !== undefined ? h.age : 1e6; };
   watch.slice().sort(function(a, b) { return rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
     var x = tickers[symbol], h = hitsBy[symbol];
     var d = el("div", "r"), top = el("div", "line");
@@ -510,8 +514,9 @@ function renderWatch() {
     top.appendChild(del);
     d.appendChild(top);
     var w = weeklyBy[symbol];
-    if (w || h) {
+    if (w || h || freshBy[symbol]) {
       var tags = el("div", "tags");
+      if (freshBy[symbol]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
       if (w) {
         /* 70 üstü aşırı alım (kırmızı), 30 altı aşırı satım (yeşil) */
         tags.appendChild(w.err ? el("span", "down", "Haftalık RSI alınamadı")
@@ -577,24 +582,57 @@ function lock(on) { LOCK.forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
 LOCK.slice(1).forEach(function(id) {
-  $(id).addEventListener("change", function() { hitsBy = {}; if (!busy) renderWatch(); });
+  $(id).addEventListener("change", function() { hitsBy = {}; seenBy = {}; freshBy = {}; if (!busy) renderWatch(); });
 });
 
-$("tgo").addEventListener("click", function() {
-  if (!watch.length) { renderWatch(); return; }
+/* ---- Bildirim ---- */
+function primeAudio() {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = audioCtx || new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+function beep() {
+  try {
+    if (!audioCtx) return;
+    [0, 0.25].forEach(function(delay) {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + delay;
+      o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + 0.15);
+    });
+  } catch (e) {}
+}
+function alertUser() {
+  if (!$("talert").checked) return;
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  beep();
+}
+
+/* ---- Uyumsuzluk kontrolü ----
+   auto=true iken, önceki kontrolde olmayan ya da daha yeni bir noktadan çıkan uyumsuzluk "yeni" sayılır.
+   İlk kontrol (ve ayar değişikliğinden sonraki ilk kontrol) sadece başlangıç alır, bildirim vermez. */
+function runCheck(auto) {
+  if (busy) return Promise.resolve();
+  if (!watch.length) { renderWatch(); return Promise.resolve(); }
   save();
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
   var maxAge = clamp(Math.round(num("tda", 10)), 0, 50);
-  var list = watch.slice(), found = 0, errors = 0, done = 0;
-  busy = true; hitsBy = {}; pageSeq++;
+  var list = watch.slice(), found = 0, errors = 0, done = 0, fresh = {};
+  busy = true; hitsBy = {}; pageSeq++; lastRun = Date.now();
   lock(true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
-  loadTickers().catch(function() {}).then(loadWeekly).then(function() {
+  return loadTickers().catch(function() {}).then(loadWeekly).then(function() {
     return pool(list, 4, function(symbol) {
       return get(klinePath(symbol, tf, 200)).then(function(r) {
         var hit = divHit(r.list || [], way, maxAge, useMfi);
         if (hit) found++;
         hitsBy[symbol] = hit || { text: "⇄ yok", cls: "sm" };
+        var old = seenBy[symbol], sig = hit ? hit.key + "|" + tf : "";
+        if (auto && old && sig && (sig !== old.sig || hit.age < old.age)) fresh[symbol] = true;
+        seenBy[symbol] = { sig: sig, age: hit ? hit.age : Infinity };
       }).catch(function() {
         errors++;
         hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
@@ -604,17 +642,31 @@ $("tgo").addEventListener("click", function() {
       });
     });
   }).then(function() {
+    freshBy = fresh;
     renderWatch();
+    var names = Object.keys(fresh), mins = Number($("tauto").value);
     $("ts").textContent = found + "/" + list.length + " coinde uyumsuzluk"
       + (errors ? " · " + errors + " coinde veri alınamadı" : "")
-      + " · " + now();
+      + " · " + now() + (mins ? " · otomatik " + mins + " dk" : "")
+      + (names.length ? "\n🔔 Yeni: " + names.join(", ") : "");
+    if (names.length) alertUser();
   }).catch(function(e) {
     $("ts").textContent = "Tarama başarısız. " + (e && e.message ? e.message : e);
   }).then(function() {
     busy = false;
     lock(false);
   });
-});
+}
+
+$("tgo").addEventListener("click", function() { primeAudio(); runCheck(false); });
+["tauto", "talert"].forEach(function(id) { $(id).addEventListener("change", primeAudio); });
+
+/* Otomatik yenileme: takip sayfası açık, ekran görünür ve süre dolmuşsa kontrol eder. */
+setInterval(function() {
+  var mins = Number($("tauto").value);
+  if (!mins || busy || document.hidden || $("page_watch").hidden || !watch.length) return;
+  if (Date.now() - lastRun >= mins * 60000) runCheck(true);
+}, 10000);
 
 /* ---- Başlangıç ---- */
 load();
