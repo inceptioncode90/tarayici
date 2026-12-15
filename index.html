@@ -7,79 +7,74 @@
 <style>
 *{box-sizing:border-box}
 body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
-h1{font-size:16px;margin:2px 2px 6px;display:flex;justify-content:space-between;align-items:baseline}h1 small{font-size:11px;color:#789;font-weight:normal}
+h1{font-size:16px;margin:2px 2px 6px}
+h2{font-size:13px;margin:10px 2px 0;color:#eee}h2 small{font-weight:normal;color:#789}
 input,select,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
 label{display:block;font-size:12px;color:#9ab}
+[hidden]{display:none!important}
+
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
+
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
-.card.drag{border-color:#2a8;background:#1d3040}
 .card.off{opacity:.5}
-.handle{position:absolute;left:0;top:0;width:36px;height:40px;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;font-size:18px;cursor:grab;color:#9ab;z-index:1}
 .on{position:absolute;right:10px;top:10px;z-index:1}
-h2{font-size:13px;margin:10px 2px 0;color:#eee}h2 small{font-weight:normal;color:#789}
 summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padding:0 40px 0 10px;cursor:pointer}
 summary::-webkit-details-marker{display:none}
 summary b{white-space:nowrap}
 .hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.body{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}
+.body,.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.body{padding:0 8px 8px}
+.box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
+
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-#go{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
-#go:disabled{opacity:.6}
-#s{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
-.r{padding:6px 2px;border-bottom:1px solid #234}
-.line{display:flex;justify-content:space-between;gap:8px}.line b{font-size:15px}
-.tags{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px}
-.tabs{display:flex;gap:6px;margin-bottom:6px}.tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
-[hidden]{display:none!important}
-.box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}.line b{margin-right:auto;align-self:center}.line span{align-self:center}
+#go,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled,#tgo:disabled{opacity:.6}
+#s,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+
+.r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
+.line{display:flex;justify-content:space-between;gap:8px}
+.line b{font-size:15px;margin-right:auto;align-self:center}
+.line span{align-self:center}
+.line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
 .star.sel{border-color:#fc3;color:#fc3}
-#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}#tgo:disabled{opacity:.6}
-#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
-#o .r,#to .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
+.tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
 .stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
-.stat small{display:block;font-size:11px;color:#789}.stat b{font-size:15px;white-space:nowrap}
-.dir{display:block;width:100%;margin-top:6px;padding:5px 8px;border-radius:6px;background:#0d1420;font-size:15px;font-weight:700;text-align:center}
-#to .tags{gap:4px 10px}.sm{overflow-wrap:anywhere}
-.rsi{font-weight:bold}.sm{font-size:11px;color:#789}.up{color:#3c8}.down{color:#e66}
+.stat small{display:block;font-size:11px;color:#789}
+.stat b{font-size:15px;white-space:nowrap}
+.sm{font-size:11px;color:#789;overflow-wrap:anywhere}
+.rsi{font-weight:bold}
+.up{color:#3c8}
+.down{color:#e66}
 </style>
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
 <div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_watch" type="button">Takip (0)</button></div>
+
 <div id="page_scan">
-<div id="cards">
 <h2>Ön eleme <small>hepsi şart</small></h2>
-<div class="card" data-id="vol"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
+<div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
 <details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
-<div class="card" data-id="sp"><input type="checkbox" class="on" id="on_sp" aria-label="Spread" checked>
+<div class="card"><input type="checkbox" class="on" id="on_sp" aria-label="Spread" checked>
 <details><summary><b>Spread</b><span class="hint" id="h_sp"></span></summary><div class="body"><label>Max. spread %<input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01"></label></div></details></div>
-<div class="card" data-id="oi"><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
+<div class="card"><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
 <details><summary><b>Açık pozisyon</b><span class="hint" id="h_oi"></span></summary><div class="body"><label>Min. (M$)<input id="oi" type="number" inputmode="decimal" value="2"></label></div></details></div>
-<h2>Arama <small>birini seç</small></h2>
-<div class="card" data-id="nd"><input type="checkbox" class="on" id="on_nd" aria-label="İğne">
-<details><summary><b>İğne</b><span class="hint" id="h_nd"></span></summary><div class="body">
-<label>Yön<select id="ndWay"><option value="down" selected>Alt iğne</option><option value="up">Üst iğne</option><option value="both">İkisi de</option></select></label>
-<label>⏱ Dilim<select id="ndtf"><option value="1" selected>1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option></select></label>
-<label>Son mum<input id="nm" type="number" inputmode="numeric" value="3"></label>
-<label>Min. fitil %<input id="nd" type="number" inputmode="decimal" value="1" step="0.1"></label>
-<label>Max. gövde %<input id="ndBody" type="number" inputmode="numeric" value="35" step="5"></label>
-<label>Min. hacim (x, 20 mum ort.)<input id="ndVol" type="number" inputmode="decimal" value="3" step="0.5"></label>
-<label class="check"><input id="ndClosed" type="checkbox" checked> Kapanmış mum</label>
-</div></details></div>
-<div class="card" data-id="vp"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
+<h2>Arama</h2>
+<div class="card"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
 <label>⏱ Dilim<select id="voltf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option><option value="240">4 saat</option></select></label>
 <label>Min. kat (x)<input id="volMult" type="number" inputmode="decimal" value="3" step="0.5"></label>
 <label>Ort. mum<input id="volLen" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Kapanmış mum</label>
 </div></details></div>
-</div>
 <div id="s">JS yükleniyor...</div>
 <div id="o"></div>
 </div>
+
 <div id="page_watch" hidden>
 <div class="box">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="1" selected>1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option></select></label>
@@ -90,68 +85,114 @@ summary b{white-space:nowrap}
 <div id="ts"></div>
 <div id="to"></div>
 </div>
-<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
-<script>
-window.onerror = function(msg, src, line, col) {
-  var el = document.getElementById("s");
-  if (el) el.textContent = "HATA: " + msg + " (" + line + ":" + col + ")";
-};
-window.addEventListener("unhandledrejection", function(ev) {
-  var el = document.getElementById("s");
-  var r = ev && ev.reason ? (ev.reason.message || ev.reason) : "bilinmeyen";
-  if (el) el.textContent = "HATA: " + r;
-});
 
-var hosts = ["api.bybit.com", "api.bytick.com"];
+<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
+
+<script>
+var HOSTS = ["api.bybit.com", "api.bytick.com"];
+var NOT_COIN = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
 var $ = function(id) { return document.getElementById(id); };
 
+/* ---- Yardımcılar ---- */
+function showError(msg) {
+  ["s", "ts"].forEach(function(id) { $(id).textContent = msg; });
+}
+window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
+window.addEventListener("unhandledrejection", function(ev) {
+  var r = ev && ev.reason;
+  showError("HATA: " + ((r && r.message) || r || "bilinmeyen"));
+});
+
+function num(id, def) {
+  var raw = String($(id).value).replace(",", ".");
+  var v = Number(raw);
+  return raw === "" || !isFinite(v) ? def : v;
+}
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+function now() { return new Date().toLocaleTimeString("tr-TR"); }
+function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : tf + " dk"; }
+function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function restore(key, def) {
+  try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
+}
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function klinePath(symbol, interval, limit) {
+  return "/v5/market/kline?category=linear&interval=" + interval + "&limit=" + limit + "&symbol=" + encodeURIComponent(symbol);
+}
+
+/* En fazla limit isteği aynı anda çalıştırır; sonuçlar list sırasıyla döner. fn hata fırlatmamalı. */
+function pool(list, limit, fn) {
+  var out = new Array(list.length), next = 0;
+  function worker() {
+    if (next >= list.length) return Promise.resolve();
+    var i = next++;
+    return Promise.resolve(fn(list[i], i)).then(function(r) { out[i] = r; }).then(worker);
+  }
+  var workers = [];
+  for (var w = 0; w < Math.min(limit, list.length); w++) workers.push(worker());
+  return Promise.all(workers).then(function() { return out; });
+}
+
+/* ---- Bybit API ---- */
 function fetchJson(url) {
   return new Promise(function(resolve, reject) {
-    var done = false;
-    var timer = setTimeout(function() {
-      if (!done) { done = true; reject(new Error("zaman asimi")); }
-    }, 15000);
+    var done = false, timer = setTimeout(function() { fail(new Error("zaman aşımı")); }, 15000);
+    function fail(e) {
+      if (done) return;
+      done = true; clearTimeout(timer); reject(e);
+    }
     fetch(url).then(function(res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) {
+        var e = new Error("HTTP " + res.status);
+        e.rate = res.status === 429;
+        throw e;
+      }
       return res.json();
     }).then(function(j) {
       if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (j.retCode !== 0) reject(new Error(j.retMsg || "API hatasi"));
-      else resolve(j.result);
-    }).catch(function(e) {
-      if (!done) { done = true; clearTimeout(timer); reject(e); }
-    });
+      if (j.retCode !== 0) {
+        var e = new Error(j.retMsg || "API hatası");
+        e.rate = j.retCode === 10006;
+        throw e;
+      }
+      done = true; clearTimeout(timer); resolve(j.result);
+    }).catch(fail);
   });
 }
 
-function get(path) {
-  var idx = 0, errs = [];
+/* Önce ilk adres, olmazsa ikincisi; istek sınırına takılırsa bekleyip 3 kez daha dener. */
+function get(path, attempt) {
+  attempt = attempt || 0;
+  var i = 0, errs = [], limited = false;
   function next() {
-    if (idx >= hosts.length) return Promise.reject(new Error(errs.join(" | ")));
-    var h = hosts[idx++];
+    if (i >= HOSTS.length) {
+      if (limited && attempt < 3) return sleep(1000 * (attempt + 1)).then(function() { return get(path, attempt + 1); });
+      return Promise.reject(new Error(errs.join(" | ")));
+    }
+    var h = HOSTS[i++];
     return fetchJson("https://" + h + path).catch(function(e) {
       errs.push(h + ": " + (e && e.message ? e.message : e));
+      if (e && e.rate) limited = true;
       return next();
     });
   }
   return next();
 }
 
-var notCoin = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
-
 function coinSet() {
   var set = {}, seen = {};
   function page(cursor) {
     if (seen[cursor]) return Promise.resolve(set);
     seen[cursor] = true;
-    var q = "/v5/market/instruments-info?category=linear&limit=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
-    return get(q).then(function(r) {
+    return get("/v5/market/instruments-info?category=linear&limit=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")).then(function(r) {
       (r.list || []).forEach(function(x) {
-        if (x.contractType === "LinearPerpetual" && notCoin.indexOf(String(x.symbolType || "").toLowerCase()) < 0) {
-          set[x.symbol] = true;
-        }
+        if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0) set[x.symbol] = true;
       });
       return r.nextPageCursor ? page(r.nextPageCursor) : set;
     });
@@ -164,72 +205,23 @@ function spread(x) {
   return bid > 0 && ask >= bid ? (ask - bid) / ((ask + bid) / 2) * 100 : null;
 }
 
-function cell(text, cls) {
-  var s = document.createElement("span");
-  s.textContent = text;
-  if (cls) s.className = cls;
-  return s;
-}
-
-/* iğne: tek mumda uzun fitil + küçük gövde. Fitil, mum boyunun en az yarısı olmalı. */
-function needle(k, way, minWick, maxBody) {
-  var best = null;
-  k.forEach(function(c) {
-    var o = Number(c[1]), h = Number(c[2]), l = Number(c[3]), cl = Number(c[4]);
-    var range = h - l, top = Math.max(o, cl), bottom = Math.min(o, cl);
-    if (!(range > 0) || !(l > 0)) return;
-    var body = (top - bottom) / range * 100;
-    if (body > maxBody) return;
-    [["down", bottom - l, bottom], ["up", h - top, top]].forEach(function(w) {
-      if (way !== "both" && way !== w[0]) return;
-      var size = w[1] / w[2] * 100;
-      if (size < minWick || w[1] < range / 2) return;
-      if (!best || size > best.wick) best = { wick: size, body: body, dir: w[0], tip: w[0] === "down" ? l : h, ref: w[0] === "down" ? h : l, t: Number(c[0]) };
-    });
-  });
-  return best;
-}
-
-/* iğne mumunun hacmi, önceki 20 mumun ortalamasına oranla */
-function volAt(raw, i) {
+/* ---- Hacim patlaması ---- */
+/* Mumlar en yeniden eskiye dizili. off=0 açık mum, off=1 son kapanmış mum.
+   Oran = mumun cirosu / ondan önceki len mumun ortalama cirosu. */
+function spikeAt(raw, off, len) {
+  if (raw.length < off + len + 1) return null;
   var sum = 0;
-  for (var j = i + 1; j <= i + 20 && j < raw.length; j++) sum += Number(raw[j][5]);
-  return i + 20 < raw.length && sum > 0 ? Number(raw[i][5]) / (sum / 20) : null;
+  for (var i = off + 1; i <= off + len; i++) sum += Number(raw[i][6]);
+  var cur = Number(raw[off][6]), avg = sum / len;
+  if (!isFinite(cur) || !(avg > 0)) return null;
+  return { ratio: cur / avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), live: off === 0 };
 }
-function ndFind(raw) {
-  /* kapanmış mum açıksa en yeni (henüz kapanmamış) mum atlanır */
-  if ($("ndClosed").checked) raw = raw.slice(1);
-  return bestNeedle(raw, Math.min(60, Math.max(1, Math.round(num("nm", 3)))), $("ndWay").value, num("nd", 1), Math.min(100, Math.max(0, num("ndBody", 35))), Math.max(1, num("ndVol", 3)));
-}
-function bestNeedle(raw, count, way, minWick, maxBody, minVol) {
-  var best = null;
-  for (var i = 0; i < Math.min(count, raw.length); i++) {
-    var n = needle([raw[i]], way, minWick, maxBody);
-    if (!n) continue;
-    n.vol = volAt(raw, i);
-    /* hacim sınırının altındaki iğne alınmaz */
-    if (n.vol === null || n.vol < minVol) continue;
-    n.open = i === 0;
-    if (!best || n.wick > best.wick) best = n;
-  }
-  return best;
+function bestSpike(raw, len, closedOnly) {
+  var closed = spikeAt(raw, 1, len), live = closedOnly ? null : spikeAt(raw, 0, len);
+  return live && (!closed || live.ratio > closed.ratio) ? live : closed;
 }
 
-function volumeSpike(rawList, len, mult, closedOnly) {
-  var list = closedOnly ? rawList.slice(1) : rawList;
-  if (!list || list.length < len + 1) return null;
-  var cur = Number(list[0][6]) || Number(list[0][5]);
-  var sum = 0;
-  for (var i = 1; i <= len; i++) {
-    sum += Number(list[i][6]) || Number(list[i][5]);
-  }
-  var avg = sum / len;
-  if (!isFinite(cur) || !isFinite(avg) || avg <= 0) return null;
-  var ratio = cur / avg;
-  var isBull = Number(list[0][4]) >= Number(list[0][1]);
-  return { ratio: ratio, pass: ratio >= mult, isBull: isBull };
-}
-
+/* ---- Uyumsuzluk (RSI / MFI) ---- */
 function rsiSeries(c, n) {
   var out = c.map(function() { return null; }), g = 0, l = 0;
   for (var i = 1; i < c.length; i++) {
@@ -254,6 +246,7 @@ function mfiSeries(k, n) {
   });
 }
 
+/* k en eskiden yeniye. Pozitif: fiyat daha düşük dip, RSI daha yüksek dip. Negatif: tersi. */
 function divergence(k, bull, maxAge, useMfi) {
   var W = 3, sign = bull ? 1 : -1;
   var price = k.map(function(x) { return sign * (bull ? x.l : x.h); });
@@ -271,57 +264,52 @@ function divergence(k, bull, maxAge, useMfi) {
   for (var t = b + 1; t < k.length; t++) if (price[t] < price[b]) return null;
   var r = rsiSeries(k.map(function(x) { return x.c; }), 14);
   var m = useMfi ? mfiSeries(k, 14) : null;
+  if (r[b] === null || (m && m[b] === null)) return null;
   for (var p = piv.length - 2; p >= 0; p--) {
     var a = piv[p], gap = b - a;
     if (gap < 5) continue;
     if (gap > 60) break;
     var minMid = Infinity;
-    for (var kIdx = a + 1; kIdx < b; kIdx++) if (price[kIdx] < minMid) minMid = price[kIdx];
+    for (var q = a + 1; q < b; q++) minMid = Math.min(minMid, price[q]);
     if (minMid < price[a]) continue;
     if (price[b] < price[a] && r[a] !== null && sign * (r[b] - r[a]) > 0 && (!m || (m[a] !== null && sign * (m[b] - m[a]) > 0))) {
-      return { age: age, gap: gap, r1: r[a], r2: r[b] };
+      return { age: age };
     }
   }
   return null;
 }
 
+/* raw en yeniden eskiye; açık mum atılır. */
 function divHit(raw, way, maxAge, useMfi) {
   var k = raw.slice(1).reverse().map(function(c) {
     return { h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], age = 1e9, cls = "", found = {};
+  var text = [], age = Infinity, cls = "";
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
     if (!d) return;
-    found[bull ? "bull" : "bear"] = true;
-    text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + d.age + " mum");
+    text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + d.age + " mum önce");
     age = Math.min(age, d.age);
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, bull: !!found.bull, bear: !!found.bear };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age };
 }
 
-function num(id, def) {
-  var raw = String($(id).value).replace(",", ".");
-  var v = Number(raw);
-  return raw === "" || !isFinite(v) ? def : v;
-}
+/* ---- Ayarlar ---- */
+var SETTINGS_KEY = "ayar_v9";
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
-var fields = ["voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndVol", "ndClosed", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_nd", "tdvtf", "tdvway", "tda", "tmfiOn"];
 function hints() {
-  var t = function(id) { var e = $(id); return e.options[e.selectedIndex].text; };
-  var vpHint = t("voltf") + " · " + $("volMult").value + "x+" + ($("volClosed").checked ? " · kapanmış" : "");
-  var ndHint = t("ndWay").replace(" iğne", "") + " · " + t("ndtf") + "×" + $("nm").value + " · %" + $("nd").value + " · " + $("ndVol").value + "x+" + ($("ndClosed").checked ? " · kapanmış" : "");
+  var tf = $("voltf");
   var h = {
     vol: ">= " + $("min").value + "M $",
     sp: "<= %" + $("sp").value,
     oi: ">= " + $("oi").value + "M $",
-    vp: vpHint,
-    nd: ndHint,
+    vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+" + ($("volClosed").checked ? " · kapanmış" : "")
   };
-  Object.keys(h).forEach(function(k) { if ($("h_" + k)) $("h_" + k).textContent = h[k]; });
+  Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 function paint() {
   hints();
@@ -331,190 +319,121 @@ function paint() {
 }
 function save() {
   var v = {};
-  fields.forEach(function(f) { var e = $(f); if (e) v[f] = e.type === "checkbox" ? e.checked : e.value; });
-  try { localStorage.setItem("ayar_v8", JSON.stringify({ v: v })); } catch (e) {}
+  fields.forEach(function(f) { var e = $(f); v[f] = e.type === "checkbox" ? e.checked : e.value; });
+  store(SETTINGS_KEY, v);
 }
 function load() {
-  try {
-    var a = JSON.parse(localStorage.getItem("ayar_v8"));
-    if (!a) return;
-    fields.forEach(function(f) {
-      var e = $(f);
-      if (!e || !a.v || a.v[f] === undefined) return;
-      if (e.type === "checkbox") e.checked = a.v[f]; else e.value = a.v[f];
-    });
-  } catch (e) {}
-}
-load();
-if ($("on_nd").checked) $("on_vp").checked = false;
-[["on_nd", "on_vp"], ["on_vp", "on_nd"]].forEach(function(p) {
-  $(p[0]).addEventListener("change", function() { if ($(p[0]).checked) $(p[1]).checked = false; });
-});
-paint();
-$("s").textContent = "Hazır — Filtrele butonuna bas.";
-
-document.addEventListener("change", function() { paint(); save(); });
-
-var cache = {}, failed = 0, failList = [];
-function candles(x, interval, limit) {
-  var key = x.symbol + "|" + interval + "|" + limit;
-  if (cache[key]) return Promise.resolve(cache[key]);
-  return get("/v5/market/kline?category=linear&interval=" + interval + "&limit=" + limit + "&symbol=" + encodeURIComponent(x.symbol)).then(function(r) {
-    cache[key] = r.list || [];
-    return cache[key];
+  var v = restore(SETTINGS_KEY, null);
+  if (!v) {
+    /* eski sürümden taşı: hacim patlaması yeniden açık başlar */
+    var old = restore("ayar_v8", null);
+    v = old && old.v ? old.v : null;
+    if (v) v.on_vp = true;
+  }
+  try { localStorage.removeItem("takip_igne_v1"); } catch (e) {}
+  if (!v) return;
+  fields.forEach(function(f) {
+    var e = $(f);
+    if (v[f] === undefined) return;
+    if (e.type === "checkbox") e.checked = v[f]; else e.value = v[f];
   });
 }
 
+/* ---- Tarama ---- */
+var failed = 0, failList = [];
+
+/* list'teki her coine fn uygular, true dönenleri tutar; hata alanları sayar. */
 function scan(list, title, fn) {
-  var keep = [], done = 0, idx = 0;
-  function batch() {
-    if (idx >= list.length) return Promise.resolve(keep);
-    var chunk = list.slice(idx, idx + 4);
-    idx += 4;
-    return Promise.all(chunk.map(function(x) {
-      return Promise.resolve().then(function() { return fn(x); }).then(function(ok) {
-        done++;
-        $("s").textContent = title + " " + done + "/" + list.length;
-        return ok ? x : null;
-      }).catch(function(e) {
-        done++;
-        failed++;
-        if (failList.length < 3) failList.push(x.symbol + ": " + (e && e.message ? e.message : e));
-        $("s").textContent = title + " " + done + "/" + list.length;
-        return null;
-      });
-    })).then(function(res) {
-      res.forEach(function(x) { if (x) keep.push(x); });
-      return batch();
+  var done = 0;
+  return pool(list, 4, function(x) {
+    return Promise.resolve().then(function() { return fn(x); }).catch(function(e) {
+      failed++;
+      if (failList.length < 3) failList.push(x.symbol + ": " + (e && e.message ? e.message : e));
+      return false;
+    }).then(function(ok) {
+      $("s").textContent = title + " " + (++done) + "/" + list.length;
+      return ok;
     });
-  }
-  return batch();
+  }).then(function(res) {
+    return list.filter(function(x, i) { return res[i]; });
+  });
 }
 
-var ORDER = ["vol", "sp", "oi", "vp", "nd"];
-var names = { vol: "Hacim", sp: "Spread", oi: "AP", vp: "Patlama", nd: "İğne" };
+var ORDER = ["vol", "sp", "oi", "vp"];
+var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", vp: "Patlama" };
 var steps = {
-  vol: function(l) { var m = num("min", 10); return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m * 1e6; })); },
-  sp: function(l) { var m = num("sp", 0.1); return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; })); },
-  oi: function(l) { var m = num("oi", 2); return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m * 1e6; })); },
-  vp: function(l) {
-    var tf = $("voltf").value;
-    var mult = Math.max(1, num("volMult", 3));
-    var len = Math.min(100, Math.max(5, Math.round(num("volLen", 20))));
-    var closedOnly = $("volClosed").checked;
-    return scan(l, "Hacim patlaması aranıyor", function(x) {
-      return candles(x, tf, len + 5).then(function(raw) {
-        var sp = volumeSpike(raw, len, mult, true);
-        if (!closedOnly) {
-          var live = volumeSpike(raw, len, mult, false);
-          if (live && (!sp || live.ratio > sp.ratio)) sp = live;
-        }
-        if (!sp || !sp.pass) return false;
-        x.spike = sp.ratio;
-        x.tags.vp = [["Patlama", sp.ratio.toFixed(1) + "x", sp.isBull ? "up" : "down"]];
-        return true;
-      });
-    }).then(function(got) { return got.sort(function(a, b) { return b.spike - a.spike; }); });
+  vol: function(l) {
+    var m = num("min", 10) * 1e6;
+    return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m; }));
   },
-  nd: function(l) {
-    var tf = $("ndtf").value, count = Math.min(60, Math.max(1, Math.round(num("nm", 3))));
-    return scan(l, "İğne aranıyor", function(x) {
-      return candles(x, tf, count + 100).then(function(k) {
-        var n = ndFind(k);
-        if (!n) return false;
-        x.drop = n.wick;
-        var up = n.dir === "up";
-        x.tags.nd = [
-          [up ? "Üst iğne" : "Alt iğne", n.wick.toFixed(2) + "%", ""],
-          ["Gövde", n.body.toFixed(0) + "%", ""]
-        ];
-        x.tags.nd.push(["📊 Hacim", n.vol.toFixed(1) + "x", ""]);
-        x.tags.nd.push(["Stop", String(n.tip), ""]);
-        x.open = n.open;
+  sp: function(l) {
+    var m = num("sp", 0.1);
+    return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; }));
+  },
+  oi: function(l) {
+    var m = num("oi", 2) * 1e6;
+    return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
+  },
+  vp: function(l) {
+    var tf = $("voltf").value, mult = Math.max(1, num("volMult", 3));
+    var len = clamp(Math.round(num("volLen", 20)), 5, 100), closedOnly = $("volClosed").checked;
+    return scan(l, "Hacim patlaması aranıyor", function(x) {
+      return get(klinePath(x.symbol, tf, len + 2)).then(function(r) {
+        var sp = bestSpike(r.list || [], len, closedOnly);
+        if (!sp || sp.ratio < mult) return false;
+        x.spike = sp;
         return true;
       });
-    }).then(function(got) { return got.sort(function(a, b) { return b.drop - a.drop; }); });
+    }).then(function(got) {
+      return got.sort(function(a, b) { return b.spike.ratio - a.spike.ratio; });
+    });
   }
 };
 
-/* Sıralama: iğne varsa en uzun fitil; yoksa hacim patlaması; yoksa 24s hacim. */
-function finalSort(list, ids) {
-  var has = function(id) { return ids.indexOf(id) >= 0; };
-  return list.slice().sort(function(a, b) {
-    if (has("nd")) return b.drop - a.drop;
-    if (has("vp")) return b.spike - a.spike;
-    return Number(b.turnover24h) - Number(a.turnover24h);
-  });
+function runSteps(ids, list, log) {
+  return ids.reduce(function(p, id) {
+    return p.then(function(l) {
+      return steps[id](l).then(function(out) { log.push(NAMES[id] + " " + out.length); return out; });
+    });
+  }, Promise.resolve(list));
+}
+
+function resultCard(x) {
+  var p = Number(x.price24hPcnt) * 100, v = spread(x);
+  var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm");
+  top.appendChild(el("b", "", x.symbol));
+  top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
+  top.appendChild(starButton(x.symbol));
+  d.appendChild(top);
+  if (x.spike) {
+    var stats = el("div", "stats"), box = el("div", "stat");
+    box.appendChild(el("small", "", "Patlama" + (x.spike.live ? " ⏳" : "")));
+    box.appendChild(el("b", x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
+    stats.appendChild(box);
+    d.appendChild(stats);
+  }
+  info.textContent = "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
+  d.appendChild(info);
+  return d;
 }
 
 $("go").addEventListener("click", function() {
   save();
-  cache = {}; failed = 0; failList = [];
+  failed = 0; failList = [];
   $("go").disabled = true;
   $("s").textContent = "Yükleniyor...";
   $("o").textContent = "";
-  var log = [];
-  var ids = ORDER.filter(function(id) { return $("on_" + id).checked; });
-  coinSet().then(function(coins) {
-    return get("/v5/market/tickers?category=linear").then(function(r) {
-      var list = (r.list || []).filter(function(x) { return coins[x.symbol] && x.symbol.endsWith("USDT"); });
-      list.forEach(function(x) { x.tags = {}; x.open = false; });
-      list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
-      log.push(String(list.length));
-      var signals = ids.filter(function(id) { return id === "nd"; });
-      var plan = ids.filter(function(id) { return signals.indexOf(id) < 0; }).map(function(id) { return [id]; });
-      if (signals.length) {
-        var at = plan.filter(function(p) { return ORDER.indexOf(p[0]) < ORDER.indexOf("nd"); }).length;
-        plan.splice(at, 0, signals);
-      }
-      var idx = 0;
-      function runStep() {
-        if (idx >= plan.length) return Promise.resolve(list);
-        var group = plan[idx++], input = list, before = list.length, found = [];
-        function one(i) {
-          if (i >= group.length) return Promise.resolve();
-          return steps[group[i]](input).then(function(out) {
-            out.forEach(function(x) { if (found.indexOf(x) < 0) found.push(x); });
-            return one(i + 1);
-          });
-        }
-        return one(0).then(function() {
-          list = found;
-          log.push(group.map(function(id) { return names[id]; }).join("/") + " " + list.length);
-          return runStep();
-        });
-      }
-      return runStep();
-    });
+  var log = [], ids = ORDER.filter(function(id) { return $("on_" + id).checked; });
+  Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
+    var coins = res[0];
+    var list = (res[1].list || []).filter(function(x) { return coins[x.symbol] && /USDT$/.test(x.symbol); });
+    list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
+    log.push(String(list.length));
+    return runSteps(ids, list, log);
   }).then(function(list) {
-    list = finalSort(list, ids);
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
-    log.push(new Date().toLocaleTimeString("tr-TR"));
-    var stamp = log.pop();
-    $("s").textContent = log.join(" → ") + "\n🕒 " + stamp;
-    list.forEach(function(x) {
-      var d = document.createElement("div");
-      d.className = "r";
-      var p = Number(x.price24hPcnt) * 100, v = spread(x);
-      var top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
-      top.className = "line"; tags.className = "stats"; info.className = "sm";
-      var name = document.createElement("b"); name.textContent = x.symbol;
-      top.appendChild(name);
-      top.appendChild(cell("24s " + p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
-      top.appendChild(starButton(x.symbol));
-      ids.forEach(function(id) {
-        (x.tags[id] || []).forEach(function(t) {
-          var box = document.createElement("div"), label = document.createElement("small"), val = document.createElement("b");
-          box.className = "stat"; label.textContent = t[0]; val.textContent = t[1]; val.className = t[2];
-          box.appendChild(label); box.appendChild(val); tags.appendChild(box);
-        });
-      });
-      info.textContent = "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
-      d.appendChild(top);
-      if (x.open) d.appendChild(cell("⏳ Mum henüz kapanmadı", "dir sm"));
-      d.appendChild(tags); d.appendChild(info);
-      $("o").appendChild(d);
-    });
+    $("s").textContent = log.join(" → ") + "\n🕒 " + now();
+    list.forEach(function(x) { $("o").appendChild(resultCard(x)); });
   }).catch(function(e) {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
   }).then(function() {
@@ -524,40 +443,8 @@ $("go").addEventListener("click", function() {
 
 /* ---- Takip sayfası ---- */
 var WATCH_KEY = "takip_v1";
-var watch = [], tickers = {}, hitsBy = {}, busy = false;
-try { watch = JSON.parse(localStorage.getItem(WATCH_KEY)) || []; } catch (e) {}
-var revBy = {};
-function checkReversals() {
-  var list = watch.slice();
-  var idx = 0, tf = $("ndtf").value;
-  function batch() {
-    if (idx >= list.length) return Promise.resolve();
-    var chunk = list.slice(idx, idx + 4);
-    idx += 4;
-    return Promise.all(chunk.map(function(symbol) {
-      return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=" + (Math.min(60, Math.max(1, Math.round(num("nm", 3)))) + 100) + "&symbol=" + encodeURIComponent(symbol)).then(function(r) {
-        var n = ndFind(r.list || []);
-        revBy[symbol] = n ? { n: n, tf: tf } : { none: true, tf: tf };
-      }).catch(function() { revBy[symbol] = { error: true }; });
-    })).then(batch);
-  }
-  return batch();
-}
-function tfName(tf) { return tf === "60" ? "1 saat" : tf + " dk"; }
-function igneLines(symbol, x) {
-  var r = revBy[symbol];
-  if (!r) return [];
-  if (r.error) return [["İğne verisi alınamadı", "down"]];
-  if (r.none) return [["⌀ İğne yok · " + tfName(r.tf) + " · son " + $("nm").value + " mum · fitil %" + $("nd").value + "+ · hacim " + $("ndVol").value + "x+", "sm"]];
-  var n = r.n, down = n.dir === "down";
-  var head = (down ? "Alt" : "Üst") + " iğne · " + tfName(r.tf) + " · stop " + n.tip + " · 🕒 " + new Date(n.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  if (x) {
-    var dist = (Number(x.lastPrice) - n.tip) / n.tip * 100;
-    head += " · fark " + (dist >= 0 ? "+" : "") + dist.toFixed(2) + "%";
-  }
-  if (n.open) head += " ⏳";
-  return [[head, "sm"], ["📊 İğne " + n.vol.toFixed(1) + "x · fitil %" + n.wick.toFixed(2), "up"]];
-}
+var watch = restore(WATCH_KEY, []), tickers = {}, hitsBy = {}, busy = false;
+if (!Array.isArray(watch)) watch = [];
 
 function paintStars() {
   document.querySelectorAll(".star").forEach(function(b) {
@@ -569,19 +456,18 @@ function paintStars() {
 }
 function toggleWatch(symbol) {
   var i = watch.indexOf(symbol);
-  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete revBy[symbol]; } else watch.push(symbol);
-  try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch (e) {}
+  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; } else watch.push(symbol);
+  store(WATCH_KEY, watch);
   paintStars();
 }
 function starButton(symbol) {
-  var b = document.createElement("button");
-  b.type = "button"; b.className = "star"; b.dataset.symbol = symbol;
+  var b = el("button", "star");
+  b.type = "button";
+  b.dataset.symbol = symbol;
+  b.addEventListener("click", function() { toggleWatch(symbol); });
   var on = watch.indexOf(symbol) >= 0;
   b.textContent = on ? "★ Takipte" : "☆ Takip";
-  if (on) b.classList.add("sel");
-  b.addEventListener("click", function() {
-    toggleWatch(symbol);
-  });
+  b.classList.toggle("sel", on);
   return b;
 }
 
@@ -591,31 +477,29 @@ function renderWatch() {
     $("ts").textContent = "Takip listen boş. Tarama sonuçlarında ☆ Takip'e bas.";
     return;
   }
-  var rank = function(s) {
-    var r = revBy[s];
-    return !r || r.error ? 2 : r.none ? 3 : 0;
-  };
-  watch.slice().sort(function(a, b) { return rank(a) - rank(b); }).forEach(function(symbol) {
+  /* uyumsuzluğu en yeni olan üstte; bulunmayanlar ekleme sırasıyla altta */
+  var rank = function(s) { var h = hitsBy[s]; return h && h.age !== undefined ? h.age : 1e6; };
+  watch.slice().sort(function(a, b) { return rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
     var x = tickers[symbol], h = hitsBy[symbol];
-    var d = document.createElement("div"), top = document.createElement("div"), tags = document.createElement("div"), info = document.createElement("div");
-    d.className = "r"; top.className = "line"; tags.className = "tags"; info.className = "sm";
-    var name = document.createElement("b"); name.textContent = symbol;
-    top.appendChild(name);
+    var d = el("div", "r"), top = el("div", "line");
+    top.appendChild(el("b", "", symbol));
     if (x) {
       var p = Number(x.price24hPcnt) * 100;
-      top.appendChild(cell(x.lastPrice));
-      top.appendChild(cell(p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
-      info.textContent = "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
+      top.appendChild(el("span", "", x.lastPrice));
+      top.appendChild(el("span", p >= 0 ? "up" : "down", p.toFixed(2) + "%"));
     }
-    var del = document.createElement("button");
-    del.type = "button"; del.textContent = "✕"; del.setAttribute("aria-label", symbol + " takipten çıkar");
+    var del = el("button", "", "✕");
+    del.type = "button";
+    del.setAttribute("aria-label", symbol + " takipten çıkar");
     del.addEventListener("click", function() { toggleWatch(symbol); renderWatch(); });
     top.appendChild(del);
-    igneLines(symbol, x).forEach(function(t) { tags.appendChild(cell(t[0], t[1])); });
-    if (h) tags.appendChild(cell(h.text + " · " + tfName(h.tf || $("tdvtf").value), h.cls));
     d.appendChild(top);
-    d.appendChild(tags);
-    d.appendChild(info);
+    if (h) {
+      var tags = el("div", "tags");
+      tags.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
+      d.appendChild(tags);
+    }
+    if (x) d.appendChild(el("div", "sm", "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M"));
     $("to").appendChild(d);
   });
 }
@@ -636,11 +520,11 @@ function showPage(isWatch) {
   if (!isWatch || busy) return;
   renderWatch();
   if (!watch.length) return;
-  $("ts").textContent = "Fiyatlar ve iğneler kontrol ediliyor...";
-  loadTickers().then(checkReversals).then(function() {
+  $("ts").textContent = "Fiyatlar kontrol ediliyor...";
+  loadTickers().then(function() {
     if (busy) return;
     renderWatch();
-    if (watch.length) $("ts").textContent = "Fiyatlar: " + new Date().toLocaleTimeString("tr-TR");
+    $("ts").textContent = "Fiyatlar: " + now();
   }).catch(function(e) {
     if (!busy) $("ts").textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
   });
@@ -648,8 +532,11 @@ function showPage(isWatch) {
 $("tab_scan").addEventListener("click", function() { showPage(false); });
 $("tab_watch").addEventListener("click", function() { showPage(true); });
 
+var LOCK = ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn"];
+function lock(on) { LOCK.forEach(function(id) { $(id).disabled = on; }); }
+
 /* eski sonuçlar yeni ayarlarla karışmasın */
-["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
+LOCK.slice(1).forEach(function(id) {
   $(id).addEventListener("change", function() { hitsBy = {}; if (!busy) renderWatch(); });
 });
 
@@ -657,44 +544,44 @@ $("tgo").addEventListener("click", function() {
   if (!watch.length) { renderWatch(); return; }
   save();
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
-  var maxAge = Math.min(50, Math.max(3, Math.round(num("tda", 10))));
-  var list = watch.slice(), found = {}, idx = 0, done = 0, errors = [];
+  var maxAge = clamp(Math.round(num("tda", 10)), 3, 50);
+  var list = watch.slice(), found = 0, errors = 0, done = 0;
   busy = true; hitsBy = {};
-  var lock = ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn"];
-  lock.forEach(function(id) { $(id).disabled = true; });
+  lock(true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
-  function batch() {
-    if (idx >= list.length) return Promise.resolve();
-    var chunk = list.slice(idx, idx + 4);
-    idx += 4;
-    return Promise.all(chunk.map(function(symbol) {
-      return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) {
+  loadTickers().catch(function() {}).then(function() {
+    return pool(list, 4, function(symbol) {
+      return get(klinePath(symbol, tf, 200)).then(function(r) {
         var hit = divHit(r.list || [], way, maxAge, useMfi);
-        if (hit) found[symbol] = hit.age;
+        if (hit) found++;
         hitsBy[symbol] = hit || { text: "⇄ yok", cls: "sm" };
-        hitsBy[symbol].tf = tf;
       }).catch(function() {
-        errors.push(symbol);
+        errors++;
         hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
       }).then(function() {
+        hitsBy[symbol].tf = tf;
         $("ts").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
       });
-    })).then(batch);
-  }
-  loadTickers().catch(function() {}).then(checkReversals).then(batch).then(function() {
+    });
+  }).then(function() {
     renderWatch();
-    $("ts").textContent = Object.keys(found).length + "/" + list.length + " coinde uyumsuzluk"
-      + (errors.length ? " · " + errors.length + " coinde veri alınamadı" : "")
-      + " · " + new Date().toLocaleTimeString("tr-TR");
+    $("ts").textContent = found + "/" + list.length + " coinde uyumsuzluk"
+      + (errors ? " · " + errors + " coinde veri alınamadı" : "")
+      + " · " + now();
   }).catch(function(e) {
     $("ts").textContent = "Tarama başarısız. " + (e && e.message ? e.message : e);
   }).then(function() {
     busy = false;
-    lock.forEach(function(id) { $(id).disabled = false; });
+    lock(false);
   });
 });
 
+/* ---- Başlangıç ---- */
+load();
+paint();
 paintStars();
+$("s").textContent = "Hazır — Filtrele butonuna bas.";
+document.addEventListener("change", function() { paint(); save(); });
 </script>
 </body>
 </html>
