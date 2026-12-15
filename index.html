@@ -92,6 +92,7 @@ summary b{white-space:nowrap}
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
+var PAR = 8; /* aynı anda en fazla istek */
 var NOT_COIN = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
 var $ = function(id) { return document.getElementById(id); };
 
@@ -168,17 +169,19 @@ function fetchJson(url) {
   });
 }
 
-/* Önce ilk adres, olmazsa ikincisi; istek sınırına takılırsa bekleyip 3 kez daha dener. */
+/* Önce en son çalışan adres, olmazsa diğeri; istek sınırına takılırsa bekleyip 3 kez daha dener. */
+var goodHost = HOSTS[0];
 function get(path, attempt) {
   attempt = attempt || 0;
+  var order = [goodHost].concat(HOSTS.filter(function(h) { return h !== goodHost; }));
   var i = 0, errs = [], limited = false;
   function next() {
-    if (i >= HOSTS.length) {
+    if (i >= order.length) {
       if (limited && attempt < 3) return sleep(1000 * (attempt + 1)).then(function() { return get(path, attempt + 1); });
       return Promise.reject(new Error(errs.join(" | ")));
     }
-    var h = HOSTS[i++];
-    return fetchJson("https://" + h + path).catch(function(e) {
+    var h = order[i++];
+    return fetchJson("https://" + h + path).then(function(r) { goodHost = h; return r; }, function(e) {
       errs.push(h + ": " + (e && e.message ? e.message : e));
       if (e && e.rate) limited = true;
       return next();
@@ -187,7 +190,13 @@ function get(path, attempt) {
   return next();
 }
 
+/* Coin listesi sayfa açıkken saatte bir yenilenir (yeni listelenenler için). */
+var coinCache = null, coinTime = 0;
 function coinSet() {
+  if (coinCache && Date.now() - coinTime < 60 * 60 * 1000) return Promise.resolve(coinCache);
+  return loadCoinSet().then(function(set) { coinCache = set; coinTime = Date.now(); return set; });
+}
+function loadCoinSet() {
   var set = {}, seen = {};
   function page(cursor) {
     if (seen[cursor]) return Promise.resolve(set);
@@ -360,7 +369,7 @@ var failed = 0, failList = [], noData = 0;
 /* list'teki her coine fn uygular, true dönenleri tutar; hata alanları sayar. */
 function scan(list, title, fn) {
   var done = 0;
-  return pool(list, 4, function(x) {
+  return pool(list, PAR, function(x) {
     return Promise.resolve().then(function() { return fn(x); }).catch(function(e) {
       failed++;
       if (failList.length < 3) failList.push(x.symbol + ": " + (e && e.message ? e.message : e));
@@ -462,7 +471,7 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []), tickers = {}, hitsBy = {}, weeklyBy = {}, busy = false, pageSeq = 0;
 var seenBy = {}, freshBy = {}, lastRun = 0, audioCtx = null;
-var WEEKLY_TTL = 5 * 60 * 1000;
+var WEEKLY_TTL = 60 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
 
 /* Açık mumda bulunan patlamalar: { tf, start, ratio, bull, done }.
@@ -560,7 +569,7 @@ function loadSpikes() {
     var sp = spikeBy[s];
     return sp && !sp.done && Date.now() >= sp.start + Number(sp.tf) * 60000 + 3000;
   });
-  return pool(due, 4, function(symbol) {
+  return pool(due, PAR, function(symbol) {
     var sp = spikeBy[symbol];
     return get(klinePath(symbol, sp.tf, len + 1) + "&end=" + sp.start).then(function(r) {
       var raw = r.list || [];
@@ -583,7 +592,7 @@ function loadTickers() {
 /* takipteki coinlerin haftalık RSI değeri; 5 dakikadan yeni olanlar yeniden çekilmez */
 function loadWeekly() {
   var stale = watch.filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
-  return pool(stale, 4, function(symbol) {
+  return pool(stale, PAR, function(symbol) {
     return get(klinePath(symbol, "W", 200)).then(function(r) {
       weeklyBy[symbol] = { rsi: weeklyRsi(r.list || []), t: Date.now() };
     }).catch(function() {
@@ -667,7 +676,7 @@ function runCheck(auto) {
   lock(true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   return loadTickers().catch(function() {}).then(function() { return Promise.all([loadWeekly(), loadSpikes()]); }).then(function() {
-    return pool(list, 4, function(symbol) {
+    return pool(list, PAR, function(symbol) {
       return get(klinePath(symbol, tf, 200)).then(function(r) {
         var hit = divHit(r.list || [], way, maxAge, useMfi);
         if (hit) found++;
