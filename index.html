@@ -66,6 +66,8 @@ summary b{white-space:nowrap}
 <label>Son mum<input id="nm" type="number" inputmode="numeric" value="3"></label>
 <label>Min. fitil %<input id="nd" type="number" inputmode="decimal" value="1" step="0.1"></label>
 <label>Max. gövde %<input id="ndBody" type="number" inputmode="numeric" value="35" step="5"></label>
+<label>Min. hacim (x, 20 mum ort.)<input id="ndVol" type="number" inputmode="decimal" value="3" step="0.5"></label>
+<label class="check"><input id="ndClosed" type="checkbox" checked> Kapanmış mum</label>
 </div></details></div>
 <div class="card" data-id="vp"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
@@ -194,6 +196,11 @@ function volAt(raw, i) {
   for (var j = i + 1; j <= i + 20 && j < raw.length; j++) sum += Number(raw[j][5]);
   return i + 20 < raw.length && sum > 0 ? Number(raw[i][5]) / (sum / 20) : null;
 }
+function ndFind(raw) {
+  /* kapanmış mum açıksa en yeni (henüz kapanmamış) mum atlanır */
+  if ($("ndClosed").checked) raw = raw.slice(1);
+  return bestNeedle(raw, Math.min(60, Math.max(1, Math.round(num("nm", 3)))), $("ndWay").value, num("nd", 1), Math.min(100, Math.max(0, num("ndBody", 35))), Math.max(1, num("ndVol", 3)));
+}
 function bestNeedle(raw, count, way, minWick, maxBody, minVol) {
   var best = null;
   for (var i = 0; i < Math.min(count, raw.length); i++) {
@@ -302,11 +309,11 @@ function num(id, def) {
   return raw === "" || !isFinite(v) ? def : v;
 }
 
-var fields = ["voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_nd", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["voltf", "volMult", "volLen", "volClosed", "min", "sp", "oi", "ndWay", "nm", "nd", "ndBody", "ndVol", "ndClosed", "ndtf", "on_vol", "on_sp", "on_oi", "on_vp", "on_nd", "tdvtf", "tdvway", "tda", "tmfiOn"];
 function hints() {
   var t = function(id) { var e = $(id); return e.options[e.selectedIndex].text; };
   var vpHint = t("voltf") + " · " + $("volMult").value + "x+" + ($("volClosed").checked ? " · kapanmış" : "");
-  var ndHint = t("ndWay").replace(" iğne", "") + " · " + t("ndtf") + "×" + $("nm").value + " · %" + $("nd").value + " · " + $("volMult").value + "x+";
+  var ndHint = t("ndWay").replace(" iğne", "") + " · " + t("ndtf") + "×" + $("nm").value + " · %" + $("nd").value + " · " + $("ndVol").value + "x+" + ($("ndClosed").checked ? " · kapanmış" : "");
   var h = {
     vol: ">= " + $("min").value + "M $",
     sp: "<= %" + $("sp").value,
@@ -410,16 +417,12 @@ var steps = {
     }).then(function(got) { return got.sort(function(a, b) { return b.spike - a.spike; }); });
   },
   nd: function(l) {
-    var way = $("ndWay").value, tf = $("ndtf").value;
-    var count = Math.min(60, Math.max(1, Math.round(num("nm", 3))));
-    var minWick = num("nd", 1), maxBody = Math.min(100, Math.max(0, num("ndBody", 35)));
-    var minVol = Math.max(1, num("volMult", 3));
+    var tf = $("ndtf").value, count = Math.min(60, Math.max(1, Math.round(num("nm", 3))));
     return scan(l, "İğne aranıyor", function(x) {
       return candles(x, tf, count + 100).then(function(k) {
-        var n = bestNeedle(k, count, way, minWick, maxBody, minVol);
+        var n = ndFind(k);
         if (!n) return false;
         x.drop = n.wick;
-        x.igne = { dir: n.dir, tip: n.tip, ref: n.ref, t: n.t, tf: tf };
         var up = n.dir === "up";
         x.tags.nd = [
           [up ? "Üst iğne" : "Alt iğne", n.wick.toFixed(2) + "%", ""],
@@ -498,7 +501,7 @@ $("go").addEventListener("click", function() {
       var name = document.createElement("b"); name.textContent = x.symbol;
       top.appendChild(name);
       top.appendChild(cell("24s " + p.toFixed(2) + "%", p >= 0 ? "up" : "down"));
-      top.appendChild(starButton(x.symbol, ids.indexOf("nd") >= 0 ? x.igne : null));
+      top.appendChild(starButton(x.symbol));
       ids.forEach(function(id) {
         (x.tags[id] || []).forEach(function(t) {
           var box = document.createElement("div"), label = document.createElement("small"), val = document.createElement("b");
@@ -523,81 +526,37 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1";
 var watch = [], tickers = {}, hitsBy = {}, busy = false;
 try { watch = JSON.parse(localStorage.getItem(WATCH_KEY)) || []; } catch (e) {}
-var IGNE_KEY = "takip_igne_v1", igneBy = {}, revBy = {};
-try { igneBy = JSON.parse(localStorage.getItem(IGNE_KEY)) || {}; } catch (e) {}
-function saveIgne() { try { localStorage.setItem(IGNE_KEY, JSON.stringify(igneBy)); } catch (e) {} }
-
-/* kayıtlı iğnenin güncel durumu: stop (uç) ve hacim */
-function igneInfo(raw, g) {
-  var i = -1;
-  for (var j = 0; j < raw.length; j++) if (Number(raw[j][0]) === g.t) { i = j; break; }
-  if (i < 0) return { vol: null, loud: false, open: false };
-  g.tip = Number(raw[i][g.dir === "down" ? 3 : 2]);
-  var vol = volAt(raw, i);
-  return { vol: vol, loud: vol !== null && vol >= num("volMult", 3), open: i === 0 };
-}
-/* en yeni iğne: İğne ayarlarıyla, son 30 mum */
-function findIgne(raw) {
-  var tf = $("ndtf").value, maxBody = Math.min(100, Math.max(0, num("ndBody", 35)));
-  for (var i = 0; i < Math.min(30, raw.length); i++) {
-    var n = needle([raw[i]], $("ndWay").value, num("nd", 1), maxBody);
-    var vol = n ? volAt(raw, i) : null;
-    if (n && vol !== null && vol >= Math.max(1, num("volMult", 3))) return { dir: n.dir, tip: n.tip, ref: n.ref, t: n.t, tf: tf };
-  }
-  return null;
-}
+var revBy = {};
 function checkReversals() {
   var list = watch.slice();
-  var idx = 0;
+  var idx = 0, tf = $("ndtf").value;
   function batch() {
     if (idx >= list.length) return Promise.resolve();
     var chunk = list.slice(idx, idx + 4);
     idx += 4;
     return Promise.all(chunk.map(function(symbol) {
-      var g = igneBy[symbol];
-      /* kayitli igne kendi diliminde izlenir */
-      var load = function(tf) {
-        return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=200&symbol=" + encodeURIComponent(symbol)).then(function(r) { return r.list || []; });
-      };
-      return load(g ? g.tf : $("ndtf").value).then(function(raw) {
-        /* kayıtlı iğne hacim sınırının altındaysa bırak */
-        if (g) {
-          var cur = igneInfo(raw, g);
-          if (cur.vol != null && !cur.loud) { delete igneBy[symbol]; saveIgne(); g = null; }
-        }
-        if (!g) {
-          g = findIgne(raw);
-          if (!g) { revBy[symbol] = { state: "none" }; return; }
-          if (watch.indexOf(symbol) < 0) return;
-          igneBy[symbol] = g; saveIgne();
-        }
-        revBy[symbol] = igneInfo(raw, g);
-        saveIgne();
-      }).catch(function() { revBy[symbol] = { state: "error" }; });
+      return get("/v5/market/kline?category=linear&interval=" + tf + "&limit=" + (Math.min(60, Math.max(1, Math.round(num("nm", 3)))) + 100) + "&symbol=" + encodeURIComponent(symbol)).then(function(r) {
+        var n = ndFind(r.list || []);
+        revBy[symbol] = n ? { n: n, tf: tf } : { none: true, tf: tf };
+      }).catch(function() { revBy[symbol] = { error: true }; });
     })).then(batch);
   }
   return batch();
 }
 function tfName(tf) { return tf === "60" ? "1 saat" : tf + " dk"; }
 function igneLines(symbol, x) {
-  var g = igneBy[symbol];
-  var r0 = revBy[symbol];
-  if (!g) {
-    if (!r0) return [];
-    if (r0.state === "error") return [["İğne verisi alınamadı", "down"]];
-    return [["⌀ İğne yok · " + $("ndtf").options[$("ndtf").selectedIndex].text + " · fitil %" + $("nd").value + "+ · hacim " + $("volMult").value + "x+", "sm"]];
-  }
-  var down = g.dir === "down", r = revBy[symbol];
-  
-  var head = (down ? "Alt" : "Üst") + " iğne · " + tfName(g.tf) + " · stop " + g.tip + " · 🕒 " + new Date(g.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  var r = revBy[symbol];
+  if (!r) return [];
+  if (r.error) return [["İğne verisi alınamadı", "down"]];
+  if (r.none) return [["⌀ İğne yok · " + tfName(r.tf) + " · son " + $("nm").value + " mum · fitil %" + $("nd").value + "+ · hacim " + $("ndVol").value + "x+", "sm"]];
+  var n = r.n, down = n.dir === "down";
+  var head = (down ? "Alt" : "Üst") + " iğne · " + tfName(r.tf) + " · stop " + n.tip + " · 🕒 " + new Date(n.t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   if (x) {
-    var dist = (Number(x.lastPrice) - g.tip) / g.tip * 100;
+    var dist = (Number(x.lastPrice) - n.tip) / n.tip * 100;
     head += " · fark " + (dist >= 0 ? "+" : "") + dist.toFixed(2) + "%";
   }
-  if (r && r.open) head += " ⏳";
-  var out = [[head, "sm"]];
-  if (r && r.vol != null) out.push(["📊 İğne " + r.vol.toFixed(1) + "x" + (r.loud ? " ✓" : ""), r.loud ? "up" : "sm"]);
-  return out;
+  if (n.open) head += " ⏳";
+  return [[head, "sm"], ["📊 İğne " + n.vol.toFixed(1) + "x · fitil %" + n.wick.toFixed(2), "up"]];
 }
 
 function paintStars() {
@@ -610,11 +569,11 @@ function paintStars() {
 }
 function toggleWatch(symbol) {
   var i = watch.indexOf(symbol);
-  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete igneBy[symbol]; delete revBy[symbol]; saveIgne(); } else watch.push(symbol);
+  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete revBy[symbol]; } else watch.push(symbol);
   try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch (e) {}
   paintStars();
 }
-function starButton(symbol, igne) {
+function starButton(symbol) {
   var b = document.createElement("button");
   b.type = "button"; b.className = "star"; b.dataset.symbol = symbol;
   var on = watch.indexOf(symbol) >= 0;
@@ -622,10 +581,7 @@ function starButton(symbol, igne) {
   if (on) b.classList.add("sel");
   b.addEventListener("click", function() {
     toggleWatch(symbol);
-    if (igne && watch.indexOf(symbol) >= 0) { igneBy[symbol] = igne; saveIgne(); }
   });
-  /* kayıtlı iğne varsa tarama üstüne yazmaz */
-  if (igne && on && !igneBy[symbol]) { igneBy[symbol] = igne; delete revBy[symbol]; saveIgne(); }
   return b;
 }
 
@@ -637,7 +593,7 @@ function renderWatch() {
   }
   var rank = function(s) {
     var r = revBy[s];
-    return !r || r.state === "error" ? 2 : r.state === "none" ? 3 : r.loud ? 0 : 1;
+    return !r || r.error ? 2 : r.none ? 3 : 0;
   };
   watch.slice().sort(function(a, b) { return rank(a) - rank(b); }).forEach(function(symbol) {
     var x = tickers[symbol], h = hitsBy[symbol];
