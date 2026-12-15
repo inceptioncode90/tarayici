@@ -216,7 +216,7 @@ function spikeAt(raw, off, len) {
   for (var i = off + 1; i <= off + len; i++) sum += Number(raw[i][6]);
   var cur = Number(raw[off][6]), avg = sum / len;
   if (!isFinite(cur) || !(avg > 0)) return null;
-  return { ratio: cur / avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), live: off === 0 };
+  return { ratio: cur / avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), live: off === 0, start: Number(raw[off][0]) };
 }
 function bestSpike(raw, len, closedOnly) {
   var closed = spikeAt(raw, 1, len), live = closedOnly ? null : spikeAt(raw, 0, len);
@@ -419,7 +419,7 @@ function resultCard(x) {
   var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm");
   top.appendChild(el("b", "", x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
-  top.appendChild(starButton(x.symbol));
+  top.appendChild(starButton(x.symbol, x.spike && x.spike.live ? { tf: $("voltf").value, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull } : null));
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
@@ -465,6 +465,13 @@ var seenBy = {}, freshBy = {}, lastRun = 0, audioCtx = null;
 var WEEKLY_TTL = 5 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
 
+/* Açık mumda bulunan patlamalar: { tf, start, ratio, bull, done }.
+   Mum kapanınca oran kapanmış mumla yeniden hesaplanır (done = true). */
+var SPIKE_KEY = "takip_patlama_v1";
+var spikeBy = restore(SPIKE_KEY, {});
+if (!spikeBy || typeof spikeBy !== "object" || Array.isArray(spikeBy)) spikeBy = {};
+Object.keys(spikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete spikeBy[s]; });
+
 function paintStars() {
   document.querySelectorAll(".star").forEach(function(b) {
     var on = watch.indexOf(b.dataset.symbol) >= 0;
@@ -473,17 +480,24 @@ function paintStars() {
   });
   $("tab_watch").textContent = "Takip (" + watch.length + ")";
 }
-function toggleWatch(symbol) {
+function toggleWatch(symbol, spike) {
   var i = watch.indexOf(symbol);
-  if (i >= 0) { watch.splice(i, 1); delete hitsBy[symbol]; delete weeklyBy[symbol]; delete seenBy[symbol]; delete freshBy[symbol]; } else watch.push(symbol);
+  if (i >= 0) {
+    watch.splice(i, 1);
+    delete hitsBy[symbol]; delete weeklyBy[symbol]; delete seenBy[symbol]; delete freshBy[symbol]; delete spikeBy[symbol];
+  } else {
+    watch.push(symbol);
+    if (spike) spikeBy[symbol] = spike;
+  }
   store(WATCH_KEY, watch);
+  store(SPIKE_KEY, spikeBy);
   paintStars();
 }
-function starButton(symbol) {
+function starButton(symbol, spike) {
   var b = el("button", "star");
   b.type = "button";
   b.dataset.symbol = symbol;
-  b.addEventListener("click", function() { toggleWatch(symbol); });
+  b.addEventListener("click", function() { toggleWatch(symbol, spike); });
   var on = watch.indexOf(symbol) >= 0;
   b.textContent = on ? "★ Takipte" : "☆ Takip";
   b.classList.toggle("sel", on);
@@ -513,10 +527,11 @@ function renderWatch() {
     del.addEventListener("click", function() { toggleWatch(symbol); renderWatch(); });
     top.appendChild(del);
     d.appendChild(top);
-    var w = weeklyBy[symbol];
-    if (w || h || freshBy[symbol]) {
+    var w = weeklyBy[symbol], sp = spikeBy[symbol];
+    if (w || h || freshBy[symbol] || sp) {
       var tags = el("div", "tags");
       if (freshBy[symbol]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
+      if (sp) tags.appendChild(spikeTag(sp));
       if (w) {
         /* 70 üstü aşırı alım (kırmızı), 30 altı aşırı satım (yeşil) */
         tags.appendChild(w.err ? el("span", "down", "Haftalık RSI alınamadı")
@@ -528,6 +543,33 @@ function renderWatch() {
     }
     if (x) d.appendChild(el("div", "sm", "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M"));
     $("to").appendChild(d);
+  });
+}
+
+/* Patlama etiketi. Açık: ⏳. Kapandı: oran tarama ekranındaki Min. kat'a ulaştıysa ✓, ulaşmadıysa ✗.
+   Renk mumun yönü (açıkken o anki, kapanınca kesin). */
+function spikeTag(sp) {
+  var mark = !sp.done ? "⏳" : sp.ratio >= Math.max(1, num("volMult", 3)) ? "✓" : "✗";
+  return el("span", sp.bull ? "up" : "down", mark + " Patlama " + tfName(sp.tf) + " " + sp.ratio.toFixed(1) + "x");
+}
+
+/* Mumu kapanmış ama henüz teyit edilmemiş patlamaları kapanmış mumla yeniden hesaplar. */
+function loadSpikes() {
+  var len = clamp(Math.round(num("volLen", 20)), 5, 100);
+  var due = watch.filter(function(s) {
+    var sp = spikeBy[s];
+    return sp && !sp.done && Date.now() >= sp.start + Number(sp.tf) * 60000 + 3000;
+  });
+  return pool(due, 4, function(symbol) {
+    var sp = spikeBy[symbol];
+    return get(klinePath(symbol, sp.tf, len + 1) + "&end=" + sp.start).then(function(r) {
+      var raw = r.list || [];
+      if (!raw.length || Number(raw[0][0]) !== sp.start) return;
+      var res = spikeAt(raw, 0, len);
+      if (!res || spikeBy[symbol] !== sp) return;
+      sp.ratio = res.ratio; sp.bull = res.bull; sp.done = true;
+      store(SPIKE_KEY, spikeBy);
+    }).catch(function() {});
   });
 }
 
@@ -565,7 +607,7 @@ function showPage(isWatch) {
   loadTickers().then(function() {
     if (stale()) return;
     renderWatch();
-    return loadWeekly().then(function() {
+    return Promise.all([loadWeekly(), loadSpikes()]).then(function() {
       if (stale()) return;
       renderWatch();
       $("ts").textContent = "Fiyatlar: " + now();
@@ -624,7 +666,7 @@ function runCheck(auto) {
   busy = true; hitsBy = {}; pageSeq++; lastRun = Date.now();
   lock(true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
-  return loadTickers().catch(function() {}).then(loadWeekly).then(function() {
+  return loadTickers().catch(function() {}).then(function() { return Promise.all([loadWeekly(), loadSpikes()]); }).then(function() {
     return pool(list, 4, function(symbol) {
       return get(klinePath(symbol, tf, 200)).then(function(r) {
         var hit = divHit(r.list || [], way, maxAge, useMfi);
