@@ -15,6 +15,7 @@ label{display:block;font-size:12px;color:#9ab}
 [hidden]{display:none!important}
 
 .tabs{display:flex;gap:6px;margin-bottom:6px}
+.tabs button{flex:1;min-width:0;padding:4px 2px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
 
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
@@ -37,7 +38,8 @@ summary b{white-space:nowrap}
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
 .line b{font-size:15px;margin-right:auto;align-self:center}
-.line span{align-self:center}
+.line span{align-self:center;white-space:nowrap}
+.line .sm{align-self:center;margin-right:auto}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
 .star.sel,.send.sel{border-color:#fc3;color:#fc3}
 .tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
@@ -617,11 +619,15 @@ function renderMove() {
     var send = el("button", "send" + (inMom ? " sel" : ""), inMom ? "✓ Momentumda" : "→ Momentum");
     send.type = "button";
     send.addEventListener("click", function() { toggleMom(symbol); renderMove(); });
-    d.appendChild(cardTop(symbol, send, function() { removeWatch(symbol); renderMove(); }));
+    d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     var sp = spikeBy[symbol];
     if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); d.appendChild(tags); }
-    var info = cardInfo(symbol);
-    if (info) d.appendChild(info);
+    /* Momentum butonu alt satırda: üst satır Momentum kartıyla aynı kalır, uzun sembolde taşmaz */
+    var bottom = el("div", "line");
+    bottom.style.marginTop = "6px";
+    bottom.appendChild(cardInfo(symbol) || el("div", "sm", ""));
+    bottom.appendChild(send);
+    d.appendChild(bottom);
     $("mo").appendChild(d);
   });
 }
