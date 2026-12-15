@@ -70,6 +70,7 @@ summary b{white-space:nowrap}
 <label>Min. kat (x)<input id="volMult" type="number" inputmode="decimal" value="3" step="0.5"></label>
 <label>Ort. mum<input id="volLen" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Kapanmış mum</label>
+<label>Takip mumu<input id="volKeep" type="number" inputmode="numeric" value="12"></label>
 </div></details></div>
 <div id="s">JS yükleniyor...</div>
 <div id="o"></div>
@@ -83,6 +84,8 @@ summary b{white-space:nowrap}
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
 <label>🔄 Otomatik yenile<select id="tauto"><option value="0" selected>Kapalı</option><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option></select></label>
 <label class="check"><input id="talert" type="checkbox" checked> 🔔 Ses / titreşim</label>
+<button id="treset" type="button">↺ Logları sıfırla</button>
+<button id="tclear" type="button">🗑 Listeyi sil</button>
 </div>
 <div id="ts"></div>
 <div id="to"></div>
@@ -226,7 +229,7 @@ function spikeAt(raw, off, len) {
   for (var i = off + 1; i <= off + len; i++) sum += Number(raw[i][6]);
   var cur = Number(raw[off][6]), avg = sum / len;
   if (!isFinite(cur) || !(avg > 0)) return null;
-  return { ratio: cur / avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), live: off === 0, start: Number(raw[off][0]) };
+  return { ratio: cur / avg, avg: avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), live: off === 0, start: Number(raw[off][0]) };
 }
 function bestSpike(raw, len, closedOnly) {
   var closed = spikeAt(raw, 1, len), live = closedOnly ? null : spikeAt(raw, 0, len);
@@ -323,7 +326,7 @@ function weeklyRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "tdvtf", "tdvway", "tda", "tmfiOn", "tauto", "talert"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volKeep", "tdvtf", "tdvway", "tda", "tmfiOn", "tauto", "talert"];
 
 function hints() {
   var tf = $("voltf");
@@ -400,6 +403,8 @@ var steps = {
         var sp = bestSpike(r.list || [], len, closedOnly);
         if (!sp) { noData++; return false; }
         if (sp.ratio < mult) return false;
+        /* takip için taramanın ayarları patlamayla birlikte saklanır */
+        sp.tf = tf; sp.mult = mult; sp.len = len; sp.keep = keepCandles();
         x.spike = sp;
         return true;
       });
@@ -423,7 +428,7 @@ function resultCard(x) {
   top.appendChild(el("b", "", x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
-  top.appendChild(starButton(x.symbol, x.spike ? { tf: $("voltf").value, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, done: !x.spike.live } : null));
+  top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, n: 0 } : null));
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
@@ -549,28 +554,66 @@ function renderWatch() {
   });
 }
 
-/* Patlama etiketi. Açık: ⏳. Kapandı: oran tarama ekranındaki Min. kat'a ulaştıysa ✓, ulaşmadıysa ✗.
-   Renk mumun yönü (açıkken o anki, kapanınca kesin). */
+/* ---- Patlama takibi ----
+   Patlama { tf, start, ratio, bull, base, mult, len, keep, n, broke, fail }.
+   base: patlamadan önceki len mumun ortalama cirosu (sabit). mult: taramadaki Min. kat (baraj).
+   Patlama mumu ve sonraki keep kapanmış mumun her biri base * mult barajının üstünde kalmalı.
+   Biri altına düşerse bozulur (broke = kaçıncı mum, 0 = patlama mumunun kendisi).
+   n: barajı geçen sonraki mum sayısı. "Tamamlandı" yok: bozulmadıkça "devam ediyor" denir;
+   n = keep olunca takip durur (sınırsız döngü olmasın). Açık mum hesaba katılmaz. */
+function spikeFinal(sp) { return sp.none || sp.fail || sp.broke !== undefined || sp.n >= (sp.keep || keepCandles()); }
+function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
+
 function spikeTag(sp) {
-  var mark = !sp.done ? "⏳" : sp.ratio >= Math.max(1, num("volMult", 3)) ? "✓" : "✗";
-  return el("span", sp.bull ? "up" : "down", mark + " Patlama " + tfName(sp.tf) + " " + sp.ratio.toFixed(1) + "x");
+  var keep = sp.keep || keepCandles(), head = " Patlama " + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
+  if (sp.none) return el("span", "sm", "– Patlama yok" + head + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
+  if (sp.fail) return el("span", "sm", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
+  var cls = sp.bull ? "up" : "down";
+  if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca " : sp.broke + ". mumda ") + "bozuldu (" + sp.last.toFixed(1) + "x)");
+  if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (son " + sp.last.toFixed(1) + "x)");
+  if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · mum açık");
+  if (sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
+  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum " + sp.last.toFixed(1) + "x");
 }
 
-/* Mumu kapanmış ama henüz teyit edilmemiş patlamaları kapanmış mumla yeniden hesaplar. */
+function keepCandles() { return clamp(Math.round(num("volKeep", 12)), 1, 200); }
+
+/* Takipteki patlamaları yeni kapanan mumlarla kontrol eder. Yeni mum kapanmadıysa istek atmaz. */
 function loadSpikes() {
-  var len = clamp(Math.round(num("volLen", 20)), 5, 100);
   var due = watch.filter(function(s) {
     var sp = spikeBy[s];
-    return sp && !sp.done && Date.now() >= sp.start + Number(sp.tf) * 60000 + 3000;
+    if (!sp || spikeFinal(sp)) return false;
+    var tfMs = Number(sp.tf) * 60000, closedAfter = Math.floor((Date.now() - 3000 - sp.start) / tfMs) - 1;
+    return closedAfter >= 0 && (sp.last === undefined || closedAfter > sp.n);
   });
   return pool(due, PAR, function(symbol) {
-    var sp = spikeBy[symbol];
-    return get(klinePath(symbol, sp.tf, len + 1) + "&end=" + sp.start).then(function(r) {
-      var raw = r.list || [];
-      if (!raw.length || Number(raw[0][0]) !== sp.start) return;
-      var res = spikeAt(raw, 0, len);
-      if (!res || spikeBy[symbol] !== sp) return;
-      sp.ratio = res.ratio; sp.bull = res.bull; sp.done = true;
+    var sp = spikeBy[symbol], keep = sp.keep || keepCandles();
+    var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
+    var tfMs = Number(sp.tf) * 60000;
+    return get(klinePath(symbol, sp.tf, keep + len + 2) + "&end=" + (sp.start + keep * tfMs)).then(function(r) {
+      if (spikeBy[symbol] !== sp) return;
+      var raw = r.list || [], idx = -1;
+      for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) === sp.start) { idx = i; break; }
+      if (!sp.base && idx >= 0) { var a = spikeAt(raw, idx, len); if (a) sp.base = a.avg; }
+      if (idx < 0 || !sp.base) {
+        /* veri gelmedi ya da yetersiz: 3 denemeden sonra vazgeç */
+        sp.tries = (sp.tries || 0) + 1;
+        if (sp.tries >= 3) sp.fail = true;
+        store(SPIKE_KEY, spikeBy);
+        return;
+      }
+      /* idx: patlama mumu, idx-1, idx-2 ...: sonraki mumlar. Sadece kapanmışlar. */
+      var n = 0;
+      for (var k = 0; k <= keep && idx - k >= 0; k++) {
+        var c = raw[idx - k];
+        if (Number(c[0]) + tfMs > Date.now()) break;
+        var ratio = Number(c[6]) / sp.base;
+        if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); }
+        sp.last = ratio;
+        if (!(ratio >= mult)) { sp.broke = k; break; }
+        if (k > 0) n = k;
+      }
+      sp.n = n;
       store(SPIKE_KEY, spikeBy);
     }).catch(function() {});
   });
@@ -622,7 +665,7 @@ function showPage(isWatch) {
 $("tab_scan").addEventListener("click", function() { showPage(false); });
 $("tab_watch").addEventListener("click", function() { showPage(true); });
 
-var LOCK = ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var LOCK = ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "treset", "tclear"];
 function lock(on) { LOCK.forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
@@ -716,6 +759,51 @@ function runCheck(auto) {
 }
 
 $("tgo").addEventListener("click", function() { primeAudio(); runCheck(false); });
+
+/* ---- Logları sıfırla ----
+   Takipteki her coin için patlama takibi şimdiki ayarlarla (Dilim, Min. kat, Ort. mum, Takip mumu)
+   son kapanmış mumdan yeniden başlar. Mum baremin altındaysa "patlama yok" yazılır, sayılmaz.
+   Uyumsuzluk geçmişi ("Yeni") ve önbelleği de silinir; takip listesi kalır. */
+function resetLogs() {
+  if (busy || !watch.length) return;
+  if (!confirm("Takipteki tüm coinlerin patlama ve uyumsuzluk geçmişi sıfırlansın mı?")) return;
+  var tf = $("voltf").value, mult = Math.max(1, num("volMult", 3));
+  var len = clamp(Math.round(num("volLen", 20)), 5, 100), keep = keepCandles();
+  var list = watch.slice(), done = 0, hit = 0, errors = 0;
+  busy = true; pageSeq++; lock(true);
+  hitsBy = {}; seenBy = {}; freshBy = {}; divCache = {}; spikeBy = {};
+  $("ts").textContent = "Sıfırlanıyor...";
+  pool(list, PAR, function(symbol) {
+    return get(klinePath(symbol, tf, len + 2)).then(function(r) {
+      var sp = spikeAt(r.list || [], 1, len);
+      if (!sp) { errors++; return; }
+      var base = { tf: tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: mult, len: len, keep: keep, n: 0, last: sp.ratio };
+      if (sp.ratio < mult) base.none = true; else hit++;
+      spikeBy[symbol] = base;
+    }).catch(function() { errors++; }).then(function() {
+      $("ts").textContent = "Sıfırlanıyor " + (++done) + "/" + list.length;
+    });
+  }).then(function() {
+    store(SPIKE_KEY, spikeBy);
+    renderWatch();
+    $("ts").textContent = "Sıfırlandı · " + hit + "/" + list.length + " coinde patlama (" + tfName(tf) + ", " + mult + "x+)"
+      + (errors ? " · " + errors + " coinde veri alınamadı" : "") + " · " + now();
+  }).then(function() { busy = false; lock(false); }, function() { busy = false; lock(false); });
+}
+$("treset").addEventListener("click", resetLogs);
+
+/* ---- Listeyi sil: takip listesi ve tüm geçmişi tamamen boşaltır; tarama ayarları değişmez. ---- */
+$("tclear").addEventListener("click", function() {
+  if (busy || !watch.length) return;
+  if (!confirm("Takip listesindeki " + watch.length + " coin ve tüm geçmişi silinsin mi?")) return;
+  watch = []; spikeBy = {};
+  hitsBy = {}; weeklyBy = {}; seenBy = {}; freshBy = {}; divCache = {}; tickers = {};
+  pageSeq++;
+  store(WATCH_KEY, watch);
+  store(SPIKE_KEY, spikeBy);
+  paintStars();
+  renderWatch();
+});
 ["tauto", "talert"].forEach(function(id) { $(id).addEventListener("change", primeAudio); });
 
 /* Otomatik yenileme: takip sayfası açık, ekran görünür ve süre dolmuşsa kontrol eder. */
