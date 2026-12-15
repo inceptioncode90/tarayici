@@ -30,16 +30,16 @@ summary b{white-space:nowrap}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-#go,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
-#go:disabled,#tgo:disabled{opacity:.6}
-#s,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+#go,#mgo,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled,#mgo:disabled,#tgo:disabled{opacity:.6}
+#s,#ms,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
 
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
 .line b{font-size:15px;margin-right:auto;align-self:center}
 .line span{align-self:center}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
-.star.sel{border-color:#fc3;color:#fc3}
+.star.sel,.send.sel{border-color:#fc3;color:#fc3}
 .tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
 .stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
@@ -53,10 +53,10 @@ summary b{white-space:nowrap}
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
-<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_watch" type="button">Takip (0)</button></div>
+<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button></div>
 
 <div id="page_scan">
-<h2>Ön eleme <small>hepsi şart</small></h2>
+<h2>Ön eleme</h2>
 <div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
 <details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
 <div class="card"><input type="checkbox" class="on" id="on_sp" aria-label="Spread" checked>
@@ -67,31 +67,38 @@ summary b{white-space:nowrap}
 <div class="card"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
 <label>⏱ Dilim<select id="voltf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option><option value="240">4 saat</option></select></label>
-<label>Min. kat (x)<input id="volMult" type="number" inputmode="decimal" value="3" step="0.5"></label>
-<label>Ort. mum<input id="volLen" type="number" inputmode="numeric" value="20"></label>
+<label>Min. kat (x) (en az 1)<input id="volMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5"></label>
+<label>Ort. mum (5–100)<input id="volLen" data-min="5" data-max="100" data-int="1" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Kapanmış mum</label>
-<label>Takip mumu<input id="volKeep" type="number" inputmode="numeric" value="12"></label>
+<label>Takip mumu (en fazla 200)<input id="volKeep" data-min="1" data-max="200" data-int="1" type="number" inputmode="numeric" value="12"></label>
 </div></details></div>
 <div id="s">JS yükleniyor...</div>
 <div id="o"></div>
 </div>
 
-<div id="page_watch" hidden>
+<div id="page_move" hidden>
+<div class="box">
+<div id="mset" class="sm" style="grid-column:1/-1"></div>
+<button id="mreset" type="button">↺ Logları sıfırla</button>
+<button id="mclear" type="button">🗑 Listeyi sil</button>
+</div>
+<div id="ms"></div>
+<div id="mo"></div>
+</div>
+
+<div id="page_mom" hidden>
 <div class="box">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
-<label>⇄ Max. mum yaşı<input id="tda" type="number" inputmode="decimal" value="10"></label>
+<label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="decimal" value="10"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
-<label>🔄 Otomatik yenile<select id="tauto"><option value="0" selected>Kapalı</option><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option></select></label>
-<label class="check"><input id="talert" type="checkbox" checked> 🔔 Ses / titreşim</label>
-<button id="treset" type="button">↺ Logları sıfırla</button>
-<button id="tclear" type="button">🗑 Listeyi sil</button>
+<button id="tclear" type="button" style="grid-column:1/-1">🗑 Listeyi sil</button>
 </div>
 <div id="ts"></div>
 <div id="to"></div>
 </div>
 
-<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
+<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -100,8 +107,10 @@ var NOT_COIN = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
 var $ = function(id) { return document.getElementById(id); };
 
 /* ---- Yardımcılar ---- */
+/* Hata yazısı sadece o an açık olan ekranın durum satırına yazılır. */
 function showError(msg) {
-  ["s", "ts"].forEach(function(id) { $(id).textContent = msg; });
+  var id = !$("page_move").hidden ? "ms" : !$("page_mom").hidden ? "ts" : "s";
+  $(id).textContent = msg;
 }
 window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
 window.addEventListener("unhandledrejection", function(ev) {
@@ -149,12 +158,17 @@ function pool(list, limit, fn) {
 /* ---- Bybit API ---- */
 function fetchJson(url) {
   return new Promise(function(resolve, reject) {
-    var done = false, timer = setTimeout(function() { fail(new Error("zaman aşımı")); }, 15000);
+    /* zaman aşımında istek gerçekten kapatılır (arka planda açık kalmaz) */
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var done = false, timer = setTimeout(function() {
+      fail(new Error("zaman aşımı"));
+      if (ctrl) try { ctrl.abort(); } catch (e) {}
+    }, 15000);
     function fail(e) {
       if (done) return;
       done = true; clearTimeout(timer); reject(e);
     }
-    fetch(url).then(function(res) {
+    fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(res) {
       if (!res.ok) {
         var e = new Error("HTTP " + res.status);
         e.rate = res.status === 429;
@@ -291,7 +305,7 @@ function divergence(k, bull, maxAge, useMfi) {
       for (var q = a + 1; q < b; q++) minMid = Math.min(minMid, price[q]);
       if (minMid < price[a]) continue;
       if (price[b] < price[a] && r[a] !== null && sign * (r[b] - r[a]) > 0 && (!m || (m[a] !== null && sign * (m[b] - m[a]) > 0))) {
-        return { age: n - 1 - b };
+        return { age: n - 1 - b, t: k[b].t };
       }
     }
   }
@@ -301,20 +315,24 @@ function divergence(k, bull, maxAge, useMfi) {
 /* raw en yeniden eskiye; açık mum atılır. */
 function divHit(raw, way, maxAge, useMfi) {
   var k = raw.slice(1).reverse().map(function(c) {
-    return { h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
+    return { t: Number(c[0]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], keys = [], age = Infinity, cls = "";
+  var text = [], keys = [], age = Infinity, t = 0, times = {}, cls = "";
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
     if (!d) return;
-    text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + (d.age === 0 ? "son mum" : d.age + " mum önce"));
+    /* "erken": dip/tepe son 3 mumda oluştu, sağında henüz 3 kapanmış mum yok; sonraki mum daha uç
+       yaparsa sinyal kaybolabilir. 3 mum boyunca aşılmazsa yazı kalkar (eski nokta için de 3 mum aranır). */
+    text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + (d.age === 0 ? "son mum" : d.age + " mum önce") + (d.age < 3 ? " · erken" : ""));
     age = Math.min(age, d.age);
+    t = Math.max(t, d.t);
+    times[bull ? "B" : "S"] = d.t;
     keys.push(bull ? "B" : "S");
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, key: keys.join("") };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, t: t, times: times, key: keys.join("") };
 }
 
 /* Haftalık RSI(14): açık hafta dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
@@ -326,7 +344,7 @@ function weeklyRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volKeep", "tdvtf", "tdvway", "tda", "tmfiOn", "tauto", "talert"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volKeep", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
   var tf = $("voltf");
@@ -338,8 +356,18 @@ function hints() {
   };
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
+/* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
+function moveSettings() {
+  return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), keep: keepCandles() };
+}
+function moveSettingsText() {
+  var m = moveSettings();
+  return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · " + m.keep + " mum takip";
+}
 function paint() {
   hints();
+  /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
+  $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText();
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
@@ -467,79 +495,159 @@ $("go").addEventListener("click", function() {
   });
 });
 
-/* ---- Takip sayfası ---- */
-var WATCH_KEY = "takip_v1";
-var watch = restore(WATCH_KEY, []), tickers = {}, hitsBy = {}, weeklyBy = {}, busy = false, pageSeq = 0;
-var seenBy = {}, freshBy = {}, divCache = {}, lastRun = 0, audioCtx = null;
+/* ---- Hareket ve Momentum sayfaları (basamaklı) ----
+   Taramada ☆ Hareket'e basılan coin Hareket listesine (watch) gider, patlaması orada takip edilir.
+   Hareket'te "→ Momentum"a basılan coin Momentum listesine (mom) de eklenir; uyumsuzluk ve
+   haftalık RSI orada bakılır. Coin Hareket listesinde de kalır. */
+var WATCH_KEY = "takip_v1", MOM_KEY = "momentum_v1";
+var watch = restore(WATCH_KEY, []), mom = restore(MOM_KEY, []);
+/* Her ekranın kendi kilidi ve sayacı var: biri çalışırken diğerini etkilemez. */
+var tickers = {}, hitsBy = {}, weeklyBy = {}, busy = { move: false, mom: false }, pageSeq = { move: 0, mom: 0 };
+var freshBy = {}, divCache = {};
+/* Son kontroldeki uyumsuzluk durumları telefonda saklanır: sayfa kapalıyken çıkan sinyal de "Yeni" sayılır.
+   key: uyumsuzluk ayarları; ayar değişince geçmiş geçersiz olur. */
+var SEEN_KEY = "momentum_gorulen_v1";
+/* Her ayar (dilim, yön, yaş, MFI) kendi geçmişini ayrı tutar: seenAll[ayar][coin] = { sig, t }.
+   Ayarı değiştirip geri dönünce o ayarın geçmişi kaldığı yerden devam eder. */
+var seenAll = restore(SEEN_KEY, {});
+if (!seenAll || typeof seenAll !== "object" || Array.isArray(seenAll)) seenAll = {};
+if (seenAll.by && typeof seenAll.key === "string") { var old1 = {}; old1[seenAll.key] = seenAll.by; seenAll = old1; } /* eski biçim */
+var seenBy = {};
+function storeSeen() { store(SEEN_KEY, seenAll); }
+function forgetSeen(symbol) { Object.keys(seenAll).forEach(function(k) { delete seenAll[k][symbol]; }); }
 var WEEKLY_TTL = 60 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
+if (!Array.isArray(mom)) mom = [];
 
-/* Açık mumda bulunan patlamalar: { tf, start, ratio, bull, done }.
-   Mum kapanınca oran kapanmış mumla yeniden hesaplanır (done = true). */
 var SPIKE_KEY = "takip_patlama_v1";
 var spikeBy = restore(SPIKE_KEY, {});
 if (!spikeBy || typeof spikeBy !== "object" || Array.isArray(spikeBy)) spikeBy = {};
 Object.keys(spikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete spikeBy[s]; });
 
+/* Yıldız coini listeden çıkarmaz. Coin Hareket'teyse ve bu sonuçtaki patlama takiptekinden daha yeniyse
+   "↻ Patlamayı güncelle" olur; basınca yeni patlama eskisinin yerine yazılır. Çıkarmak: Hareket'te ✕. */
 function paintStar(b) {
-  var on = watch.indexOf(b.dataset.symbol) >= 0;
-  b.textContent = on ? "★ Takipte" : "☆ Takip";
-  b.classList.toggle("sel", on);
+  var s = b.dataset.symbol, on = watch.indexOf(s) >= 0;
+  var newer = on && b.dataset.start && (!spikeBy[s] || Number(b.dataset.start) > spikeBy[s].start);
+  b.textContent = !on ? "☆ Hareket" : newer ? "↻ Patlamayı güncelle" : "★ Harekette";
+  b.classList.toggle("sel", on && !newer);
 }
 function paintStars() {
   document.querySelectorAll(".star").forEach(paintStar);
-  $("tab_watch").textContent = "Takip (" + watch.length + ")";
+  $("tab_move").textContent = "Hareket (" + watch.length + ")";
+  $("tab_mom").textContent = "Momentum (" + mom.length + ")";
 }
-function toggleWatch(symbol, spike) {
-  var i = watch.indexOf(symbol);
-  if (i >= 0) {
-    watch.splice(i, 1);
-    delete hitsBy[symbol]; delete weeklyBy[symbol]; delete seenBy[symbol]; delete freshBy[symbol]; delete spikeBy[symbol]; delete divCache[symbol];
-  } else {
-    watch.push(symbol);
-    if (spike) spikeBy[symbol] = spike;
-  }
+function addWatch(symbol, spike) {
+  var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
+  if (watch.indexOf(symbol) < 0) watch.push(symbol);
+  /* sadece takiptekinden daha yeni bir patlama eskisinin yerine yazılır; eskisi takibi geri götürmez */
+  else if (!fresh || (spikeBy[symbol] && fresh.start <= spikeBy[symbol].start)) return;
+  if (fresh) spikeBy[symbol] = fresh; else delete spikeBy[symbol];
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
+  paintStars();
+  /* patlamasız eklenen coinde takip son kapanmış mumdan kendiliğinden başlar */
+  if (!fresh) anchorSpikes([symbol], moveSettings()).then(function() {
+    store(SPIKE_KEY, spikeBy);
+    if (!$("page_move").hidden && !busy.move) renderMove();
+  });
+}
+function removeWatch(symbol) {
+  var i = watch.indexOf(symbol);
+  if (i < 0) return;
+  watch.splice(i, 1);
+  delete spikeBy[symbol];
+  store(WATCH_KEY, watch);
+  store(SPIKE_KEY, spikeBy);
+  paintStars();
+}
+function toggleMom(symbol) {
+  var i = mom.indexOf(symbol);
+  if (i >= 0) {
+    mom.splice(i, 1);
+    delete hitsBy[symbol]; delete weeklyBy[symbol]; delete freshBy[symbol]; delete divCache[symbol];
+    forgetSeen(symbol);
+    storeSeen();
+  } else {
+    mom.push(symbol);
+  }
+  store(MOM_KEY, mom);
   paintStars();
 }
 function starButton(symbol, spike) {
   var b = el("button", "star");
   b.type = "button";
   b.dataset.symbol = symbol;
-  b.addEventListener("click", function() { toggleWatch(symbol, spike); });
+  if (spike) b.dataset.start = String(spike.start);
+  b.addEventListener("click", function() { addWatch(symbol, spike); });
   paintStar(b);
   return b;
 }
 
-function renderWatch() {
-  $("to").textContent = "";
+/* kart başı: sembol, fiyat, 24s %, ek butonlar, ✕ */
+function cardTop(symbol, extra, onDel) {
+  var x = tickers[symbol], top = el("div", "line");
+  top.appendChild(el("b", "", symbol));
+  if (x) {
+    var p = Number(x.price24hPcnt) * 100;
+    top.appendChild(el("span", "", x.lastPrice));
+    top.appendChild(el("span", p >= 0 ? "up" : "down", p.toFixed(2) + "%"));
+  }
+  if (extra) top.appendChild(extra);
+  var del = el("button", "", "✕");
+  del.type = "button";
+  del.setAttribute("aria-label", symbol + " listeden çıkar");
+  del.addEventListener("click", onDel);
+  top.appendChild(del);
+  return top;
+}
+function cardInfo(symbol) {
+  var x = tickers[symbol];
+  return x ? el("div", "sm", "📊 24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue)) : null;
+}
+
+function renderMove() {
+  $("mo").textContent = "";
   if (!watch.length) {
-    $("ts").textContent = "Takip listen boş. Tarama sonuçlarında ☆ Takip'e bas.";
+    $("ms").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
+    return;
+  }
+  watch.forEach(function(symbol) {
+    var d = el("div", "r"), inMom = mom.indexOf(symbol) >= 0;
+    var send = el("button", "send" + (inMom ? " sel" : ""), inMom ? "✓ Momentumda" : "→ Momentum");
+    send.type = "button";
+    send.addEventListener("click", function() { toggleMom(symbol); renderMove(); });
+    d.appendChild(cardTop(symbol, send, function() { removeWatch(symbol); renderMove(); }));
+    var sp = spikeBy[symbol];
+    if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); d.appendChild(tags); }
+    var info = cardInfo(symbol);
+    if (info) d.appendChild(info);
+    $("mo").appendChild(d);
+  });
+}
+
+/* Momentum listesinden çıkmış coinlerin, sürmekte olan kontrolün geri yazdığı kayıtlarını atar. */
+function purgeMom(fresh) {
+  [hitsBy, weeklyBy, divCache, freshBy, fresh || {}].concat(Object.keys(seenAll).map(function(k) { return seenAll[k]; })).forEach(function(o) {
+    Object.keys(o).forEach(function(s) { if (mom.indexOf(s) < 0) delete o[s]; });
+  });
+}
+
+function renderMom() {
+  purgeMom();
+  $("to").textContent = "";
+  if (!mom.length) {
+    $("ts").textContent = "Momentum listen boş. Hareket ekranında → Momentum'a bas.";
     return;
   }
   /* uyumsuzluğu en yeni olan üstte; bulunmayanlar ekleme sırasıyla altta */
   var rank = function(s) { var h = hitsBy[s]; return freshBy[s] ? -1 : h && h.age !== undefined ? h.age : 1e6; };
-  watch.slice().sort(function(a, b) { return rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
-    var x = tickers[symbol], h = hitsBy[symbol];
-    var d = el("div", "r"), top = el("div", "line");
-    top.appendChild(el("b", "", symbol));
-    if (x) {
-      var p = Number(x.price24hPcnt) * 100;
-      top.appendChild(el("span", "", x.lastPrice));
-      top.appendChild(el("span", p >= 0 ? "up" : "down", p.toFixed(2) + "%"));
-    }
-    var del = el("button", "", "✕");
-    del.type = "button";
-    del.setAttribute("aria-label", symbol + " takipten çıkar");
-    del.addEventListener("click", function() { toggleWatch(symbol); renderWatch(); });
-    top.appendChild(del);
-    d.appendChild(top);
-    var w = weeklyBy[symbol], sp = spikeBy[symbol];
-    if (w || h || freshBy[symbol] || sp) {
+  mom.slice().sort(function(a, b) { return rank(a) - rank(b) || mom.indexOf(a) - mom.indexOf(b); }).forEach(function(symbol) {
+    var h = hitsBy[symbol], w = weeklyBy[symbol], d = el("div", "r");
+    d.appendChild(cardTop(symbol, null, function() { toggleMom(symbol); renderMom(); }));
+    if (w || h || freshBy[symbol]) {
       var tags = el("div", "tags");
       if (freshBy[symbol]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
-      if (sp) tags.appendChild(spikeTag(sp));
       if (w) {
         /* 70 üstü aşırı alım (kırmızı), 30 altı aşırı satım (yeşil) */
         tags.appendChild(w.err ? el("span", "down", "Haftalık RSI alınamadı")
@@ -549,7 +657,8 @@ function renderWatch() {
       if (h) tags.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
       d.appendChild(tags);
     }
-    if (x) d.appendChild(el("div", "sm", "📊 24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue)));
+    var info = cardInfo(symbol);
+    if (info) d.appendChild(info);
     $("to").appendChild(d);
   });
 }
@@ -566,20 +675,33 @@ function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-dig
 
 function spikeTag(sp) {
   var keep = sp.keep || keepCandles(), head = " Patlama " + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
-  if (sp.none) return el("span", "sm", "– Patlama yok" + head + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
+  if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
   if (sp.fail) return el("span", "sm", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
   if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca " : sp.broke + ". mumda ") + "bozuldu (" + sp.last.toFixed(1) + "x)");
   if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (son " + sp.last.toFixed(1) + "x)");
-  if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · mum açık");
+  /* henüz kontrol edilmemiş patlama: mumu gerçekten açık mı, yoksa kapanmış mı saate göre söylenir */
+  if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · "
+    + (Date.now() < sp.start + Number(sp.tf) * 60000 ? "mum açık" : "sonraki mum bekleniyor"));
   if (sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
   return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum " + sp.last.toFixed(1) + "x");
 }
 
 function keepCandles() { return clamp(Math.round(num("volKeep", 12)), 1, 200); }
 
-/* Takipteki patlamaları yeni kapanan mumlarla kontrol eder. Yeni mum kapanmadıysa istek atmaz. */
+/* Takipteki patlamaları yeni kapanan mumlarla kontrol eder. Yeni mum kapanmadıysa istek atmaz.
+   Takibi hiç başlatılamamış coinler (veri gelmediği için boş kalanlar) önce yeniden başlatılır;
+   yine gelmezse adı "veri alınamadı" listesine yazılır. */
 function loadSpikes() {
+  var failed = [];
+  var missing = watch.filter(function(s) { return !spikeBy[s]; });
+  var pre = !missing.length ? Promise.resolve() : anchorSpikes(missing, moveSettings()).then(function() {
+    missing.forEach(function(s) { if (watch.indexOf(s) >= 0 && !spikeBy[s]) failed.push(s); });
+    store(SPIKE_KEY, spikeBy);
+  });
+  return pre.then(function() { return checkSpikes(failed); });
+}
+function checkSpikes(failed) {
   var due = watch.filter(function(s) {
     var sp = spikeBy[s];
     if (!sp || spikeFinal(sp)) return false;
@@ -615,8 +737,8 @@ function loadSpikes() {
       }
       sp.n = n;
       store(SPIKE_KEY, spikeBy);
-    }).catch(function() {});
-  });
+    }).catch(function() { failed.push(symbol); });
+  }).then(function() { return failed; });
 }
 
 function loadTickers() {
@@ -626,9 +748,9 @@ function loadTickers() {
   });
 }
 
-/* takipteki coinlerin haftalık RSI değeri; 5 dakikadan yeni olanlar yeniden çekilmez */
+/* Momentum listesindeki coinlerin haftalık RSI değeri; 60 dakikadan yeni olanlar yeniden çekilmez */
 function loadWeekly() {
-  var stale = watch.filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
+  var stale = mom.filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
   return pool(stale, PAR, function(symbol) {
     return get(klinePath(symbol, "W", 200)).then(function(r) {
       weeklyBy[symbol] = { rsi: weeklyRsi(r.list || []), t: Date.now() };
@@ -638,83 +760,86 @@ function loadWeekly() {
   });
 }
 
-function showPage(isWatch) {
-  var seq = ++pageSeq;
-  $("page_scan").hidden = isWatch; $("page_watch").hidden = !isWatch;
-  $("go").hidden = isWatch; $("tgo").hidden = !isWatch;
-  $("tab_scan").classList.toggle("sel", !isWatch);
-  $("tab_watch").classList.toggle("sel", isWatch);
+var PAGES = ["scan", "move", "mom"], BTN = { scan: "go", move: "mgo", mom: "tgo" };
+function showPage(name) {
+  PAGES.forEach(function(p) {
+    $("page_" + p).hidden = p !== name;
+    $(BTN[p]).hidden = p !== name;
+    $("tab_" + p).classList.toggle("sel", p === name);
+  });
   window.scrollTo(0, 0);
-  if (!isWatch || busy) return;
-  renderWatch();
-  if (!watch.length) return;
-  $("ts").textContent = "Fiyatlar kontrol ediliyor...";
-  var stale = function() { return busy || seq !== pageSeq; };
+  if (name === "scan") return;
+  var isMove = name === "move", list = isMove ? watch : mom, st = isMove ? "ms" : "ts";
+  var render = isMove ? renderMove : renderMom;
+  render();
+  if (busy[name] || !list.length) return;
+  var seq = ++pageSeq[name];
+  $(st).textContent = "Fiyatlar kontrol ediliyor...";
+  var stale = function() { return busy[name] || seq !== pageSeq[name]; };
   loadTickers().then(function() {
     if (stale()) return;
-    renderWatch();
-    return Promise.all([loadWeekly(), loadSpikes()]).then(function() {
+    render();
+    return (isMove ? loadSpikes() : loadWeekly()).then(function(failed) {
       if (stale()) return;
-      renderWatch();
-      $("ts").textContent = "Fiyatlar: " + now();
+      render();
+      failed = isMove ? failed : [];
+      $(st).textContent = "Fiyatlar: " + now()
+        + (failed.length ? " · " + failed.length + " coinde patlama verisi alınamadı (" + failed.join(", ") + ")" : "");
     });
   }).catch(function(e) {
-    if (!stale()) $("ts").textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
+    if (!stale()) $(st).textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
   });
 }
-$("tab_scan").addEventListener("click", function() { showPage(false); });
-$("tab_watch").addEventListener("click", function() { showPage(true); });
+PAGES.forEach(function(p) { $("tab_" + p).addEventListener("click", function() { showPage(p); }); });
 
-var LOCK = ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "treset", "tclear"];
-function lock(on) { LOCK.forEach(function(id) { $(id).disabled = on; }); }
+/* Hareket: fiyatları ve patlama takibini yeniler. */
+function moveCheck() {
+  if (busy.move) return;
+  if (!watch.length) { renderMove(); return; }
+  busy.move = true; pageSeq.move++; lock("move", true);
+  $("ms").textContent = "Patlamalar kontrol ediliyor...";
+  /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
+  var tickErr = false;
+  loadTickers().catch(function() { tickErr = true; }).then(function() { return loadSpikes(); }).then(function(failed) {
+    renderMove();
+    /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
+    var none = tickErr && failed.length >= watch.length;
+    $("ms").textContent = (none ? "Veri alınamadı · " : "Kontrol: ") + now()
+      + (tickErr && !none ? " · fiyatlar alınamadı" : "")
+      + (failed.length ? " · " + failed.length + " coinde veri alınamadı (" + failed.join(", ") + ")" : "");
+  }).catch(function(e) {
+    $("ms").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
+  }).then(function() { busy.move = false; lock("move", false); });
+}
+$("mgo").addEventListener("click", moveCheck);
+
+var LOCK = { mom: ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "tclear"], move: ["mgo", "mreset", "mclear"] };
+function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
-LOCK.slice(1).forEach(function(id) {
-  $(id).addEventListener("change", function() { hitsBy = {}; seenBy = {}; freshBy = {}; if (!busy) renderWatch(); });
+["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
+  $(id).addEventListener("change", function() { hitsBy = {}; freshBy = {}; if (!busy.mom) renderMom(); });
 });
 
-/* ---- Bildirim ---- */
-function primeAudio() {
-  try {
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    audioCtx = audioCtx || new AC();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-  } catch (e) {}
-}
-function beep() {
-  try {
-    if (!audioCtx) return;
-    [0, 0.25].forEach(function(delay) {
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + delay;
-      o.frequency.value = 880; g.gain.value = 0.15;
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(t0); o.stop(t0 + 0.15);
-    });
-  } catch (e) {}
-}
-function alertUser() {
-  if (!$("talert").checked) return;
-  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
-  beep();
-}
-
 /* ---- Uyumsuzluk kontrolü ----
-   auto=true iken, önceki kontrolde olmayan ya da daha yeni bir noktadan çıkan uyumsuzluk "yeni" sayılır.
-   İlk kontrol (ve ayar değişikliğinden sonraki ilk kontrol) sadece başlangıç alır, bildirim vermez. */
-function runCheck(auto) {
-  if (busy) return Promise.resolve();
-  if (!watch.length) { renderWatch(); return Promise.resolve(); }
+   Önceki kontrolde (sayfa kapatılıp açılmış olsa da) olmayan ya da daha yeni bir noktadan çıkan
+   uyumsuzluk "Yeni" sayılır.
+   Hiç geçmiş yoksa (ilk kontrol ya da ayar değişikliği sonrası) sadece başlangıç alınır. */
+function runCheck() {
+  if (busy.mom) return Promise.resolve();
+  if (!mom.length) { renderMom(); return Promise.resolve(); }
   save();
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
   var maxAge = clamp(Math.round(num("tda", 10)), 0, 50);
-  var list = watch.slice(), found = 0, errors = 0, done = 0, fresh = {};
+  var list = mom.slice(), found = 0, errors = 0, done = 0, fresh = {};
   var tfMs = Number(tf) * 60000, candle = Math.floor(Date.now() / tfMs) * tfMs;
   var key = [tf, way, maxAge, useMfi].join("|");
-  busy = true; hitsBy = {}; pageSeq++; lastRun = Date.now();
-  lock(true);
+  seenBy = seenAll[key] = seenAll[key] || {};
+  busy.mom = true; hitsBy = {}; pageSeq.mom++;
+  lock("mom", true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
-  return loadTickers().catch(function() {}).then(function() { return Promise.all([loadWeekly(), loadSpikes()]); }).then(function() {
+  var tickErr = false;
+  return loadTickers().catch(function() { tickErr = true; }).then(loadWeekly).then(function() {
     return pool(list, PAR, function(symbol) {
       /* Uyumsuzluk sadece kapanmış mumlarla hesaplanır: yeni mum kapanmadıysa sonuç aynıdır, istek atılmaz. */
       var c = divCache[symbol];
@@ -730,9 +855,17 @@ function runCheck(auto) {
         hitsBy[symbol] = hit || { text: "⇄ yok", cls: "sm" };
         /* Bybit yeni mumu açmışsa (son kapanan mum kesinleşmişse) sonucu bu mum boyunca sakla */
         if (raw.length && Number(raw[0][0]) === candle) divCache[symbol] = { key: key, candle: candle, res: hitsBy[symbol] };
-        var old = seenBy[symbol], sig = hit ? hit.key + "|" + tf : "";
-        if (auto && old && sig && (sig !== old.sig || hit.age < old.age)) fresh[symbol] = true;
-        seenBy[symbol] = { sig: sig, age: hit ? hit.age : Infinity };
+        /* Yeni: önceki kontrolde olmayan bir yön (pozitif/negatif) çıktıysa ya da bir yönün sinyali
+           daha yeni bir muma (mum saatine göre) kaydıysa. Bir yönün kaybolması "Yeni" sayılmaz. */
+        var old = seenBy[symbol], times = hit ? hit.times : {};
+        if (old && hit) {
+          var oldTimes = old.times || {};
+          if (!old.times && old.sig) String(old.sig).split("|")[0].split("").forEach(function(d) { oldTimes[d] = old.t; }); /* eski biçim */
+          Object.keys(times).forEach(function(d) {
+            if (!(d in oldTimes) || (oldTimes[d] !== undefined && times[d] > oldTimes[d])) fresh[symbol] = true;
+          });
+        }
+        seenBy[symbol] = { times: times };
       }).catch(function() {
         errors++;
         hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
@@ -742,83 +875,103 @@ function runCheck(auto) {
       });
     });
   }).then(function() {
+    purgeMom(fresh);
     freshBy = fresh;
-    renderWatch();
-    var names = Object.keys(fresh), mins = Number($("tauto").value);
+    storeSeen();
+    renderMom();
+    var names = Object.keys(fresh);
     $("ts").textContent = found + "/" + list.length + " coinde uyumsuzluk"
       + (errors ? " · " + errors + " coinde veri alınamadı" : "")
-      + " · " + now() + (mins ? " · otomatik " + mins + " dk" : "")
+      + (tickErr ? " · fiyatlar alınamadı" : "")
+      + " · " + now()
       + (names.length ? "\n🔔 Yeni: " + names.join(", ") : "");
-    if (names.length) alertUser();
   }).catch(function(e) {
     $("ts").textContent = "Tarama başarısız. " + (e && e.message ? e.message : e);
   }).then(function() {
-    busy = false;
-    lock(false);
+    busy.mom = false;
+    lock("mom", false);
   });
 }
 
-$("tgo").addEventListener("click", function() { primeAudio(); runCheck(false); });
+$("tgo").addEventListener("click", function() { runCheck(); });
 
-/* ---- Logları sıfırla ----
-   Takipteki her coin için patlama takibi şimdiki ayarlarla (Dilim, Min. kat, Ort. mum, Takip mumu)
-   son kapanmış mumdan yeniden başlar. Mum baremin altındaysa "patlama yok" yazılır, sayılmaz.
-   Uyumsuzluk geçmişi ("Yeni") ve önbelleği de silinir; takip listesi kalır. */
-function resetLogs() {
-  if (busy || !watch.length) return;
-  if (!confirm("Takipteki tüm coinlerin patlama ve uyumsuzluk geçmişi sıfırlansın mı?")) return;
-  var tf = $("voltf").value, mult = Math.max(1, num("volMult", 3));
-  var len = clamp(Math.round(num("volLen", 20)), 5, 100), keep = keepCandles();
-  var list = watch.slice(), done = 0, hit = 0, errors = 0;
-  busy = true; pageSeq++; lock(true);
-  hitsBy = {}; seenBy = {}; freshBy = {}; divCache = {}; spikeBy = {};
-  $("ts").textContent = "Sıfırlanıyor...";
-  pool(list, PAR, function(symbol) {
-    return get(klinePath(symbol, tf, len + 2)).then(function(r) {
-      var sp = spikeAt(r.list || [], 1, len);
+/* ---- Hareket: Logları sıfırla ----
+   Hareket listesindeki her coin için patlama takibi şimdiki ayarlarla (Dilim, Min. kat, Ort. mum,
+   Takip mumu) son kapanmış mumdan yeniden başlar. Mum baremin altındaysa "patlama yok" yazılır. */
+/* list'teki coinlerin patlama takibini m ayarlarıyla son kapanmış mumdan başlatır.
+   Mum baremin altındaysa "patlama yok". Sonuç: { hit, errors }. */
+function anchorSpikes(list, m) {
+  var hit = 0, errors = 0;
+  return pool(list, PAR, function(symbol) {
+    return get(klinePath(symbol, m.tf, m.len + 2)).then(function(r) {
+      if (watch.indexOf(symbol) < 0) return;
+      var sp = spikeAt(r.list || [], 1, m.len);
       if (!sp) { errors++; return; }
-      var base = { tf: tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: mult, len: len, keep: keep, n: 0, last: sp.ratio };
-      if (sp.ratio < mult) base.none = true; else hit++;
+      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, keep: m.keep, n: 0, last: sp.ratio };
+      if (sp.ratio < m.mult) base.none = true; else hit++;
       spikeBy[symbol] = base;
-    }).catch(function() { errors++; }).then(function() {
-      $("ts").textContent = "Sıfırlanıyor " + (++done) + "/" + list.length;
-    });
-  }).then(function() {
-    store(SPIKE_KEY, spikeBy);
-    renderWatch();
-    $("ts").textContent = "Sıfırlandı · " + hit + "/" + list.length + " coinde patlama (" + tfName(tf) + ", " + mult + "x+)"
-      + (errors ? " · " + errors + " coinde veri alınamadı" : "") + " · " + now();
-  }).then(function() { busy = false; lock(false); }, function() { busy = false; lock(false); });
+    }).catch(function() { errors++; });
+  }).then(function() { return { hit: hit, errors: errors }; });
 }
-$("treset").addEventListener("click", resetLogs);
 
-/* ---- Listeyi sil: takip listesi ve tüm geçmişi tamamen boşaltır; tarama ayarları değişmez. ---- */
-$("tclear").addEventListener("click", function() {
-  if (busy || !watch.length) return;
-  if (!confirm("Takip listesindeki " + watch.length + " coin ve tüm geçmişi silinsin mi?")) return;
-  watch = []; spikeBy = {};
-  hitsBy = {}; weeklyBy = {}; seenBy = {}; freshBy = {}; divCache = {}; tickers = {};
-  pageSeq++;
+function resetLogs() {
+  if (busy.move || !watch.length) return;
+  var m = moveSettings();
+  if (!confirm("Hareket listesindeki tüm coinlerin patlama takibi şu ayarlarla sıfırlansın mı?\n" + moveSettingsText())) return;
+  var list = watch.slice();
+  busy.move = true; pageSeq.move++; lock("move", true);
+  spikeBy = {};
+  $("ms").textContent = "Sıfırlanıyor...";
+  anchorSpikes(list, m).then(function(res) {
+    store(SPIKE_KEY, spikeBy);
+    renderMove();
+    $("ms").textContent = "Sıfırlandı · " + res.hit + "/" + list.length + " coinde patlama (" + tfName(m.tf) + ", " + m.mult + "x+)"
+      + (res.errors ? " · " + res.errors + " coinde veri alınamadı" : "") + " · " + now();
+  }).then(function() { busy.move = false; lock("move", false); }, function() { busy.move = false; lock("move", false); });
+}
+$("mreset").addEventListener("click", resetLogs);
+
+/* ---- Listeyi sil: o sayfanın listesini ve geçmişini boşaltır; diğer liste ve tarama ayarları değişmez. ---- */
+$("mclear").addEventListener("click", function() {
+  if (busy.move || !watch.length) return;
+  if (!confirm("Hareket listesindeki " + watch.length + " coin ve patlama geçmişi silinsin mi?")) return;
+  watch = []; spikeBy = {}; pageSeq.move++;
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
   paintStars();
-  renderWatch();
+  renderMove();
 });
-["tauto", "talert"].forEach(function(id) { $(id).addEventListener("change", primeAudio); });
+$("tclear").addEventListener("click", function() {
+  if (busy.mom || !mom.length) return;
+  if (!confirm("Momentum listesindeki " + mom.length + " coin ve uyumsuzluk geçmişi silinsin mi?")) return;
+  mom = []; hitsBy = {}; weeklyBy = {}; seenAll = {}; seenBy = {}; freshBy = {}; divCache = {}; pageSeq.mom++;
+  storeSeen();
+  store(MOM_KEY, mom);
+  paintStars();
+  renderMom();
+});
 
-/* Otomatik yenileme: takip sayfası açık, ekran görünür ve süre dolmuşsa kontrol eder. */
-setInterval(function() {
-  var mins = Number($("tauto").value);
-  if (!mins || busy || document.hidden || $("page_watch").hidden || !watch.length) return;
-  if (Date.now() - lastRun >= mins * 60000) runCheck(true);
-}, 10000);
+
+/* Sınırı olan kutular: yazılan sayı sınırın dışındaysa kutu sınıra düzelir; görünen = kullanılan. */
+function fixLimits() {
+  document.querySelectorAll("input[data-min],input[data-max]").forEach(function(e) {
+    var raw = String(e.value).replace(",", ".");
+    if (raw === "" || !isFinite(Number(raw))) return;
+    var v = Number(raw);
+    if (e.dataset.int) v = Math.round(v);
+    if (e.dataset.min !== undefined) v = Math.max(Number(e.dataset.min), v);
+    if (e.dataset.max !== undefined) v = Math.min(Number(e.dataset.max), v);
+    if (v !== Number(raw)) e.value = v;
+  });
+}
 
 /* ---- Başlangıç ---- */
 load();
+fixLimits();
 paint();
 paintStars();
 $("s").textContent = "Hazır — Filtrele butonuna bas.";
-document.addEventListener("change", function() { paint(); save(); });
+document.addEventListener("change", function() { fixLimits(); paint(); save(); });
 </script>
 </body>
 </html>
