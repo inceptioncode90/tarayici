@@ -114,6 +114,7 @@ function num(id, def) {
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
 function now() { return new Date().toLocaleTimeString("tr-TR"); }
+function mil(v) { return (Number(v) / 1e6).toFixed(1) + "M"; }
 function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : tf + " dk"; }
 function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 function restore(key, def) {
@@ -347,13 +348,6 @@ function save() {
 }
 function load() {
   var v = restore(SETTINGS_KEY, null);
-  if (!v) {
-    /* eski sürümden taşı: hacim patlaması yeniden açık başlar */
-    var old = restore("ayar_v8", null);
-    v = old && old.v ? old.v : null;
-    if (v) v.on_vp = true;
-  }
-  try { localStorage.removeItem("takip_igne_v1"); } catch (e) {}
   if (!v) return;
   fields.forEach(function(f) {
     var e = $(f);
@@ -437,7 +431,7 @@ function resultCard(x) {
     stats.appendChild(box);
     d.appendChild(stats);
   }
-  info.textContent = "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M";
+  info.textContent = "📊 24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue);
   d.appendChild(info);
   return d;
 }
@@ -470,7 +464,7 @@ $("go").addEventListener("click", function() {
 /* ---- Takip sayfası ---- */
 var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []), tickers = {}, hitsBy = {}, weeklyBy = {}, busy = false, pageSeq = 0;
-var seenBy = {}, freshBy = {}, lastRun = 0, audioCtx = null;
+var seenBy = {}, freshBy = {}, divCache = {}, lastRun = 0, audioCtx = null;
 var WEEKLY_TTL = 60 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
 
@@ -481,19 +475,20 @@ var spikeBy = restore(SPIKE_KEY, {});
 if (!spikeBy || typeof spikeBy !== "object" || Array.isArray(spikeBy)) spikeBy = {};
 Object.keys(spikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete spikeBy[s]; });
 
+function paintStar(b) {
+  var on = watch.indexOf(b.dataset.symbol) >= 0;
+  b.textContent = on ? "★ Takipte" : "☆ Takip";
+  b.classList.toggle("sel", on);
+}
 function paintStars() {
-  document.querySelectorAll(".star").forEach(function(b) {
-    var on = watch.indexOf(b.dataset.symbol) >= 0;
-    b.textContent = on ? "★ Takipte" : "☆ Takip";
-    b.classList.toggle("sel", on);
-  });
+  document.querySelectorAll(".star").forEach(paintStar);
   $("tab_watch").textContent = "Takip (" + watch.length + ")";
 }
 function toggleWatch(symbol, spike) {
   var i = watch.indexOf(symbol);
   if (i >= 0) {
     watch.splice(i, 1);
-    delete hitsBy[symbol]; delete weeklyBy[symbol]; delete seenBy[symbol]; delete freshBy[symbol]; delete spikeBy[symbol];
+    delete hitsBy[symbol]; delete weeklyBy[symbol]; delete seenBy[symbol]; delete freshBy[symbol]; delete spikeBy[symbol]; delete divCache[symbol];
   } else {
     watch.push(symbol);
     if (spike) spikeBy[symbol] = spike;
@@ -507,9 +502,7 @@ function starButton(symbol, spike) {
   b.type = "button";
   b.dataset.symbol = symbol;
   b.addEventListener("click", function() { toggleWatch(symbol, spike); });
-  var on = watch.indexOf(symbol) >= 0;
-  b.textContent = on ? "★ Takipte" : "☆ Takip";
-  b.classList.toggle("sel", on);
+  paintStar(b);
   return b;
 }
 
@@ -550,7 +543,7 @@ function renderWatch() {
       if (h) tags.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
       d.appendChild(tags);
     }
-    if (x) d.appendChild(el("div", "sm", "📊 24s " + (Number(x.turnover24h) / 1e6).toFixed(1) + "M · AP " + (Number(x.openInterestValue) / 1e6).toFixed(1) + "M"));
+    if (x) d.appendChild(el("div", "sm", "📊 24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue)));
     $("to").appendChild(d);
   });
 }
@@ -672,15 +665,27 @@ function runCheck(auto) {
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
   var maxAge = clamp(Math.round(num("tda", 10)), 0, 50);
   var list = watch.slice(), found = 0, errors = 0, done = 0, fresh = {};
+  var tfMs = Number(tf) * 60000, candle = Math.floor(Date.now() / tfMs) * tfMs;
+  var key = [tf, way, maxAge, useMfi].join("|");
   busy = true; hitsBy = {}; pageSeq++; lastRun = Date.now();
   lock(true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   return loadTickers().catch(function() {}).then(function() { return Promise.all([loadWeekly(), loadSpikes()]); }).then(function() {
     return pool(list, PAR, function(symbol) {
+      /* Uyumsuzluk sadece kapanmış mumlarla hesaplanır: yeni mum kapanmadıysa sonuç aynıdır, istek atılmaz. */
+      var c = divCache[symbol];
+      if (c && c.key === key && c.candle === candle) {
+        hitsBy[symbol] = c.res;
+        if (c.res.age !== undefined) found++;
+        $("ts").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
+        return;
+      }
       return get(klinePath(symbol, tf, 200)).then(function(r) {
-        var hit = divHit(r.list || [], way, maxAge, useMfi);
+        var raw = r.list || [], hit = divHit(raw, way, maxAge, useMfi);
         if (hit) found++;
         hitsBy[symbol] = hit || { text: "⇄ yok", cls: "sm" };
+        /* Bybit yeni mumu açmışsa (son kapanan mum kesinleşmişse) sonucu bu mum boyunca sakla */
+        if (raw.length && Number(raw[0][0]) === candle) divCache[symbol] = { key: key, candle: candle, res: hitsBy[symbol] };
         var old = seenBy[symbol], sig = hit ? hit.key + "|" + tf : "";
         if (auto && old && sig && (sig !== old.sig || hit.age < old.age)) fresh[symbol] = true;
         seenBy[symbol] = { sig: sig, age: hit ? hit.age : Infinity };
