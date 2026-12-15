@@ -422,7 +422,8 @@ function resultCard(x) {
   var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm");
   top.appendChild(el("b", "", x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
-  top.appendChild(starButton(x.symbol, x.spike && x.spike.live ? { tf: $("voltf").value, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull } : null));
+  /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
+  top.appendChild(starButton(x.symbol, x.spike ? { tf: $("voltf").value, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, done: !x.spike.live } : null));
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
