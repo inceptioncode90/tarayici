@@ -52,6 +52,12 @@ summary b{white-space:nowrap}
 .line b{min-width:0;overflow-wrap:anywhere}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
 .t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#e96}.t-inov{color:#b8f}
+.chips{display:flex;gap:6px;margin:4px 0 2px}
+.chips button{flex:1;min-width:0;height:32px;padding:0 2px;font-size:13px;white-space:nowrap;color:#9ab}
+.chips button.sel{background:#22304a;border-color:currentColor;font-weight:600}
+.chips .c-all.sel{color:#fff;background:#2a8;border-color:#2a8}
+.chips .c-amiral.sel{color:#fc3}.chips .c-elit.sel{color:#3c8}.chips .c-orta.sel{color:#5af}.chips .c-sig.sel{color:#e96}
+.r.off{display:none}
 .up{color:#3c8}
 .down{color:#e66}
 </style>
@@ -81,6 +87,8 @@ summary b{white-space:nowrap}
 <div class="card"><input type="checkbox" class="on" id="on_sq" aria-label="Daralma">
 <details><summary><b>Daralma</b><span class="hint" id="h_sq"></span></summary><div class="body"><label>⏱ Daralma dilimi<select id="sqtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label><div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
 <div id="s">JS yükleniyor...</div>
+<div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
+<div id="tierEmpty" class="sm" hidden style="margin:6px 2px;font-size:12px;color:#9ab">Seçili katmanda coin yok.</div>
 <div id="o"></div>
 </div>
 
@@ -227,11 +235,15 @@ var coinCache = null, coinTime = 0;
    Coin listesi her yüklendiğinde telefonda saklanır; Hareket/Momentum da bunu kullanır. */
 var TIER_KEY = "katman_v1", tiers = restore(TIER_KEY, {});
 if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
-function tierBadges(symbol) {
-  var t = tiers[symbol], out = document.createDocumentFragment();
-  if (!t) return out;
-  var name = symbol === "BTCUSDT" || symbol === "ETHUSDT" ? ["Amiral", "amiral"]
+function tierOf(symbol) {
+  var t = tiers[symbol];
+  if (!t) return null;
+  return symbol === "BTCUSDT" || symbol === "ETHUSDT" ? ["Amiral", "amiral"]
     : t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
+}
+function tierBadges(symbol) {
+  var t = tiers[symbol], out = document.createDocumentFragment(), name = tierOf(symbol);
+  if (!name) return out;
   out.appendChild(el("span", "tier t-" + name[1], name[0]));
   if (t.inov) out.appendChild(el("span", "tier t-inov", "İnovasyon"));
   return out;
@@ -534,7 +546,8 @@ function runSteps(ids, list, log) {
 
 function resultCard(x) {
   var p = Number(x.price24hPcnt) * 100, v = spread(x);
-  var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm");
+  var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm"), tn = tierOf(x.symbol);
+  d.dataset.tier = tn ? tn[1] : "";
   top.appendChild(symbolTitle(x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
@@ -558,6 +571,32 @@ function resultCard(x) {
   return d;
 }
 
+/* ---- Katman süzgeci (sadece görünümü süzer, taramayı değiştirmez) ----
+   Tümü: hepsi. Bir ya da birkaç katman seçilebilir; hepsi kapanınca Tümü'ye döner. Seçim telefonda saklanır. */
+var TIERF_KEY = "katman_suzgec_v1", tierSel = restore(TIERF_KEY, []);
+if (!Array.isArray(tierSel)) tierSel = [];
+function applyTierFilter() {
+  document.querySelectorAll("#tierf button").forEach(function(b) {
+    b.classList.toggle("sel", b.dataset.t ? tierSel.indexOf(b.dataset.t) >= 0 : !tierSel.length);
+  });
+  var cards = $("o").querySelectorAll(".r"), shown = 0;
+  cards.forEach(function(c) {
+    var off = tierSel.length > 0 && tierSel.indexOf(c.dataset.tier) < 0;
+    c.classList.toggle("off", off);
+    if (!off) shown++;
+  });
+  $("tierEmpty").hidden = !(cards.length && !shown);
+}
+$("tierf").addEventListener("click", function(e) {
+  var b = e.target.closest("button");
+  if (!b) return;
+  var t = b.dataset.t, i = tierSel.indexOf(t);
+  if (!t) tierSel = []; else if (i >= 0) tierSel.splice(i, 1); else tierSel.push(t);
+  store(TIERF_KEY, tierSel);
+  applyTierFilter();
+});
+applyTierFilter();
+
 $("go").addEventListener("click", function() {
   save();
   failed = 0; failList = []; noData = 0;
@@ -576,6 +615,7 @@ $("go").addEventListener("click", function() {
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("s").textContent = log.join(" → ") + "\n🕒 " + now();
     list.forEach(function(x) { $("o").appendChild(resultCard(x)); });
+    applyTierFilter();
   }).catch(function(e) {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
   }).then(function() {
