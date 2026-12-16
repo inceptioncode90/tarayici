@@ -49,6 +49,9 @@ summary b{white-space:nowrap}
 .stat b{font-size:15px;white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .rsi{font-weight:bold}
+.line b{min-width:0;overflow-wrap:anywhere}
+.tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
+.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#9ab}.t-sig{color:#e96}.t-inov{color:#b8f}
 .up{color:#3c8}
 .down{color:#e66}
 </style>
@@ -218,23 +221,41 @@ function get(path, attempt) {
 
 /* Coin listesi sayfa açıkken saatte bir yenilenir (yeni listelenenler için). */
 var coinCache = null, coinTime = 0;
+/* ---- Katman etiketi (sadece bilgi, filtrelemez) ----
+   Amiral: BTC, ETH · Elit: 75x+ · Orta: 50x · Sığ: 50x'ten küçük (Bybit maks. kaldıracı). İnovasyon Bölgesi ayrıca işaretlenir.
+   Coin listesi her yüklendiğinde telefonda saklanır; Hareket/Momentum da bunu kullanır. */
+var TIER_KEY = "katman_v1", tiers = restore(TIER_KEY, {});
+if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
+function tierBadges(symbol) {
+  var t = tiers[symbol], out = document.createDocumentFragment();
+  if (!t) return out;
+  var name = symbol === "BTCUSDT" || symbol === "ETHUSDT" ? ["Amiral", "amiral"]
+    : t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
+  out.appendChild(el("span", "tier t-" + name[1], name[0]));
+  if (t.inov) out.appendChild(el("span", "tier t-inov", "İnovasyon"));
+  return out;
+}
+function symbolTitle(symbol) { var b = el("b", "", symbol); b.appendChild(tierBadges(symbol)); return b; }
 function coinSet() {
   if (coinCache && Date.now() - coinTime < 60 * 60 * 1000) return Promise.resolve(coinCache);
   return loadCoinSet().then(function(set) { coinCache = set; coinTime = Date.now(); return set; });
 }
 function loadCoinSet() {
-  var set = {}, seen = {};
+  var set = {}, seen = {}, nt = {};
   function page(cursor) {
     if (seen[cursor]) return Promise.resolve(set);
     seen[cursor] = true;
     return get("/v5/market/instruments-info?category=linear&limit=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")).then(function(r) {
       (r.list || []).forEach(function(x) {
-        if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) set[x.symbol] = true;
+        if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) {
+          set[x.symbol] = true;
+          nt[x.symbol] = { lev: Number(x.leverageFilter && x.leverageFilter.maxLeverage) || 0, inov: String(x.symbolType || "").toLowerCase() === "innovation" };
+        }
       });
       return r.nextPageCursor ? page(r.nextPageCursor) : set;
     });
   }
-  return page("");
+  return page("").then(function(s) { tiers = nt; store(TIER_KEY, tiers); return s; });
 }
 
 function spread(x) {
@@ -513,7 +534,7 @@ function runSteps(ids, list, log) {
 function resultCard(x) {
   var p = Number(x.price24hPcnt) * 100, v = spread(x);
   var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm");
-  top.appendChild(el("b", "", x.symbol));
+  top.appendChild(symbolTitle(x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
   top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, n: 0 } : null));
@@ -653,7 +674,7 @@ function starButton(symbol, spike) {
 /* kart başı: sembol, fiyat, 24s %, ek butonlar, ✕ */
 function cardTop(symbol, extra, onDel) {
   var x = tickers[symbol], top = el("div", "line");
-  top.appendChild(el("b", "", symbol));
+  top.appendChild(symbolTitle(symbol));
   if (x) {
     var p = Number(x.price24hPcnt) * 100;
     top.appendChild(el("span", "", x.lastPrice));
@@ -846,7 +867,8 @@ function showPage(name) {
   var seq = ++pageSeq[name];
   $(st).textContent = "Fiyatlar kontrol ediliyor...";
   var stale = function() { return busy[name] || seq !== pageSeq[name]; };
-  loadTickers().then(function() {
+  /* katman bilgisi yoksa ya da eskiyse coin listesi de yüklenir (saatte bir) */
+  Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() {
     if (stale()) return;
     render();
     return (isMove ? loadSpikes() : loadWeekly()).then(function(failed) {
