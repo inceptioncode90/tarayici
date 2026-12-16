@@ -108,6 +108,10 @@ summary b{white-space:nowrap}
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
 var PAR = 8; /* aynı anda en fazla istek */
 var NOT_COIN = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
+/* Kripto olmayan varlığı takip eden kontratlar isimle de elenir (kullanıcı isteği):
+   tokenize altın, altın/gümüş, USDT'ye karşı sabit coinler. */
+var EXCLUDE = ["XAUTUSDT", "PAXGUSDT", "XAUUSDT", "XAGUSDT",
+  "USDCUSDT", "USDEUSDT", "FDUSDUSDT", "DAIUSDT", "TUSDUSDT", "PYUSDUSDT", "USD1USDT", "RLUSDUSDT", "USDDUSDT", "USDTBUSDT"];
 var $ = function(id) { return document.getElementById(id); };
 
 /* ---- Yardımcılar ---- */
@@ -225,7 +229,7 @@ function loadCoinSet() {
     seen[cursor] = true;
     return get("/v5/market/instruments-info?category=linear&limit=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")).then(function(r) {
       (r.list || []).forEach(function(x) {
-        if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0) set[x.symbol] = true;
+        if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) set[x.symbol] = true;
       });
       return r.nextPageCursor ? page(r.nextPageCursor) : set;
     });
