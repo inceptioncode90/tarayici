@@ -297,6 +297,8 @@ function bestSpike(raw, len, closedOnly) {
    Bant genişliği = (üst - alt) / orta. Patlama mumundan önceki SQ_WIN mum içinde bant,
    patlamadan önceki son SQ_N mumun en dar seviyesine inmişse "daralmadan çıktı". */
 var BB_LEN = 20, BB_K = 2, SQ_N = 50, SQ_WIN = 5;
+/* Sıkışma süresi: en dar mumun iki yanında bant, en dar genişliğin en fazla %20 üstünde kaldığı ardışık mum sayısı. */
+var SQ_NEAR = 1.2;
 function bandWidth(raw, i) {
   if (raw.length < i + BB_LEN) return null;
   var s = 0, q = 0;
@@ -306,14 +308,21 @@ function bandWidth(raw, i) {
 }
 /* raw en yeniden eskiye; off = patlamanın düştüğü mum. Hesap off+1'den başlar: sadece patlamadan önce
    kapanmış mumlar girer, açık mum ve patlama mumu hiç girmez (sabit kural, Kapanmış mum tikinden bağımsız). Sonuç: null (veri yok), false, ya da { ago } (en dar mum kaç mum önce). */
+/* Sadece gösterim için (filtreyi değiştirmez): width = en dar genişlik (oran), ratio = en dar / 50 mum ortalaması,
+   len = sıkışma süresi (mum). */
 function squeezeAt(raw, off) {
-  var minAll = Infinity, minAt = -1;
+  var minAll = Infinity, minAt = -1, ws = [], sum = 0;
   for (var k = 1; k <= SQ_N; k++) {
     var w = bandWidth(raw, off + k);
     if (w === null) return null;
+    ws[k] = w; sum += w;
     if (w < minAll) { minAll = w; minAt = k; }
   }
-  return minAt <= SQ_WIN ? { ago: minAt } : false;
+  if (minAt > SQ_WIN) return false;
+  var lim = minAll * SQ_NEAR, a = minAt, b = minAt;
+  while (a > 1 && ws[a - 1] <= lim) a--;
+  while (b < SQ_N && ws[b + 1] <= lim) b++;
+  return { ago: minAt, width: minAll, ratio: minAll / (sum / SQ_N), len: b - a + 1 };
 }
 
 /* ---- Uyumsuzluk (RSI / MFI) ---- */
@@ -423,7 +432,7 @@ function hints() {
   };
   $("sqInfo").textContent = "Sabit ayarlar: Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. " + tfName($("sqtf").value)
     + " mumlarda, patlamanın olduğu mumdan önceki " + SQ_WIN + " mum içinde bant, son " + SQ_N
-    + " mumun en dar seviyesine inmiş olmalı. Sadece patlamadan önce kapanmış mumlar hesaba girer (açık mum ve patlama mumu girmez). Tik açıkken sadece daralmadan çıkan patlamalar listelenir."
+    + " mumun en dar seviyesine inmiş olmalı. Sadece patlamadan önce kapanmış mumlar hesaba girer (açık mum ve patlama mumu girmez). Tik açıkken sadece daralmadan çıkan patlamalar listelenir. Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı."
     + (!$("on_vp").checked ? " (Hacim patlaması kapalıyken çalışmaz.)" : "");
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
@@ -562,6 +571,10 @@ function resultCard(x) {
       var sbox = el("div", "stat");
       sbox.appendChild(el("small", "", "🗜 Daralmadan çıktı"));
       sbox.appendChild(el("b", "", tfName(x.squeeze.tf) + " · " + x.squeeze.ago + " mum önce"));
+      if (x.squeeze.width !== undefined) {
+        sbox.appendChild(el("small", "", "Genişlik %" + (x.squeeze.width * 100).toFixed(2) + " (ort. %" + Math.round(x.squeeze.ratio * 100) + ")"));
+        sbox.appendChild(el("small", "", x.squeeze.len + " mum sıkışık"));
+      }
       stats.appendChild(sbox);
     }
     d.appendChild(stats);
