@@ -76,6 +76,7 @@ summary b{white-space:nowrap}
 <label>Ort. mum (5–100)<input id="volLen" data-min="5" data-max="100" data-int="1" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Kapanmış mum</label>
 <label>Takip mumu (en fazla 200)<input id="volKeep" data-min="1" data-max="200" data-int="1" type="number" inputmode="numeric" value="12"></label>
+<label>Takip barajı (x) (en az 1)<input id="volHold" data-min="1" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
 </div></details></div>
 <div class="card"><input type="checkbox" class="on" id="on_sq" aria-label="Daralma">
 <details><summary><b>Daralma</b><span class="hint" id="h_sq"></span></summary><div class="body"><label>⏱ Daralma dilimi<select id="sqtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label><div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
@@ -397,7 +398,7 @@ function weeklyRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volKeep", "on_sq", "sqtf", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volKeep", "volHold", "on_sq", "sqtf", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
   var tf = $("voltf");
@@ -405,7 +406,7 @@ function hints() {
     vol: ">= " + $("min").value + "M $",
     sp: "<= %" + $("sp").value,
     oi: ">= " + $("oi").value + "M $",
-    vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+" + ($("volClosed").checked ? " · kapanmış" : ""),
+    vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+" + ($("volClosed").checked ? " · kapanmış" : "") + " · takip " + holdMult() + "x",
     sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum"
   };
   $("sqInfo").textContent = "Sabit ayarlar: Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. " + tfName($("sqtf").value)
@@ -416,11 +417,11 @@ function hints() {
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
 function moveSettings() {
-  return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), keep: keepCandles() };
+  return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), keep: keepCandles(), hold: holdMult() };
 }
 function moveSettingsText() {
   var m = moveSettings();
-  return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · " + m.keep + " mum takip";
+  return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · " + m.keep + " mum takip · takip barajı " + m.hold + "x";
 }
 function paint() {
   hints();
@@ -490,7 +491,7 @@ var steps = {
         if (!sp) { noData++; return false; }
         if (sp.ratio < mult) return false;
         /* takip için taramanın ayarları patlamayla birlikte saklanır */
-        sp.tf = tf; sp.mult = mult; sp.len = len; sp.keep = keepCandles();
+        sp.tf = tf; sp.mult = mult; sp.len = len; sp.keep = keepCandles(); sp.hold = holdMult();
         x.spike = sp;
         return true;
       });
@@ -537,7 +538,7 @@ function resultCard(x) {
   top.appendChild(symbolTitle(x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
-  top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, n: 0 } : null));
+  top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, hold: x.spike.hold, n: 0 } : null));
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
@@ -756,8 +757,9 @@ function renderMom() {
 
 /* ---- Patlama takibi ----
    Patlama { tf, start, ratio, bull, base, mult, len, keep, n, broke, fail }.
-   base: patlamadan önceki len mumun ortalama cirosu (sabit). mult: taramadaki Min. kat (baraj).
-   Patlama mumu ve sonraki keep kapanmış mumun her biri base * mult barajının üstünde kalmalı.
+   base: patlamadan önceki len mumun ortalama cirosu (sabit). mult: taramadaki Min. kat.
+   hold: takip barajı. Patlama mumu kapanınca base * mult'un, sonraki keep kapanmış mumun her biri
+   base * hold'un üstünde kalmalı (eski kayıtlarda hold yoksa mult kullanılır). lastBull: son mumun yönü.
    Biri altına düşerse bozulur (broke = kaçıncı mum, 0 = patlama mumunun kendisi).
    n: barajı geçen sonraki mum sayısı. "Tamamlandı" yok: bozulmadıkça "devam ediyor" denir;
    n = keep olunca takip durur (sınırsız döngü olmasın). Açık mum hesaba katılmaz. */
@@ -769,16 +771,20 @@ function spikeTag(sp) {
   if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
   if (sp.fail) return el("span", "sm", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
-  if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca " : sp.broke + ". mumda ") + "bozuldu (" + sp.last.toFixed(1) + "x)");
-  if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (son " + sp.last.toFixed(1) + "x)");
+  if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca " : sp.broke + ". mumda ") + "bozuldu (" + sp.last.toFixed(1) + "x" + dir(sp) + ")");
+  if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (son " + sp.last.toFixed(1) + "x" + dir(sp) + ")");
   /* henüz kontrol edilmemiş patlama: mumu gerçekten açık mı, yoksa kapanmış mı saate göre söylenir */
   if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · "
     + (Date.now() < sp.start + Number(sp.tf) * 60000 ? "mum açık" : "sonraki mum bekleniyor"));
   if (sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
-  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum " + sp.last.toFixed(1) + "x");
+  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum " + sp.last.toFixed(1) + "x" + dir(sp));
 }
 
 function keepCandles() { return clamp(Math.round(num("volKeep", 12)), 1, 200); }
+/* Takip barajı: patlamadan sonraki mumların aşması gereken kat (taramadaki Min. kat'tan ayrı). */
+function holdMult() { return Math.max(1, num("volHold", 1.5)); }
+/* son kontrol edilen mumun yönü: ▲ yükseliş, ▼ düşüş */
+function dir(sp) { return sp.lastBull === undefined ? "" : sp.lastBull ? " ▲" : " ▼"; }
 
 /* Takipteki patlamaları yeni kapanan mumlarla kontrol eder. Yeni mum kapanmadıysa istek atmaz.
    Takibi hiç başlatılamamış coinler (veri gelmediği için boş kalanlar) önce yeniden başlatılır;
@@ -802,6 +808,7 @@ function checkSpikes(failed) {
   return pool(due, PAR, function(symbol) {
     var sp = spikeBy[symbol], keep = sp.keep || keepCandles();
     var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
+    var hold = sp.hold || mult;
     var tfMs = Number(sp.tf) * 60000;
     return get(klinePath(symbol, sp.tf, keep + len + 2) + "&end=" + (sp.start + keep * tfMs)).then(function(r) {
       if (spikeBy[symbol] !== sp) return;
@@ -822,8 +829,8 @@ function checkSpikes(failed) {
         if (Number(c[0]) + tfMs > Date.now()) break;
         var ratio = Number(c[6]) / sp.base;
         if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); }
-        sp.last = ratio;
-        if (!(ratio >= mult)) { sp.broke = k; break; }
+        sp.last = ratio; sp.lastBull = Number(c[4]) >= Number(c[1]);
+        if (!(ratio >= (k === 0 ? mult : hold))) { sp.broke = k; break; }
         if (k > 0) n = k;
       }
       sp.n = n;
@@ -999,7 +1006,7 @@ function anchorSpikes(list, m) {
       if (watch.indexOf(symbol) < 0) return;
       var sp = spikeAt(r.list || [], 1, m.len);
       if (!sp) { errors++; return; }
-      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, keep: m.keep, n: 0, last: sp.ratio };
+      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, keep: m.keep, hold: m.hold, n: 0, last: sp.ratio };
       if (sp.ratio < m.mult) base.none = true; else hit++;
       spikeBy[symbol] = base;
     }).catch(function() { errors++; });
