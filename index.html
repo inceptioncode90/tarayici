@@ -809,7 +809,7 @@ function cardTop(symbol, extra, onDel) {
   if (x) {
     var p = Number(x.price24hPcnt) * 100;
     top.appendChild(el("span", "", x.lastPrice));
-    top.appendChild(el("span", p >= 0 ? "up" : "down", p.toFixed(2) + "%"));
+    top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   }
   if (extra) top.appendChild(extra);
   var del = el("button", "", "✕");
@@ -917,12 +917,13 @@ function spikeTag(sp) {
   var keep = sp.keep || keepCandles(), open = srvNow() < sp.start + Number(sp.tf) * 60000;
   var pending = sp.last === undefined && (sp.live || open);
   var head = " Patlama" + (pending || sp.fail ? " " : sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
-  if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
+  if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(2) + "x < " + sp.mult + "x");
   if (sp.fail) return el("span", "muted", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
   /* bozulan patlama gri: ✗ ve "bozuldu" yeterli; kırmızı her yerde sadece düşüş demek */
-  if (sp.broke !== undefined) return el("span", "muted", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(1) + "x)"
-    : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x · bozuldu"));
+  /* bozulan oran iki ondalık ve barajla yazılır: 1.47x yuvarlanıp "1.5x · bozuldu" (baraj 1.5x) gibi çelişkili görünmesin */
+  if (sp.broke !== undefined) return el("span", "muted", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(2) + "x < " + sp.mult + "x)"
+    : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(2) + "x < " + (sp.hold || sp.mult) + "x · bozuldu"));
   if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (" + keep + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x)");
   /* açık mumda yakalanmış, henüz teyit edilmemiş patlama: gri, yön ve oran yok (ikisi de kapanışta kesinleşir) */
   if (pending) return el("span", "muted", "⏳" + head + "· " + (open ? "mum açık" : "mum kapandı · teyit bekleniyor"));
@@ -1214,7 +1215,14 @@ function renderSync() {
     rows.style.gap = "2px";
     rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
       + " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
-    rows.appendChild(spikeTag(spikeBy[s]));
+    /* bozulan patlama gri ve ✗ görünür ama Senkron'un gerekçesi odur: yönü açıkça yazılır */
+    var spk = spikeBy[s];
+    if (spk.broke !== undefined) {
+      var why = el("span", "");
+      why.appendChild(spikeTag(spk));
+      why.appendChild(el("span", long ? "up" : "down", " → " + (spk.bull ? "▲" : "▼") + " patlama söndü: " + (long ? "Long" : "Short") + " yönü"));
+      rows.appendChild(why);
+    } else rows.appendChild(spikeTag(spk));
     rows.appendChild(h ? el("span", h.cls, h.text + " · " + tfName(h.tf))
       : el("span", "sm", mom.indexOf(s) >= 0 ? "⇄ uyumsuzluk henüz kontrol edilmedi" : "⇄ uyumsuzluk bakılmadı (Momentum'da değil)"));
     d.appendChild(rows);
