@@ -15,7 +15,7 @@ label{display:block;font-size:12px;color:#9ab}
 [hidden]{display:none!important}
 
 .tabs{display:flex;gap:4px;margin-bottom:6px}
-.tabs button{flex:1;min-width:0;padding:4px 2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button{flex:1 1 0;min-width:0;padding:4px 2px;font-size:13px;line-height:1.15;white-space:normal;overflow-wrap:normal}
 .tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
 
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
@@ -120,7 +120,7 @@ summary b{white-space:nowrap}
 <div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hareket listesinden <b>haftalık trend ile hacim patlaması aynı yönü gösterenler</b>.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu.<br>
-Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.</div></div>
+Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Haftalık RSI 80+ iken Long'da, 20 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar.</div></div>
 <div id="ys"></div>
 <div id="yo"></div>
 </div>
@@ -1124,6 +1124,10 @@ function renderSync() {
     tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
     if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
     if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
+    /* trend yönünde ama haftalıkta aşırıya gitmiş: trend yorulmuş olabilir */
+    var wr = weeklyBy[s].rsi;
+    if (wr !== null && long && wr >= 80) tags.appendChild(el("span", "warn", "⚠ Haftalık aşırı alım"));
+    if (wr !== null && !long && wr <= 20) tags.appendChild(el("span", "warn", "⚠ Haftalık aşırı satım"));
     if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
     d.appendChild(tags);
     var w = weeklyBy[s], h = hitsBy[s], rows = el("div", "tags");
