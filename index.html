@@ -59,6 +59,7 @@ summary b{white-space:nowrap}
 .r.off{display:none}
 .up{color:#3c8}
 .down{color:#e66}
+.muted{color:#9ab}
 </style>
 </head>
 <body>
@@ -571,12 +572,13 @@ function resultCard(x) {
   top.appendChild(symbolTitle(x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
-  top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, hold: x.spike.hold, n: 0 } : null));
+  top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, live: x.spike.live, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, hold: x.spike.hold, n: 0 } : null));
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
     box.appendChild(el("small", "", "Patlama" + (x.spike.live ? " ⏳" : "")));
-    box.appendChild(el("b", x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
+    /* açık mumda yakalanan patlamanın yönü henüz belli değil: gri */
+    box.appendChild(el("b", x.spike.live ? "muted" : x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
     stats.appendChild(box);
     if (x.squeeze) {
       var sbox = el("div", "stat");
@@ -831,17 +833,21 @@ function spikeFinal(sp) { return sp.none || sp.fail || sp.broke !== undefined ||
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
 function spikeTag(sp) {
-  /* Her ok kendi mumunun yanında: "Patlama ▼" patlama mumunun yönü, "3. mum ▲" o mumun yönü. Renk = patlama mumunun yönü. */
-  var keep = sp.keep || keepCandles(), head = " Patlama" + (sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
+  /* Her ok kendi mumunun yanında: "Patlama ▼" patlama mumunun yönü, "3. mum ▲" o mumun yönü. Renk = patlama mumunun yönü.
+     Yön sadece patlama mumu kapanıp teyit edilince gösterilir; o zamana kadar satır gri, ok yok. */
+  var keep = sp.keep || keepCandles(), open = srvNow() < sp.start + Number(sp.tf) * 60000;
+  var pending = sp.last === undefined && (sp.live || open);
+  var head = " Patlama" + (pending || sp.fail ? " " : sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
   if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
-  if (sp.fail) return el("span", "sm", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
+  if (sp.fail) return el("span", "muted", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
   if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(1) + "x)"
     : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x · bozuldu"));
   if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (" + keep + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x)");
-  /* henüz kontrol edilmemiş patlama: mumu gerçekten açık mı, yoksa kapanmış mı saate göre söylenir */
-  if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · "
-    + (srvNow() < sp.start + Number(sp.tf) * 60000 ? "mum açık" : "sonraki mum bekleniyor"));
+  /* açık mumda yakalanmış, henüz teyit edilmemiş patlama: gri, yön ve oran yok (ikisi de kapanışta kesinleşir) */
+  if (pending) return el("span", "muted", "⏳" + head + "· " + (open ? "mum açık" : "mum kapandı · teyit bekleniyor"));
+  /* kapanmış mumda yakalanmış, henüz kontrol edilmemiş patlama: yönü zaten kesin */
+  if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
   if (sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
   return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x");
 }
