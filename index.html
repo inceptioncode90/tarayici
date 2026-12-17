@@ -60,6 +60,7 @@ summary b{white-space:nowrap}
 .up{color:#3c8}
 .down{color:#e66}
 .muted{color:#9ab}
+.warn{color:#fc3;font-weight:bold}
 </style>
 </head>
 <body>
@@ -444,6 +445,18 @@ function brokenText(broken) {
     return d === "S" ? "✗ Negatif bozuldu · fiyat " + hhmm(broken.S) + " tepesini aştı"
       : "✗ Pozitif bozuldu · fiyat " + hhmm(broken.B) + " dibini kırdı";
   }).join(" | ");
+}
+
+/* Haftalık trend: açık hafta dahil kapanışlar. Orta = son 20 haftanın kapanış ortalaması (Bollinger orta bandı).
+   ▲ yükseliş: kapanış ortanın üstünde ve RSI(14) >= 50. ▼ düşüş: kapanış ortanın altında ve RSI < 50.
+   ↔ yatay: ikisi farklı yönü gösteriyor. 15 haftadan az veri: null (yeni coin). raw en yeniden eskiye. */
+function weeklyTrend(raw, rsi) {
+  if (raw.length < 15 || rsi === null) return null;
+  var n = Math.min(BB_LEN, raw.length), sum = 0;
+  for (var i = 0; i < n; i++) sum += Number(raw[i][4]);
+  var mid = sum / n, close = Number(raw[0][4]);
+  if (!(mid > 0) || !isFinite(close)) return null;
+  return close > mid && rsi >= 50 ? "up" : close < mid && rsi < 50 ? "down" : "flat";
 }
 
 /* Haftalık RSI(14): açık hafta dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
@@ -837,8 +850,16 @@ function renderMom() {
         tags.appendChild(w.err ? el("span", "down", "Haftalık RSI alınamadı")
           : w.rsi === null ? el("span", "sm", "Haftalık RSI —")
           : el("span", w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "", "Haftalık RSI " + w.rsi.toFixed(1)));
+        if (!w.err && w.trend !== undefined) {
+          tags.appendChild(w.trend === null ? el("span", "sm", "Trend: veri az")
+            : el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
+              w.trend === "up" ? "Trend ▲" : w.trend === "down" ? "Trend ▼" : "Trend ↔"));
+        }
       }
       if (h) tags.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
+      /* uyumsuzluk haftalık trendin tersine: yükselişte negatif, düşüşte pozitif */
+      var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times) || (w.trend === "down" && "B" in h.times));
+      if (against) tags.appendChild(el("span", "warn", "⚠ Haftalık trende ters"));
       d.appendChild(tags);
     }
     var info = cardInfo(symbol);
@@ -951,7 +972,8 @@ function loadWeekly() {
   var stale = mom.filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
   return pool(stale, PAR, function(symbol) {
     return get(klinePath(symbol, "W", 200)).then(function(r) {
-      weeklyBy[symbol] = { rsi: weeklyRsi(r.list || []), t: Date.now() };
+      var raw = r.list || [], rsi = weeklyRsi(raw);
+      weeklyBy[symbol] = { rsi: rsi, trend: weeklyTrend(raw, rsi), t: Date.now() };
     }).catch(function() {
       weeklyBy[symbol] = { err: true, t: 0 };
     });
