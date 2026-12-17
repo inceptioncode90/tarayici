@@ -117,10 +117,10 @@ summary b{white-space:nowrap}
 </div>
 
 <div id="page_sync" hidden>
-<div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hem Hareket'te hem Momentum'da olan coinlerden <b>üç sinyali aynı yönü gösterenler</b>:
-haftalık trend, hacim patlaması ve uyumsuzluk (Momentum'daki dilim ve ayarlarla).<br>
-<span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu · pozitif uyumsuzluk.<br>
-<span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu · negatif uyumsuzluk.</div></div>
+<div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hareket listesinden <b>haftalık trend ile hacim patlaması aynı yönü gösterenler</b>.<br>
+<span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu.<br>
+<span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu.<br>
+Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.</div></div>
 <div id="ys"></div>
 <div id="yo"></div>
 </div>
@@ -837,9 +837,11 @@ function renderMove() {
 
 /* Momentum listesinden çıkmış coinlerin, sürmekte olan kontrolün geri yazdığı kayıtlarını atar. */
 function purgeMom(fresh) {
-  [hitsBy, weeklyBy, divCache, freshBy, fresh || {}].concat(Object.keys(seenAll).map(function(k) { return seenAll[k]; })).forEach(function(o) {
+  [hitsBy, divCache, freshBy, fresh || {}].concat(Object.keys(seenAll).map(function(k) { return seenAll[k]; })).forEach(function(o) {
     Object.keys(o).forEach(function(s) { if (mom.indexOf(s) < 0) delete o[s]; });
   });
+  /* haftalık trend Senkron için Hareket coinlerinde de lazım */
+  Object.keys(weeklyBy).forEach(function(s) { if (mom.indexOf(s) < 0 && watch.indexOf(s) < 0) delete weeklyBy[s]; });
 }
 
 function renderMom() {
@@ -981,8 +983,8 @@ function loadTickers() {
 }
 
 /* Momentum listesindeki coinlerin haftalık RSI değeri; 60 dakikadan yeni olanlar yeniden çekilmez */
-function loadWeekly() {
-  var stale = mom.filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
+function loadWeekly(list) {
+  var stale = (Array.isArray(list) ? list : mom).filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
   return pool(stale, PAR, function(symbol) {
     return get(klinePath(symbol, "W", 200)).then(function(r) {
       var raw = r.list || [], rsi = weeklyRsi(raw);
@@ -1092,12 +1094,12 @@ function divSide(symbol) {
   var b = "B" in t, s = "S" in t;
   return b && !s ? "L" : s && !b ? "S" : null;
 }
+/* Şart: trend ve patlama aynı yön. Uyumsuzluk ek bilgi: div "same" (aynı yön), "none" (yok/bakılmadı), "against" (ters). */
 function syncList() {
   var out = [];
   watch.forEach(function(symbol) {
-    if (mom.indexOf(symbol) < 0) return;
     var a = trendSide(symbol), b = spikeSide(symbol), c = divSide(symbol);
-    if (a && a === b && b === c) out.push({ symbol: symbol, side: a });
+    if (a && a === b) out.push({ symbol: symbol, side: a, div: !c ? "none" : c === a ? "same" : "against" });
   });
   return out;
 }
@@ -1105,14 +1107,13 @@ function paintSyncTab() { $("tab_sync").textContent = "Senkron (" + syncList().l
 function renderSync() {
   paintSyncTab();
   $("yo").textContent = "";
-  var both = watch.filter(function(s) { return mom.indexOf(s) >= 0; });
-  if (!both.length) {
-    $("ys").textContent = "Senkron için coin hem Hareket'te hem Momentum'da olmalı. Hareket'te → Momentum'a bas.";
+  if (!watch.length) {
+    $("ys").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
   }
-  var list = syncList();
-  /* uyumsuzluğu en yeni olan üstte */
-  list.sort(function(a, b) { return hitsBy[a.symbol].age - hitsBy[b.symbol].age; });
+  var list = syncList(), RANK = { same: 0, none: 1, against: 2 };
+  /* uyumsuzlukla teyitli olanlar üstte, ters uyumsuzluk altta; aynı grupta en yeni patlama üstte */
+  list.sort(function(a, b) { return RANK[a.div] - RANK[b.div] || spikeBy[b.symbol].start - spikeBy[a.symbol].start; });
   list.forEach(function(x) {
     var s = x.symbol, d = el("div", "r"), long = x.side === "L";
     d.appendChild(cardTop(s, null, function() {
@@ -1120,7 +1121,9 @@ function renderSync() {
       removeWatch(s); if (mom.indexOf(s) >= 0) toggleMom(s); renderSync();
     }));
     var tags = el("div", "tags");
-    tags.appendChild(el("span", "sync " + (long ? "up" : "down"), long ? "🎯 Senkron Long ▲" : "🎯 Senkron Short ▼"));
+    tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
+    if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
+    if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
     if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
     d.appendChild(tags);
     var w = weeklyBy[s], h = hitsBy[s], rows = el("div", "tags");
@@ -1128,13 +1131,14 @@ function renderSync() {
     rows.style.gap = "2px";
     rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Haftalık RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))));
     rows.appendChild(spikeTag(spikeBy[s]));
-    rows.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
+    rows.appendChild(h ? el("span", h.cls, h.text + " · " + tfName(h.tf))
+      : el("span", "sm", mom.indexOf(s) >= 0 ? "⇄ uyumsuzluk henüz kontrol edilmedi" : "⇄ uyumsuzluk bakılmadı (Momentum'da değil)"));
     d.appendChild(rows);
     var info = cardInfo(s);
     if (info) d.appendChild(info);
     $("yo").appendChild(d);
   });
-  if (!list.length && !busy.sync) $("ys").textContent = both.length + " coin kontrol edildi · senkron coin yok";
+  if (!list.length && !busy.sync) $("ys").textContent = watch.length + " coin kontrol edildi · senkron coin yok";
 }
 /* Patlama takibini ve uyumsuzluğu (Momentum ayarlarıyla) yeniler, sonra senkronları listeler. */
 function syncCheck() {
@@ -1145,8 +1149,7 @@ function syncCheck() {
     setTimeout(function() { if (!$("page_sync").hidden) syncCheck(); }, 1000);
     return;
   }
-  var both = watch.filter(function(s) { return mom.indexOf(s) >= 0; });
-  if (!both.length) { renderSync(); return; }
+  if (!watch.length) { renderSync(); return; }
   busy.sync = true; $("ygo").disabled = true;
   busy.move = true; lock("move", true);
   $("ys").textContent = "Patlamalar kontrol ediliyor...";
@@ -1154,6 +1157,9 @@ function syncCheck() {
   coinSet().catch(function() {}).then(function() { return loadTickers().catch(function() {}); }).then(function() {
     return loadSpikes();
   }).then(function(f) { failed = f || []; }).catch(function() {}).then(function() {
+    $("ys").textContent = "Haftalık trend kontrol ediliyor...";
+    return loadWeekly(watch);
+  }).catch(function() {}).then(function() {
     busy.move = false; lock("move", false);
     $("ys").textContent = "Uyumsuzluk aranıyor...";
     return runCheck();
@@ -1161,7 +1167,7 @@ function syncCheck() {
     busy.sync = false;
     renderSync();
     var n = syncList().length;
-    $("ys").textContent = both.length + " coin kontrol edildi · " + n + " senkron · " + tfName($("tdvtf").value) + " uyumsuzluk · " + now()
+    $("ys").textContent = watch.length + " coin kontrol edildi · " + n + " senkron · " + now()
       + (failed.length ? " · patlama verisi alınamadı: " + failed.join(", ") : "");
   }).catch(function(e) {
     busy.sync = false;
@@ -1196,7 +1202,7 @@ function runCheck() {
   lock("mom", true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   var tickErr = false;
-  return loadTickers().catch(function() { tickErr = true; }).then(loadWeekly).then(function() {
+  return loadTickers().catch(function() { tickErr = true; }).then(function() { return loadWeekly(); }).then(function() {
     return pool(list, PAR, function(symbol) {
       /* Uyumsuzluk sadece kapanmış mumlarla hesaplanır: yeni mum kapanmadıysa sonuç aynıdır, istek atılmaz. */
       var c = divCache[symbol];
