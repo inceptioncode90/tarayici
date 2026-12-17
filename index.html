@@ -831,23 +831,25 @@ function spikeFinal(sp) { return sp.none || sp.fail || sp.broke !== undefined ||
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
 function spikeTag(sp) {
-  var keep = sp.keep || keepCandles(), head = " Patlama " + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
+  /* Her ok kendi mumunun yanında: "Patlama ▼" patlama mumunun yönü, "3. mum ▲" o mumun yönü. Renk = patlama mumunun yönü. */
+  var keep = sp.keep || keepCandles(), head = " Patlama" + (sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
   if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
   if (sp.fail) return el("span", "sm", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
-  if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca " : sp.broke + ". mumda ") + "bozuldu (" + sp.last.toFixed(1) + "x" + dir(sp) + ")");
-  if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (son " + sp.last.toFixed(1) + "x" + dir(sp) + ")");
+  if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(1) + "x)"
+    : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x · bozuldu"));
+  if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (" + keep + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x)");
   /* henüz kontrol edilmemiş patlama: mumu gerçekten açık mı, yoksa kapanmış mı saate göre söylenir */
   if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · "
     + (srvNow() < sp.start + Number(sp.tf) * 60000 ? "mum açık" : "sonraki mum bekleniyor"));
   if (sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
-  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum " + sp.last.toFixed(1) + "x" + dir(sp));
+  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x");
 }
 
 function keepCandles() { return clamp(Math.round(num("volKeep", 12)), 1, 200); }
 /* Takip barajı: patlamadan sonraki mumların aşması gereken kat (taramadaki Min. kat'tan ayrı). */
 function holdMult() { return Math.max(1, num("volHold", 1.5)); }
-/* son kontrol edilen mumun yönü: ▲ yükseliş, ▼ düşüş */
+/* son kontrol edilen mumun yönü: ▲ yükseliş, ▼ düşüş (yazıda o mumun numarasının yanına konur) */
 function dir(sp) { return sp.lastBull === undefined ? "" : sp.lastBull ? " ▲" : " ▼"; }
 
 /* Takipteki patlamaları yeni kapanan mumlarla kontrol eder. Yeni mum kapanmadıysa istek atmaz.
