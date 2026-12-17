@@ -117,10 +117,10 @@ summary b{white-space:nowrap}
 </div>
 
 <div id="page_sync" hidden>
-<div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hareket listesinden <b>haftalık trend ile hacim patlaması aynı yönü gösterenler</b>.<br>
+<div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hareket listesinden <b>günlük trend ile hacim patlaması aynı yönü gösterenler</b>.<br>Trend: günlük kapanış (bugünkü mum dahil) 12 günlük ortalamanın üstünde ve günlük RSI ≥ 50 ise ▲, ikisi de altındaysa ▼.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu.<br>
-Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Haftalık RSI 80+ iken Long'da, 20 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar.</div></div>
+Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></div>
 <div id="ys"></div>
 <div id="yo"></div>
 </div>
@@ -457,20 +457,22 @@ function brokenText(broken) {
   }).join(" | ");
 }
 
-/* Haftalık trend: açık hafta dahil kapanışlar. Orta = son 20 haftanın kapanış ortalaması (Bollinger orta bandı).
-   ▲ yükseliş: kapanış ortanın üstünde ve RSI(14) >= 50. ▼ düşüş: kapanış ortanın altında ve RSI < 50.
-   ↔ yatay: ikisi farklı yönü gösteriyor. 15 haftadan az veri: null (yeni coin). raw en yeniden eskiye. */
-function weeklyTrend(raw, rsi) {
+/* Günlük trend: açık gün (bugünkü mum) dahil kapanışlar. Orta = son 12 günün kapanış ortalaması
+   (Bollinger 12 orta bandı, Bybit grafiğindeki BOLL(12,2) ile aynı).
+   ▲ yükseliş: kapanış ortanın üstünde ve günlük RSI(14) >= 50. ▼ düşüş: kapanış ortanın altında ve RSI < 50.
+   ↔ yatay: ikisi farklı yönü gösteriyor. 15 günden az veri: null (yeni coin). raw en yeniden eskiye. */
+var TREND_LEN = 12;
+function dailyTrend(raw, rsi) {
   if (raw.length < 15 || rsi === null) return null;
-  var n = Math.min(BB_LEN, raw.length), sum = 0;
+  var n = Math.min(TREND_LEN, raw.length), sum = 0;
   for (var i = 0; i < n; i++) sum += Number(raw[i][4]);
   var mid = sum / n, close = Number(raw[0][4]);
   if (!(mid > 0) || !isFinite(close)) return null;
   return close > mid && rsi >= 50 ? "up" : close < mid && rsi < 50 ? "down" : "flat";
 }
 
-/* Haftalık RSI(14): açık hafta dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
-function weeklyRsi(raw) {
+/* RSI(14) son değeri: açık mum (gün/hafta) dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
+function lastRsi(raw) {
   var c = raw.slice().reverse().map(function(x) { return Number(x[4]); });
   var r = c.length > 14 ? rsiSeries(c, 14)[c.length - 1] : null;
   return r === null || !isFinite(r) ? null : r;
@@ -701,7 +703,7 @@ $("go").addEventListener("click", function() {
 /* ---- Hareket ve Momentum sayfaları (basamaklı) ----
    Taramada ☆ Hareket'e basılan coin Hareket listesine (watch) gider, patlaması orada takip edilir.
    Hareket'te "→ Momentum"a basılan coin Momentum listesine (mom) de eklenir; uyumsuzluk ve
-   haftalık RSI orada bakılır. Coin Hareket listesinde de kalır. */
+   günlük trend / RSI orada bakılır. Coin Hareket listesinde de kalır. */
 var WATCH_KEY = "takip_v1", MOM_KEY = "momentum_v1";
 var watch = restore(WATCH_KEY, []), mom = restore(MOM_KEY, []);
 /* Her ekranın kendi kilidi ve sayacı var: biri çalışırken diğerini etkilemez. */
@@ -718,7 +720,8 @@ if (seenAll.by && typeof seenAll.key === "string") { var old1 = {}; old1[seenAll
 var seenBy = {};
 function storeSeen() { store(SEEN_KEY, seenAll); }
 function forgetSeen(symbol) { Object.keys(seenAll).forEach(function(k) { delete seenAll[k][symbol]; }); }
-var WEEKLY_TTL = 60 * 60 * 1000;
+/* trend açık günlük mumu da saydığı için gün içinde değişebilir: 15 dakikada bir yenilenir */
+var WEEKLY_TTL = 15 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
 if (!Array.isArray(mom)) mom = [];
 
@@ -840,7 +843,7 @@ function purgeMom(fresh) {
   [hitsBy, divCache, freshBy, fresh || {}].concat(Object.keys(seenAll).map(function(k) { return seenAll[k]; })).forEach(function(o) {
     Object.keys(o).forEach(function(s) { if (mom.indexOf(s) < 0) delete o[s]; });
   });
-  /* haftalık trend Senkron için Hareket coinlerinde de lazım */
+  /* günlük trend Senkron için Hareket coinlerinde de lazım */
   Object.keys(weeklyBy).forEach(function(s) { if (mom.indexOf(s) < 0 && watch.indexOf(s) < 0) delete weeklyBy[s]; });
 }
 
@@ -862,19 +865,21 @@ function renderMom() {
       if (freshBy[symbol]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
       if (w) {
         /* 70 üstü aşırı alım (kırmızı), 30 altı aşırı satım (yeşil) */
-        tags.appendChild(w.err ? el("span", "down", "Haftalık RSI alınamadı")
-          : w.rsi === null ? el("span", "sm", "Haftalık RSI —")
-          : el("span", w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "", "Haftalık RSI " + w.rsi.toFixed(1)));
+        tags.appendChild(w.err ? el("span", "down", "Günlük RSI alınamadı")
+          : w.rsi === null ? el("span", "sm", "Günlük RSI —")
+          : el("span", w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "", "Günlük RSI " + w.rsi.toFixed(1)));
         if (!w.err && w.trend !== undefined) {
           tags.appendChild(w.trend === null ? el("span", "sm", "Trend: veri az")
             : el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
               w.trend === "up" ? "Trend ▲" : w.trend === "down" ? "Trend ▼" : "Trend ↔"));
         }
+        /* haftalık RSI sadece bilgi: trende ve uyarılara girmez */
+        if (!w.err) tags.appendChild(el("span", "sm", "Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
       }
       if (h) tags.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
-      /* uyumsuzluk haftalık trendin tersine: yükselişte negatif, düşüşte pozitif */
+      /* uyumsuzluk günlük trendin tersine: yükselişte negatif, düşüşte pozitif */
       var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times) || (w.trend === "down" && "B" in h.times));
-      if (against) tags.appendChild(el("span", "warn", "⚠ Haftalık trende ters"));
+      if (against) tags.appendChild(el("span", "warn", "⚠ Günlük trende ters"));
       d.appendChild(tags);
     }
     var info = cardInfo(symbol);
@@ -982,13 +987,14 @@ function loadTickers() {
   });
 }
 
-/* Momentum listesindeki coinlerin haftalık RSI değeri; 60 dakikadan yeni olanlar yeniden çekilmez */
+/* Coinlerin günlük trendi + günlük RSI (trend ve uyarılar bununla) ve haftalık RSI (sadece bilgi).
+   weeklyBy[coin] = { rsi: günlük RSI, wrsi: haftalık RSI, trend, t }. 15 dakikadan yeni olanlar yeniden çekilmez. */
 function loadWeekly(list) {
   var stale = (Array.isArray(list) ? list : mom).filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
   return pool(stale, PAR, function(symbol) {
-    return get(klinePath(symbol, "W", 200)).then(function(r) {
-      var raw = r.list || [], rsi = weeklyRsi(raw);
-      weeklyBy[symbol] = { rsi: rsi, trend: weeklyTrend(raw, rsi), t: Date.now() };
+    return Promise.all([get(klinePath(symbol, "D", 200)), get(klinePath(symbol, "W", 200))]).then(function(res) {
+      var raw = res[0].list || [], rsi = lastRsi(raw);
+      weeklyBy[symbol] = { rsi: rsi, wrsi: lastRsi(res[1].list || []), trend: dailyTrend(raw, rsi), t: Date.now() };
     }).catch(function() {
       weeklyBy[symbol] = { err: true, t: 0 };
     });
@@ -1063,7 +1069,7 @@ function moveCheck() {
 $("mgo").addEventListener("click", moveCheck);
 
 /* ---- Senkron ----
-   Hem Hareket'te (patlama takibi) hem Momentum'da (uyumsuzluk + haftalık trend) olan coinlerde
+   Hem Hareket'te (patlama takibi) hem Momentum'da (uyumsuzluk + günlük trend) olan coinlerde
    üç sinyalin yönü: "L" long, "S" short, null yok/belirsiz.
    Trend: ▲ L, ▼ S, ↔ ya da veri az: null.
    Patlama: teyitli ve sürüyor (ya da 12 mum sürüp bitti) ise kendi yönü; bozulduysa tersi
@@ -1124,16 +1130,17 @@ function renderSync() {
     tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
     if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
     if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
-    /* trend yönünde ama haftalıkta aşırıya gitmiş: trend yorulmuş olabilir */
+    /* trend yönünde ama günlükte aşırıya gitmiş: trend yorulmuş olabilir */
     var wr = weeklyBy[s].rsi;
-    if (wr !== null && long && wr >= 80) tags.appendChild(el("span", "warn", "⚠ Haftalık aşırı alım"));
-    if (wr !== null && !long && wr <= 20) tags.appendChild(el("span", "warn", "⚠ Haftalık aşırı satım"));
+    if (wr !== null && long && wr >= 70) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı alım"));
+    if (wr !== null && !long && wr <= 30) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı satım"));
     if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
     d.appendChild(tags);
     var w = weeklyBy[s], h = hitsBy[s], rows = el("div", "tags");
     rows.style.flexDirection = "column";
     rows.style.gap = "2px";
-    rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Haftalık RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))));
+    rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
+      + " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
     rows.appendChild(spikeTag(spikeBy[s]));
     rows.appendChild(h ? el("span", h.cls, h.text + " · " + tfName(h.tf))
       : el("span", "sm", mom.indexOf(s) >= 0 ? "⇄ uyumsuzluk henüz kontrol edilmedi" : "⇄ uyumsuzluk bakılmadı (Momentum'da değil)"));
@@ -1161,7 +1168,7 @@ function syncCheck() {
   coinSet().catch(function() {}).then(function() { return loadTickers().catch(function() {}); }).then(function() {
     return loadSpikes();
   }).then(function(f) { failed = f || []; }).catch(function() {}).then(function() {
-    $("ys").textContent = "Haftalık trend kontrol ediliyor...";
+    $("ys").textContent = "Günlük trend kontrol ediliyor...";
     return loadWeekly(watch);
   }).catch(function() {}).then(function() {
     busy.move = false; lock("move", false);
