@@ -140,7 +140,7 @@ var $ = function(id) { return document.getElementById(id); };
 /* ---- Yardımcılar ---- */
 /* Hata yazısı sadece o an açık olan ekranın durum satırına yazılır. */
 function showError(msg) {
-  var id = !$("page_move").hidden ? "ms" : !$("page_mom").hidden ? "ts" : "s";
+  var id = !$("page_move").hidden ? "ms" : !$("page_mom").hidden ? "ts" : !$("page_sync").hidden ? "ys" : "s";
   $(id).textContent = msg;
 }
 window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
@@ -1072,9 +1072,17 @@ function trendSide(symbol) {
   var w = weeklyBy[symbol];
   return !w || w.err ? null : w.trend === "up" ? "L" : w.trend === "down" ? "S" : null;
 }
+/* Patlama ancak tazeyse sayılır: başlangıcı takip süresinin (keep+1 mum) ve en az 2 saatin içinde olmalı.
+   Saatler önce bozulmuş ya da bitmiş bir patlama bugünkü yönü göstermez. */
+function spikeFresh(sp) {
+  var tfMs = Number(sp.tf) * 60000;
+  return srvNow() - sp.start <= Math.max(2 * 3600000, ((sp.keep || keepCandles()) + 1) * tfMs);
+}
 function spikeSide(symbol) {
   var sp = spikeBy[symbol];
-  if (!sp || sp.none || sp.fail || sp.last === undefined) return null;
+  if (!sp || sp.none || sp.fail || sp.last === undefined || !spikeFresh(sp)) return null;
+  /* broke 0: patlama mumu kapanınca baremin altında kaldı, yani hiç teyit edilmedi: sönmüş patlama sayılmaz */
+  if (sp.broke === 0) return null;
   if (sp.broke !== undefined) return sp.bull ? "S" : "L";
   return sp.bull ? "L" : "S";
 }
@@ -1130,7 +1138,13 @@ function renderSync() {
 }
 /* Patlama takibini ve uyumsuzluğu (Momentum ayarlarıyla) yeniler, sonra senkronları listeler. */
 function syncCheck() {
-  if (busy.sync || busy.move || busy.mom) return;
+  if (busy.sync) return;
+  /* Hareket ya da Momentum kontrolü sürüyorsa bitince başlar (sekme hâlâ açıksa) */
+  if (busy.move || busy.mom) {
+    $("ys").textContent = "Başka bir kontrol sürüyor, bitince başlayacak...";
+    setTimeout(function() { if (!$("page_sync").hidden) syncCheck(); }, 1000);
+    return;
+  }
   var both = watch.filter(function(s) { return mom.indexOf(s) >= 0; });
   if (!both.length) { renderSync(); return; }
   busy.sync = true; $("ygo").disabled = true;
