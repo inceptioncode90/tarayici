@@ -14,8 +14,8 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
 label{display:block;font-size:12px;color:#9ab}
 [hidden]{display:none!important}
 
-.tabs{display:flex;gap:6px;margin-bottom:6px}
-.tabs button{flex:1;min-width:0;padding:4px 2px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:4px;margin-bottom:6px}
+.tabs button{flex:1;min-width:0;padding:4px 2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
 
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
@@ -31,9 +31,9 @@ summary b{white-space:nowrap}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-#go,#mgo,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
-#go:disabled,#mgo:disabled,#tgo:disabled{opacity:.6}
-#s,#ms,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+#go,#mgo,#tgo,#ygo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled,#mgo:disabled,#tgo:disabled,#ygo:disabled{opacity:.6}
+#s,#ms,#ts,#ys{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
 
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
@@ -61,11 +61,12 @@ summary b{white-space:nowrap}
 .down{color:#e66}
 .muted{color:#9ab}
 .warn{color:#fc3;font-weight:bold}
+.sync{font-size:15px;font-weight:bold}
 </style>
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
-<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button></div>
+<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button><button id="tab_sync" type="button">Senkron (0)</button></div>
 
 <div id="page_scan">
 <h2>Ön eleme</h2>
@@ -115,7 +116,16 @@ summary b{white-space:nowrap}
 <div id="to"></div>
 </div>
 
-<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
+<div id="page_sync" hidden>
+<div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hem Hareket'te hem Momentum'da olan coinlerden <b>üç sinyali aynı yönü gösterenler</b>:
+haftalık trend, hacim patlaması ve uyumsuzluk (Momentum'daki dilim ve ayarlarla).<br>
+<span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu · pozitif uyumsuzluk.<br>
+<span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu · negatif uyumsuzluk.</div></div>
+<div id="ys"></div>
+<div id="yo"></div>
+</div>
+
+<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button><button id="ygo" type="button" hidden>⟳ Kontrol et</button></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -695,7 +705,7 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1", MOM_KEY = "momentum_v1";
 var watch = restore(WATCH_KEY, []), mom = restore(MOM_KEY, []);
 /* Her ekranın kendi kilidi ve sayacı var: biri çalışırken diğerini etkilemez. */
-var tickers = {}, hitsBy = {}, weeklyBy = {}, busy = { move: false, mom: false }, pageSeq = { move: 0, mom: 0 };
+var tickers = {}, hitsBy = {}, weeklyBy = {}, busy = { move: false, mom: false, sync: false }, pageSeq = { move: 0, mom: 0 };
 var freshBy = {}, divCache = {};
 /* Son kontroldeki uyumsuzluk durumları telefonda saklanır: sayfa kapalıyken çıkan sinyal de "Yeni" sayılır.
    key: uyumsuzluk ayarları; ayar değişince geçmiş geçersiz olur. */
@@ -729,6 +739,7 @@ function paintStars() {
   document.querySelectorAll(".star").forEach(paintStar);
   $("tab_move").textContent = "Hareket (" + watch.length + ")";
   $("tab_mom").textContent = "Momentum (" + mom.length + ")";
+  paintSyncTab();
 }
 function addWatch(symbol, spike) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
@@ -800,6 +811,7 @@ function cardInfo(symbol) {
 }
 
 function renderMove() {
+  paintSyncTab();
   $("mo").textContent = "";
   if (!watch.length) {
     $("ms").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
@@ -832,6 +844,7 @@ function purgeMom(fresh) {
 
 function renderMom() {
   purgeMom();
+  paintSyncTab();
   $("to").textContent = "";
   if (!mom.length) {
     $("ts").textContent = "Momentum listen boş. Hareket ekranında → Momentum'a bas.";
@@ -980,7 +993,7 @@ function loadWeekly() {
   });
 }
 
-var PAGES = ["scan", "move", "mom"], BTN = { scan: "go", move: "mgo", mom: "tgo" };
+var PAGES = ["scan", "move", "mom", "sync"], BTN = { scan: "go", move: "mgo", mom: "tgo", sync: "ygo" };
 function showPage(name) {
   PAGES.forEach(function(p) {
     $("page_" + p).hidden = p !== name;
@@ -989,6 +1002,8 @@ function showPage(name) {
   });
   window.scrollTo(0, 0);
   if (name === "scan") return;
+  /* Senkron açılınca hafızadaki sonuç hemen gösterilir, ardından patlama ve uyumsuzluk yenilenir */
+  if (name === "sync") { renderSync(); syncCheck(); return; }
   /* Momentum açılınca uyumsuzluk da kendiliğinden kontrol edilir: "son mum" gibi sonuçlar yeni mum kapanınca
      eskir. Yeni mum kapanmadıysa sonuç hafızadan gelir, Bybit'e istek gitmez. Önce katman bilgisi (saatte bir). */
   if (name === "mom") {
@@ -1044,6 +1059,102 @@ function moveCheck() {
   }).then(function() { busy.move = false; lock("move", false); });
 }
 $("mgo").addEventListener("click", moveCheck);
+
+/* ---- Senkron ----
+   Hem Hareket'te (patlama takibi) hem Momentum'da (uyumsuzluk + haftalık trend) olan coinlerde
+   üç sinyalin yönü: "L" long, "S" short, null yok/belirsiz.
+   Trend: ▲ L, ▼ S, ↔ ya da veri az: null.
+   Patlama: teyitli ve sürüyor (ya da 12 mum sürüp bitti) ise kendi yönü; bozulduysa tersi
+   (yukarı patlamanın sönmesi satış, aşağı patlamanın sönmesi alış). Mum açık / teyit bekliyor / yok / hata: null.
+   Uyumsuzluk: pozitif L, negatif S; ikisi birden ya da yok: null.
+   Üçü de aynı yönse coin senkron. */
+function trendSide(symbol) {
+  var w = weeklyBy[symbol];
+  return !w || w.err ? null : w.trend === "up" ? "L" : w.trend === "down" ? "S" : null;
+}
+function spikeSide(symbol) {
+  var sp = spikeBy[symbol];
+  if (!sp || sp.none || sp.fail || sp.last === undefined) return null;
+  if (sp.broke !== undefined) return sp.bull ? "S" : "L";
+  return sp.bull ? "L" : "S";
+}
+function divSide(symbol) {
+  var h = hitsBy[symbol], t = h && h.times;
+  if (!t) return null;
+  var b = "B" in t, s = "S" in t;
+  return b && !s ? "L" : s && !b ? "S" : null;
+}
+function syncList() {
+  var out = [];
+  watch.forEach(function(symbol) {
+    if (mom.indexOf(symbol) < 0) return;
+    var a = trendSide(symbol), b = spikeSide(symbol), c = divSide(symbol);
+    if (a && a === b && b === c) out.push({ symbol: symbol, side: a });
+  });
+  return out;
+}
+function paintSyncTab() { $("tab_sync").textContent = "Senkron (" + syncList().length + ")"; }
+function renderSync() {
+  paintSyncTab();
+  $("yo").textContent = "";
+  var both = watch.filter(function(s) { return mom.indexOf(s) >= 0; });
+  if (!both.length) {
+    $("ys").textContent = "Senkron için coin hem Hareket'te hem Momentum'da olmalı. Hareket'te → Momentum'a bas.";
+    return;
+  }
+  var list = syncList();
+  /* uyumsuzluğu en yeni olan üstte */
+  list.sort(function(a, b) { return hitsBy[a.symbol].age - hitsBy[b.symbol].age; });
+  list.forEach(function(x) {
+    var s = x.symbol, d = el("div", "r"), long = x.side === "L";
+    d.appendChild(cardTop(s, null, function() {
+      if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
+      removeWatch(s); if (mom.indexOf(s) >= 0) toggleMom(s); renderSync();
+    }));
+    var tags = el("div", "tags");
+    tags.appendChild(el("span", "sync " + (long ? "up" : "down"), long ? "🎯 Senkron Long ▲" : "🎯 Senkron Short ▼"));
+    if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
+    d.appendChild(tags);
+    var w = weeklyBy[s], h = hitsBy[s], rows = el("div", "tags");
+    rows.style.flexDirection = "column";
+    rows.style.gap = "2px";
+    rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Haftalık RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))));
+    rows.appendChild(spikeTag(spikeBy[s]));
+    rows.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
+    d.appendChild(rows);
+    var info = cardInfo(s);
+    if (info) d.appendChild(info);
+    $("yo").appendChild(d);
+  });
+  if (!list.length && !busy.sync) $("ys").textContent = both.length + " coin kontrol edildi · senkron coin yok";
+}
+/* Patlama takibini ve uyumsuzluğu (Momentum ayarlarıyla) yeniler, sonra senkronları listeler. */
+function syncCheck() {
+  if (busy.sync || busy.move || busy.mom) return;
+  var both = watch.filter(function(s) { return mom.indexOf(s) >= 0; });
+  if (!both.length) { renderSync(); return; }
+  busy.sync = true; $("ygo").disabled = true;
+  busy.move = true; lock("move", true);
+  $("ys").textContent = "Patlamalar kontrol ediliyor...";
+  var failed = [];
+  coinSet().catch(function() {}).then(function() { return loadTickers().catch(function() {}); }).then(function() {
+    return loadSpikes();
+  }).then(function(f) { failed = f || []; }).catch(function() {}).then(function() {
+    busy.move = false; lock("move", false);
+    $("ys").textContent = "Uyumsuzluk aranıyor...";
+    return runCheck();
+  }).then(function() {
+    busy.sync = false;
+    renderSync();
+    var n = syncList().length;
+    $("ys").textContent = both.length + " coin kontrol edildi · " + n + " senkron · " + tfName($("tdvtf").value) + " uyumsuzluk · " + now()
+      + (failed.length ? " · patlama verisi alınamadı: " + failed.join(", ") : "");
+  }).catch(function(e) {
+    busy.sync = false;
+    $("ys").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
+  }).then(function() { busy.sync = false; $("ygo").disabled = false; });
+}
+$("ygo").addEventListener("click", syncCheck);
 
 var LOCK = { mom: ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "tclear"], move: ["mgo", "mreset", "mclear"] };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
