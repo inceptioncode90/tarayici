@@ -420,6 +420,32 @@ function divHit(raw, way, maxAge, useMfi) {
   return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, t: t, times: times, key: keys.join("") };
 }
 
+/* Bozulan uyumsuzluk: önceki kontrolde görülen (ya da önceden bozuk işaretlenen) bir yönün sinyali
+   bu kontrolde yoksa ve sinyal mumundan sonra kapanan bir mum o tepeyi aştıysa (negatif) / o dibi kırdıysa
+   (pozitif) "bozuldu" sayılır. Sinyal mumu Max. mum yaşından eskiye düşünce yazı kalkar.
+   prev: { B: t, S: t } (sinyal mumlarının açılış saati), times: bu kontrolde bulunan yönler.
+   Sonuç: { B: t, S: t } bozulan yönler. raw en yeniden eskiye; açık mum atılır. */
+function brokenDivs(raw, prev, times, maxAge) {
+  var k = raw.slice(1).reverse(), out = {}, n = k.length;
+  Object.keys(prev).forEach(function(d) {
+    if (d in times || prev[d] === undefined) return;
+    var idx = -1;
+    for (var i = n - 1; i >= 0; i--) if (Number(k[i][0]) === prev[d]) { idx = i; break; }
+    if (idx < 0 || n - 1 - idx > maxAge) return;
+    var hi = Number(k[idx][2]), lo = Number(k[idx][3]);
+    for (var t = idx + 1; t < n; t++) {
+      if (d === "S" ? Number(k[t][2]) > hi : Number(k[t][3]) < lo) { out[d] = prev[d]; break; }
+    }
+  });
+  return out;
+}
+function brokenText(broken) {
+  return Object.keys(broken).sort().map(function(d) {
+    return d === "S" ? "✗ Negatif bozuldu · fiyat " + hhmm(broken.S) + " tepesini aştı"
+      : "✗ Pozitif bozuldu · fiyat " + hhmm(broken.B) + " dibini kırdı";
+  }).join(" | ");
+}
+
 /* Haftalık RSI(14): açık hafta dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
 function weeklyRsi(raw) {
   var c = raw.slice().reverse().map(function(x) { return Number(x[4]); });
@@ -1039,6 +1065,12 @@ function runCheck() {
         var raw = r.list || [], hit = divHit(raw, way, maxAge, useMfi);
         if (hit) found++;
         hitsBy[symbol] = hit || { text: "⇄ yok", cls: "sm" };
+        /* önceki kontrolde olup şimdi olmayan yön, fiyat o tepeyi/dibi aştığı için mi kayboldu? */
+        var prevOld = seenBy[symbol] || {}, prev = {};
+        Object.keys(prevOld.broken || {}).forEach(function(d) { prev[d] = prevOld.broken[d]; });
+        Object.keys(prevOld.times || {}).forEach(function(d) { prev[d] = prevOld.times[d]; });
+        var broken = brokenDivs(raw, prev, hit ? hit.times : {}, maxAge), bt = brokenText(broken);
+        if (bt) hitsBy[symbol] = hit ? Object.assign({}, hit, { text: hit.text + " | " + bt }) : { text: bt, cls: "muted" };
         /* Bybit yeni mumu açmışsa (son kapanan mum kesinleşmişse) sonucu bu mum boyunca sakla */
         if (raw.length && Number(raw[0][0]) === candle) divCache[symbol] = { key: key, candle: candle, res: hitsBy[symbol] };
         /* Yeni: önceki kontrolde olmayan bir yön (pozitif/negatif) çıktıysa ya da bir yönün sinyali
@@ -1051,7 +1083,7 @@ function runCheck() {
             if (!(d in oldTimes) || (oldTimes[d] !== undefined && times[d] > oldTimes[d])) fresh[symbol] = true;
           });
         }
-        seenBy[symbol] = { times: times };
+        seenBy[symbol] = { times: times, broken: broken };
       }).catch(function() {
         errors++;
         hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
