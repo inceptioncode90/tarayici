@@ -941,6 +941,13 @@ function showPage(name) {
   });
   window.scrollTo(0, 0);
   if (name === "scan") return;
+  /* Momentum açılınca uyumsuzluk da kendiliğinden kontrol edilir: "son mum" gibi sonuçlar yeni mum kapanınca
+     eskir. Yeni mum kapanmadıysa sonuç hafızadan gelir, Bybit'e istek gitmez. Önce katman bilgisi (saatte bir). */
+  if (name === "mom") {
+    renderMom();
+    if (!busy.mom && mom.length) coinSet().catch(function() {}).then(function() { return runCheck(); });
+    return;
+  }
   var isMove = name === "move", list = isMove ? watch : mom, st = isMove ? "ms" : "ts";
   var render = isMove ? renderMove : renderMom;
   render();
