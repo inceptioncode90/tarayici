@@ -37,7 +37,7 @@ summary b{white-space:nowrap}
 
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
-.line b{font-size:15px;margin-right:auto;align-self:center}
+.line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
 .line span{align-self:center;white-space:nowrap}
 .line .sm{align-self:center;margin-right:auto}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
@@ -49,7 +49,6 @@ summary b{white-space:nowrap}
 .stat b{font-size:15px;white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .rsi{font-weight:bold}
-.line b{min-width:0;overflow-wrap:anywhere}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
 .t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#e96}.t-inov{color:#b8f}
 .chips{display:flex;gap:6px;margin:4px 0 2px}
@@ -106,7 +105,7 @@ summary b{white-space:nowrap}
 <div class="box">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
-<label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="decimal" value="10"></label>
+<label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
 <button id="tclear" type="button" style="grid-column:1/-1">🗑 Listeyi sil</button>
 </div>
@@ -238,8 +237,9 @@ if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
 function tierOf(symbol) {
   var t = tiers[symbol];
   if (!t) return null;
-  return symbol === "BTCUSDT" || symbol === "ETHUSDT" ? ["Amiral", "amiral"]
-    : t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
+  if (symbol === "BTCUSDT" || symbol === "ETHUSDT") return ["Amiral", "amiral"];
+  if (!(t.lev > 0)) return null; /* kaldıraç bilgisi gelmediyse etiket yok */
+  return t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
 }
 function tierBadges(symbol) {
   var t = tiers[symbol], out = document.createDocumentFragment(), name = tierOf(symbol);
@@ -526,7 +526,9 @@ var steps = {
     var sqtf = $("sqtf").value, sqMs = Number(sqtf) * 60000;
     return scan(l, "Daralma kontrol ediliyor", function(x) {
       if (!x.spike) return false;
-      return get(klinePath(x.symbol, sqtf, SQ_N + BB_LEN + 5)).then(function(r) {
+      /* patlama mumu daralma diliminde geride kalabilir (ör. 1 saat patlama, 5 dk daralma): o kadar fazla mum çekilir */
+      var back = Math.max(0, Math.ceil((Date.now() - x.spike.start) / sqMs)) + 1;
+      return get(klinePath(x.symbol, sqtf, Math.min(1000, SQ_N + BB_LEN + 5 + back))).then(function(r) {
         var raw = r.list || [];
         /* daralma diliminde patlamanın içine düştüğü mumu bul (dilimler farklı olabilir) */
         var idx = -1;
@@ -926,7 +928,9 @@ function showPage(name) {
   if (busy[name] || !list.length) return;
   var seq = ++pageSeq[name];
   $(st).textContent = "Fiyatlar kontrol ediliyor...";
-  var stale = function() { return busy[name] || seq !== pageSeq[name]; };
+  /* Hareket'te patlama takibi de yenilendiği için ekran kilitlenir: Kontrol et / Sıfırla aynı anda çalışmaz */
+  if (isMove) { busy.move = true; lock("move", true); }
+  var stale = function() { return seq !== pageSeq[name] || (!isMove && busy[name]); };
   /* katman bilgisi yoksa ya da eskiyse coin listesi de yüklenir (saatte bir) */
   Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() {
     if (stale()) return;
@@ -940,6 +944,8 @@ function showPage(name) {
     });
   }).catch(function(e) {
     if (!stale()) $(st).textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
+  }).then(function() {
+    if (isMove) { busy.move = false; lock("move", false); }
   });
 }
 PAGES.forEach(function(p) { $("tab_" + p).addEventListener("click", function() { showPage(p); }); });
@@ -998,6 +1004,8 @@ function runCheck() {
       if (c && c.key === key && c.candle === candle) {
         hitsBy[symbol] = c.res;
         if (c.res.age !== undefined) found++;
+        /* sonuç önceki kontrolle aynı: o kontrolde "Yeni" idiyse etiket kalır */
+        if (freshBy[symbol]) fresh[symbol] = true;
         $("ts").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
         return;
       }
