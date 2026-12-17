@@ -264,7 +264,8 @@ function tierBadges(symbol) {
   var t = tiers[symbol], out = document.createDocumentFragment(), name = tierOf(symbol);
   if (!name) return out;
   out.appendChild(el("span", "tier t-" + name[1], name[0]));
-  if (t.inov) out.appendChild(el("span", "tier t-inov", "İnovasyon"));
+  /* kısa etiket: uzun "İnovasyon" yazısı sembolü alt satıra itiyordu */
+  if (t.inov) { var iv = el("span", "tier t-inov", "İ"); iv.title = "İnovasyon Bölgesi"; out.appendChild(iv); }
   return out;
 }
 function symbolTitle(symbol) { var b = el("b", "", symbol); b.appendChild(tierBadges(symbol)); return b; }
