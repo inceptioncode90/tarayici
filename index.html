@@ -841,7 +841,8 @@ function spikeTag(sp) {
   if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(1) + "x < " + sp.mult + "x");
   if (sp.fail) return el("span", "muted", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
-  if (sp.broke !== undefined) return el("span", "down", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(1) + "x)"
+  /* bozulan patlama gri: ✗ ve "bozuldu" yeterli; kırmızı her yerde sadece düşüş demek */
+  if (sp.broke !== undefined) return el("span", "muted", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(1) + "x)"
     : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x · bozuldu"));
   if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (" + keep + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x)");
   /* açık mumda yakalanmış, henüz teyit edilmemiş patlama: gri, yön ve oran yok (ikisi de kapanışta kesinleşir) */
