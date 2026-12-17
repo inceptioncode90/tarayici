@@ -175,6 +175,8 @@ function pool(list, limit, fn) {
 }
 
 /* ---- Bybit API ---- */
+var clockOff = 0; /* Bybit saati - telefon saati (ms) */
+function srvNow() { return Date.now() + clockOff; }
 function fetchJson(url) {
   return new Promise(function(resolve, reject) {
     /* zaman aşımında istek gerçekten kapatılır (arka planda açık kalmaz) */
@@ -201,6 +203,9 @@ function fetchJson(url) {
         e.rate = j.retCode === 10006;
         throw e;
       }
+      /* Bybit her yanıtta kendi saatini gönderir: telefon saati kaymışsa mum açık/kapalı kararları şaşmasın */
+      var st = Number(j.time);
+      if (st > 0) clockOff = st - Date.now();
       done = true; clearTimeout(timer); resolve(j.result);
     }).catch(fail);
   });
@@ -353,7 +358,8 @@ function mfiSeries(k, n) {
 /* k en eskiden yeniye. Pozitif: fiyat daha düşük dip, RSI daha yüksek dip. Negatif: tersi.
    a (eski nokta): iki yanı W mumla teyitli dip/tepe.
    b (yeni nokta): sağ teyit beklenmez, son kapanan mum bile olabilir; solundaki W mumdan
-   daha uç olmalı ve sonrasında kırılmamış olmalı. */
+   daha uç olmalı ve sonrasında kırılmamış olmalı.
+   a ile b arası: hiçbir mum a'dan b'ye çizilen düz çizginin altına (negatifte üstüne) taşmamalı. */
 function divergence(k, bull, maxAge, useMfi) {
   var W = 3, sign = bull ? 1 : -1, n = k.length;
   var price = k.map(function(x) { return sign * (bull ? x.l : x.h); });
@@ -376,9 +382,12 @@ function divergence(k, bull, maxAge, useMfi) {
       var a = piv[p], gap = b - a;
       if (gap < 5) continue;
       if (gap > 60) break;
-      var minMid = Infinity;
-      for (var q = a + 1; q < b; q++) minMid = Math.min(minMid, price[q]);
-      if (minMid < price[a]) continue;
+      /* aradaki mumlar a'dan b'ye çizilen düz çizginin altına (tepede üstüne) inmemeli */
+      var cut = false;
+      for (var q = a + 1; q < b && !cut; q++) {
+        if (price[q] < price[a] + (price[b] - price[a]) * (q - a) / gap) cut = true;
+      }
+      if (cut) continue;
       if (price[b] < price[a] && r[a] !== null && sign * (r[b] - r[a]) > 0 && (!m || (m[a] !== null && sign * (m[b] - m[a]) > 0))) {
         return { age: n - 1 - b, t: k[b].t };
       }
@@ -527,7 +536,7 @@ var steps = {
     return scan(l, "Daralma kontrol ediliyor", function(x) {
       if (!x.spike) return false;
       /* patlama mumu daralma diliminde geride kalabilir (ör. 1 saat patlama, 5 dk daralma): o kadar fazla mum çekilir */
-      var back = Math.max(0, Math.ceil((Date.now() - x.spike.start) / sqMs)) + 1;
+      var back = Math.max(0, Math.ceil((srvNow() - x.spike.start) / sqMs)) + 1;
       return get(klinePath(x.symbol, sqtf, Math.min(1000, SQ_N + BB_LEN + 5 + back))).then(function(r) {
         var raw = r.list || [];
         /* daralma diliminde patlamanın içine düştüğü mumu bul (dilimler farklı olabilir) */
@@ -830,7 +839,7 @@ function spikeTag(sp) {
   if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (son " + sp.last.toFixed(1) + "x" + dir(sp) + ")");
   /* henüz kontrol edilmemiş patlama: mumu gerçekten açık mı, yoksa kapanmış mı saate göre söylenir */
   if (sp.last === undefined) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · "
-    + (Date.now() < sp.start + Number(sp.tf) * 60000 ? "mum açık" : "sonraki mum bekleniyor"));
+    + (srvNow() < sp.start + Number(sp.tf) * 60000 ? "mum açık" : "sonraki mum bekleniyor"));
   if (sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
   return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum " + sp.last.toFixed(1) + "x" + dir(sp));
 }
@@ -857,7 +866,7 @@ function checkSpikes(failed) {
   var due = watch.filter(function(s) {
     var sp = spikeBy[s];
     if (!sp || spikeFinal(sp)) return false;
-    var tfMs = Number(sp.tf) * 60000, closedAfter = Math.floor((Date.now() - 3000 - sp.start) / tfMs) - 1;
+    var tfMs = Number(sp.tf) * 60000, closedAfter = Math.floor((srvNow() - 3000 - sp.start) / tfMs) - 1;
     return closedAfter >= 0 && (sp.last === undefined || closedAfter > sp.n);
   });
   return pool(due, PAR, function(symbol) {
@@ -865,7 +874,8 @@ function checkSpikes(failed) {
     var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
     var hold = sp.hold || mult;
     var tfMs = Number(sp.tf) * 60000;
-    return get(klinePath(symbol, sp.tf, keep + len + 2) + "&end=" + (sp.start + keep * tfMs)).then(function(r) {
+    /* end: patlamadan sonraki keep. mumun içinde bir an; Bybit end'i dahil de saysa hariç de saysa o mum gelir */
+    return get(klinePath(symbol, sp.tf, keep + len + 2) + "&end=" + (sp.start + (keep + 1) * tfMs - 1)).then(function(r) {
       if (spikeBy[symbol] !== sp) return;
       var raw = r.list || [], idx = -1;
       for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) === sp.start) { idx = i; break; }
@@ -881,7 +891,7 @@ function checkSpikes(failed) {
       var n = 0;
       for (var k = 0; k <= keep && idx - k >= 0; k++) {
         var c = raw[idx - k];
-        if (Number(c[0]) + tfMs > Date.now()) break;
+        if (Number(c[0]) + tfMs > srvNow()) break;
         var ratio = Number(c[6]) / sp.base;
         if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); }
         sp.last = ratio; sp.lastBull = Number(c[4]) >= Number(c[1]);
@@ -990,7 +1000,7 @@ function runCheck() {
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
   var maxAge = clamp(Math.round(num("tda", 10)), 0, 50);
   var list = mom.slice(), found = 0, errors = 0, done = 0, fresh = {};
-  var tfMs = Number(tf) * 60000, candle = Math.floor(Date.now() / tfMs) * tfMs;
+  var tfMs = Number(tf) * 60000, candle = Math.floor(srvNow() / tfMs) * tfMs;
   var key = [tf, way, maxAge, useMfi].join("|");
   seenBy = seenAll[key] = seenAll[key] || {};
   busy.mom = true; hitsBy = {}; pageSeq.mom++;
