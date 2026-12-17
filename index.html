@@ -15,7 +15,7 @@ label{display:block;font-size:12px;color:#9ab}
 [hidden]{display:none!important}
 
 .tabs{display:flex;gap:4px;margin-bottom:6px}
-.tabs button{flex:1 1 0;min-width:0;padding:4px 2px;font-size:13px;line-height:1.15;white-space:normal;overflow-wrap:normal}
+.tabs button{flex:1 1 auto;width:auto;min-width:0;padding:4px 3px;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
 .tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
 
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
@@ -62,6 +62,8 @@ summary b{white-space:nowrap}
 .muted{color:#9ab}
 .warn{color:#fc3;font-weight:bold}
 .sync{font-size:15px;font-weight:bold}
+.rules{display:block}
+.rules summary{height:auto;padding:0;font-size:13px;color:#9ab}
 </style>
 </head>
 <body>
@@ -117,10 +119,10 @@ summary b{white-space:nowrap}
 </div>
 
 <div id="page_sync" hidden>
-<div class="box"><div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Hareket listesinden <b>günlük trend ile hacim patlaması aynı yönü gösterenler</b>.<br>Trend: günlük kapanış (bugünkü mum dahil) 12 günlük ortalamanın üstünde ve günlük RSI ≥ 50 ise ▲, ikisi de altındaysa ▼.<br>
+<details class="box rules"><summary>ℹ Senkron kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Hareket listesinden <b>günlük trend ile hacim patlaması aynı yönü gösterenler</b>.<br>Trend: günlük kapanış (bugünkü mum dahil) 12 günlük ortalamanın üstünde ve günlük RSI(12) ≥ 50 ise ▲, ikisi de altındaysa ▼.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu.<br>
-Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></div>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (coin Momentum'daysa, oradaki ayarlarla bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ys"></div>
 <div id="yo"></div>
 </div>
@@ -313,7 +315,7 @@ function bestSpike(raw, len, closedOnly) {
    Ayarlar sabit, ekranda yazılı. Dilim: Daralma kartındaki kendi dilimi (patlamadan bağımsız).
    Bant genişliği = (üst - alt) / orta. Patlama mumundan önceki SQ_WIN mum içinde bant,
    patlamadan önceki son SQ_N mumun en dar seviyesine inmişse "daralmadan çıktı". */
-var BB_LEN = 20, BB_K = 2, SQ_N = 50, SQ_WIN = 5;
+var BB_LEN = 12, BB_K = 2, SQ_N = 60, SQ_WIN = 7;
 /* Sıkışma süresi: en dar mumun iki yanında bant, en dar genişliğin en fazla %20 üstünde kaldığı ardışık mum sayısı. */
 var SQ_NEAR = 1.2;
 function bandWidth(raw, i) {
@@ -371,7 +373,10 @@ function mfiSeries(k, n) {
    a (eski nokta): iki yanı W mumla teyitli dip/tepe.
    b (yeni nokta): sağ teyit beklenmez, son kapanan mum bile olabilir; solundaki W mumdan
    daha uç olmalı ve sonrasında kırılmamış olmalı.
-   a ile b arası: hiçbir mum a'dan b'ye çizilen düz çizginin altına (negatifte üstüne) taşmamalı. */
+   a ile b arası en az 5, en fazla DIV_GAP (36) mum. Hiçbir mum a'dan b'ye çizilen düz çizginin altına (negatifte üstüne) taşmamalı. */
+var DIV_LEN = 12;
+/* iki uyumsuzluk noktası arası en fazla 36 mum = RSI periyodunun 3 katı; daha uzak noktalar arasındaki RSI farkı anlamını yitirir */
+var DIV_GAP = 36;
 function divergence(k, bull, maxAge, useMfi) {
   var W = 3, sign = bull ? 1 : -1, n = k.length;
   var price = k.map(function(x) { return sign * (bull ? x.l : x.h); });
@@ -383,8 +388,9 @@ function divergence(k, bull, maxAge, useMfi) {
     }
     if (ok) piv.push(i);
   }
-  var r = rsiSeries(k.map(function(x) { return x.c; }), 14);
-  var m = useMfi ? mfiSeries(k, 14) : null;
+  /* RSI ve MFI periyodu 12: Bybit grafiğindeki RSI12 ile aynı (günlük RSI ve daralmayla tutarlı) */
+  var r = rsiSeries(k.map(function(x) { return x.c; }), DIV_LEN);
+  var m = useMfi ? mfiSeries(k, DIV_LEN) : null;
   for (var b = n - 1; b >= W && n - 1 - b <= maxAge; b--) {
     var cand = true;
     for (var l = 1; l <= W; l++) if (price[b] >= price[b - l]) cand = false;
@@ -393,7 +399,7 @@ function divergence(k, bull, maxAge, useMfi) {
     for (var p = piv.length - 1; p >= 0; p--) {
       var a = piv[p], gap = b - a;
       if (gap < 5) continue;
-      if (gap > 60) break;
+      if (gap > DIV_GAP) break;
       /* aradaki mumlar a'dan b'ye çizilen düz çizginin altına (tepede üstüne) inmemeli */
       var cut = false;
       for (var q = a + 1; q < b && !cut; q++) {
@@ -459,7 +465,7 @@ function brokenText(broken) {
 
 /* Günlük trend: açık gün (bugünkü mum) dahil kapanışlar. Orta = son 12 günün kapanış ortalaması
    (Bollinger 12 orta bandı, Bybit grafiğindeki BOLL(12,2) ile aynı).
-   ▲ yükseliş: kapanış ortanın üstünde ve günlük RSI(14) >= 50. ▼ düşüş: kapanış ortanın altında ve RSI < 50.
+   ▲ yükseliş: kapanış ortanın üstünde ve günlük RSI(12) >= 50. ▼ düşüş: kapanış ortanın altında ve RSI < 50.
    ↔ yatay: ikisi farklı yönü gösteriyor. 15 günden az veri: null (yeni coin). raw en yeniden eskiye. */
 var TREND_LEN = 12;
 function dailyTrend(raw, rsi) {
@@ -471,10 +477,12 @@ function dailyTrend(raw, rsi) {
   return close > mid && rsi >= 50 ? "up" : close < mid && rsi < 50 ? "down" : "flat";
 }
 
-/* RSI(14) son değeri: açık mum (gün/hafta) dahil son kapanış fiyatlarıyla. raw en yeniden eskiye. */
+/* Günlük / haftalık RSI son değeri: açık mum (gün/hafta) dahil kapanışlarla. Periyot 12 (Bybit grafiğindeki RSI12 ile aynı).
+   Uyumsuzluk da 12 (DIV_LEN). raw en yeniden eskiye. */
+var TREND_RSI = 12;
 function lastRsi(raw) {
   var c = raw.slice().reverse().map(function(x) { return Number(x[4]); });
-  var r = c.length > 14 ? rsiSeries(c, 14)[c.length - 1] : null;
+  var r = c.length > TREND_RSI ? rsiSeries(c, TREND_RSI)[c.length - 1] : null;
   return r === null || !isFinite(r) ? null : r;
 }
 
@@ -508,7 +516,8 @@ function moveSettingsText() {
 function paint() {
   hints();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
-  $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText();
+  $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText()
+    + " · Patlama bozulunca ya da bitince yeni patlama kendiliğinden aranır.";
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
@@ -711,7 +720,9 @@ var tickers = {}, hitsBy = {}, weeklyBy = {}, busy = { move: false, mom: false, 
 var freshBy = {}, divCache = {};
 /* Son kontroldeki uyumsuzluk durumları telefonda saklanır: sayfa kapalıyken çıkan sinyal de "Yeni" sayılır.
    key: uyumsuzluk ayarları; ayar değişince geçmiş geçersiz olur. */
-var SEEN_KEY = "momentum_gorulen_v1";
+/* v2: 17 Aralık'ta uyumsuzluk RSI/MFI 14 → 12 oldu; eski hesapla tutulan geçmiş bir kez atılır (yanlış "Yeni" çıkmasın) */
+var SEEN_KEY = "momentum_gorulen_v2";
+try { localStorage.removeItem("momentum_gorulen_v1"); } catch (e) {}
 /* Her ayar (dilim, yön, yaş, MFI) kendi geçmişini ayrı tutar: seenAll[ayar][coin] = { sig, t }.
    Ayarı değiştirip geri dönünce o ayarın geçmişi kaldığı yerden devam eder. */
 var seenAll = restore(SEEN_KEY, {});
@@ -827,7 +838,7 @@ function renderMove() {
     send.addEventListener("click", function() { toggleMom(symbol); renderMove(); });
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     var sp = spikeBy[symbol];
-    if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); d.appendChild(tags); }
+    if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); if (spikeAgainst(sp)) tags.appendChild(againstTag(sp)); d.appendChild(tags); }
     /* Momentum butonu alt satırda: üst satır Momentum kartıyla aynı kalır, uzun sembolde taşmaz */
     var bottom = el("div", "line");
     bottom.style.marginTop = "6px";
@@ -895,7 +906,8 @@ function renderMom() {
    base * hold'un üstünde kalmalı (eski kayıtlarda hold yoksa mult kullanılır). lastBull: son mumun yönü.
    Biri altına düşerse bozulur (broke = kaçıncı mum, 0 = patlama mumunun kendisi).
    n: barajı geçen sonraki mum sayısı. "Tamamlandı" yok: bozulmadıkça "devam ediyor" denir;
-   n = keep olunca takip durur (sınırsız döngü olmasın). Açık mum hesaba katılmaz. */
+   n = keep olunca o patlamanın takibi durur. Bozulan/biten patlamadan sonra rearmSpikes yeni patlama arar
+   (coin çıkarılana ya da sıfırlanana kadar döngü). Açık mum hesaba katılmaz. */
 function spikeFinal(sp) { return sp.none || sp.fail || sp.broke !== undefined || sp.n >= (sp.keep || keepCandles()); }
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
@@ -920,6 +932,12 @@ function spikeTag(sp) {
   return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x");
 }
 
+/* Patlama sürüyor (ya da takip bitti) ama son kontrol edilen mum patlamanın tersine kapandı:
+   hacim barajı geçtiği için bozulmuş sayılmaz, sadece ⚠ uyarı verilir (sinyal düşmez). */
+function spikeAgainst(sp) {
+  return !!sp && !sp.none && !sp.fail && sp.broke === undefined && sp.n > 0 && sp.lastBull !== undefined && sp.lastBull !== sp.bull;
+}
+function againstTag(sp) { return el("span", "warn", "⚠ " + sp.n + ". mum ters yönde (" + (sp.lastBull ? "▲" : "▼") + ")"); }
 function keepCandles() { return clamp(Math.round(num("volKeep", 12)), 1, 200); }
 /* Takip barajı: patlamadan sonraki mumların aşması gereken kat (taramadaki Min. kat'tan ayrı). */
 function holdMult() { return Math.max(1, num("volHold", 1.5)); }
@@ -936,7 +954,57 @@ function loadSpikes() {
     missing.forEach(function(s) { if (watch.indexOf(s) >= 0 && !spikeBy[s]) failed.push(s); });
     store(SPIKE_KEY, spikeBy);
   });
-  return pre.then(function() { return checkSpikes(failed); });
+  /* iki tur: bu kontrolde bozulan/biten patlamadan sonraki yeni patlama da aynı kontrolde yakalanır */
+  var round = function() { return rearmSpikes(failed).then(function() { return checkSpikes(failed); }); };
+  return pre.then(round).then(round).then(function() { return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
+}
+/* Döngü: coin Hareket'ten çıkarılana ya da loglar/liste sıfırlanana kadar patlama aranır.
+   "Patlama yok", "bozuldu", "takip bitti" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
+   son bakılan mumdan sonra kapanan TÜM mumlar coinin kendi ayarlarıyla (dilim, Min. kat, Ort. mum, takip, baraj)
+   ölçülür; barajı geçen EN YENİ mumdan yeni takip başlar (sonraki mumları checkSpikes hemen değerlendirir).
+   Bulunamazsa: "Patlama yok" son kapanmış mumun saatiyle güncellenir; bozulan/biten patlamanın yazısı
+   yeni patlama gelene kadar kalır (scanned: en son bakılan mumun açılışı, aynı mumlara tekrar bakılmaz). */
+function rearmFrom(sp) {
+  if (sp.scanned) return sp.scanned;
+  var tfMs = Number(sp.tf) * 60000;
+  if (sp.none || sp.fail) return sp.start;
+  return sp.start + (sp.broke !== undefined ? sp.broke : sp.n) * tfMs;
+}
+function rearmSpikes(failed) {
+  var due = watch.filter(function(s) {
+    var sp = spikeBy[s];
+    if (!sp || !spikeFinal(sp)) return false;
+    var tfMs = Number(sp.tf) * 60000, lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
+    return lastClosed > rearmFrom(sp);
+  });
+  return pool(due, PAR, function(s) {
+    var sp = spikeBy[s], tfMs = Number(sp.tf) * 60000, from = rearmFrom(sp);
+    var len = sp.len, mult = sp.mult, keep = sp.keep || keepCandles(), hold = sp.hold || sp.mult;
+    var lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
+    var since = Math.round((lastClosed - from) / tfMs);
+    return get(klinePath(s, sp.tf, Math.min(1000, since + len + 3))).then(function(r) {
+      if (spikeBy[s] !== sp || watch.indexOf(s) < 0) return;
+      var raw = r.list || [], found = null, latest = null;
+      for (var i = 0; i < raw.length; i++) {
+        var o = Number(raw[i][0]);
+        if (o + tfMs > srvNow()) continue; /* açık mum sayılmaz */
+        if (o <= from) break;              /* buraya kadar zaten bakıldı */
+        var a = spikeAt(raw, i, len);
+        if (!a) continue;
+        if (!latest) latest = a;
+        if (a.ratio >= mult) { found = a; break; } /* en yeniden eskiye: ilk bulunan en yeni patlama */
+      }
+      if (found) {
+        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: found.ratio };
+      } else if (latest && sp.none) {
+        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: latest.ratio, none: true };
+      } else if (latest) {
+        sp.scanned = latest.start;
+      } else {
+        failed.push(s);
+      }
+    }).catch(function() { failed.push(s); });
+  }).then(function() { store(SPIKE_KEY, spikeBy); });
 }
 function checkSpikes(failed) {
   var due = watch.filter(function(s) {
@@ -1032,7 +1100,8 @@ function showPage(name) {
   Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() {
     if (stale()) return;
     render();
-    return (isMove ? loadSpikes() : loadWeekly()).then(function(failed) {
+    /* Hareket'te günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın (15 dk önbellek) */
+    return (isMove ? loadSpikes().then(function(f) { return loadWeekly(watch).then(function() { return f; }, function() { return f; }); }) : loadWeekly()).then(function(failed) {
       if (stale()) return;
       render();
       failed = isMove ? failed : [];
@@ -1056,6 +1125,9 @@ function moveCheck() {
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
   var tickErr = false;
   loadTickers().catch(function() { tickErr = true; }).then(function() { return loadSpikes(); }).then(function(failed) {
+    /* günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın */
+    return loadWeekly(watch).then(function() { return failed; }, function() { return failed; });
+  }).then(function(failed) {
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && failed.length >= watch.length;
@@ -1080,11 +1152,11 @@ function trendSide(symbol) {
   var w = weeklyBy[symbol];
   return !w || w.err ? null : w.trend === "up" ? "L" : w.trend === "down" ? "S" : null;
 }
-/* Patlama ancak tazeyse sayılır: başlangıcı takip süresinin (keep+1 mum) ve en az 2 saatin içinde olmalı.
+/* Patlama ancak tazeyse sayılır: başlangıcı takip süresinin (keep+1 mum) ve en az 1 saatin içinde olmalı.
    Saatler önce bozulmuş ya da bitmiş bir patlama bugünkü yönü göstermez. */
 function spikeFresh(sp) {
   var tfMs = Number(sp.tf) * 60000;
-  return srvNow() - sp.start <= Math.max(2 * 3600000, ((sp.keep || keepCandles()) + 1) * tfMs);
+  return srvNow() - sp.start <= Math.max(3600000, ((sp.keep || keepCandles()) + 1) * tfMs);
 }
 function spikeSide(symbol) {
   var sp = spikeBy[symbol];
@@ -1134,6 +1206,7 @@ function renderSync() {
     var wr = weeklyBy[s].rsi;
     if (wr !== null && long && wr >= 70) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı alım"));
     if (wr !== null && !long && wr <= 30) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı satım"));
+    if (spikeAgainst(spikeBy[s])) tags.appendChild(againstTag(spikeBy[s]));
     if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
     d.appendChild(tags);
     var w = weeklyBy[s], h = hitsBy[s], rows = el("div", "tags");
