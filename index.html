@@ -775,6 +775,7 @@ function addWatch(symbol, spike) {
   /* patlamasız eklenen coinde takip son kapanmış mumdan kendiliğinden başlar */
   if (!fresh) anchorSpikes([symbol], moveSettings()).then(function() {
     store(SPIKE_KEY, spikeBy);
+    paintStars();
     if (!$("page_move").hidden && !busy.move) renderMove();
   });
 }
@@ -975,7 +976,8 @@ function loadSpikes() {
   });
   /* iki tur: bu kontrolde bozulan/biten patlamadan sonraki yeni patlama da aynı kontrolde yakalanır */
   var round = function() { return rearmSpikes(failed).then(function() { return checkSpikes(failed); }); };
-  return pre.then(round).then(round).then(function() { return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
+  /* bitince Tarama'daki ☆ düğme yazıları güncel takibe göre yenilenir (aynı patlama yakalandıysa "↻" kalkar) */
+  return pre.then(round).then(round).then(function() { paintStars(); return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
 }
 /* Döngü: coin Hareket'ten çıkarılana ya da loglar/liste sıfırlanana kadar patlama aranır.
    "Patlama yok", "bozuldu", "takip bitti" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
@@ -998,7 +1000,9 @@ function rearmSpikes(failed) {
   });
   return pool(due, PAR, function(s) {
     var sp = spikeBy[s], tfMs = Number(sp.tf) * 60000, from = rearmFrom(sp);
-    var len = sp.len, mult = sp.mult, keep = sp.keep || keepCandles(), hold = sp.hold || sp.mult;
+    /* eski kayıtta Ort. mum / Min. kat yoksa şimdiki ayarlar kullanılır (mum mum takipteki gibi) */
+    var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
+    var keep = sp.keep || keepCandles(), hold = sp.hold || mult;
     var lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
     var since = Math.round((lastClosed - from) / tfMs);
     return get(klinePath(s, sp.tf, Math.min(1000, since + len + 3))).then(function(r) {
@@ -1106,31 +1110,29 @@ function showPage(name) {
     if (!busy.mom && mom.length) coinSet().catch(function() {}).then(function() { return runCheck(); });
     return;
   }
-  var isMove = name === "move", list = isMove ? watch : mom, st = isMove ? "ms" : "ts";
-  var render = isMove ? renderMove : renderMom;
-  render();
-  if (busy[name] || !list.length) return;
-  var seq = ++pageSeq[name];
-  $(st).textContent = "Fiyatlar kontrol ediliyor...";
-  /* Hareket'te patlama takibi de yenilendiği için ekran kilitlenir: Kontrol et / Sıfırla aynı anda çalışmaz */
-  if (isMove) { busy.move = true; lock("move", true); }
-  var stale = function() { return seq !== pageSeq[name] || (!isMove && busy[name]); };
+  /* Hareket: fiyatlar, patlama takibi ve günlük trend yenilenir */
+  renderMove();
+  if (busy.move || !watch.length) return;
+  var seq = ++pageSeq.move;
+  $("ms").textContent = "Fiyatlar kontrol ediliyor...";
+  /* patlama takibi de yenilendiği için ekran kilitlenir: Kontrol et / Sıfırla aynı anda çalışmaz */
+  busy.move = true; lock("move", true);
+  var stale = function() { return seq !== pageSeq.move; };
   /* katman bilgisi yoksa ya da eskiyse coin listesi de yüklenir (saatte bir) */
   Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() {
     if (stale()) return;
-    render();
-    /* Hareket'te günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın (15 dk önbellek) */
-    return (isMove ? loadSpikes().then(function(f) { return loadDaily(watch).then(function() { return f; }, function() { return f; }); }) : loadDaily()).then(function(failed) {
+    renderMove();
+    /* günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın (15 dk önbellek) */
+    return loadSpikes().then(function(f) { return loadDaily(watch).then(function() { return f; }, function() { return f; }); }).then(function(failed) {
       if (stale()) return;
-      render();
-      failed = isMove ? failed : [];
-      $(st).textContent = "Fiyatlar: " + now()
+      renderMove();
+      $("ms").textContent = "Fiyatlar: " + now()
         + (failed.length ? " · " + failed.length + " coinde patlama verisi alınamadı (" + failed.join(", ") + ")" : "");
     });
   }).catch(function(e) {
-    if (!stale()) $(st).textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
+    if (!stale()) $("ms").textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
   }).then(function() {
-    if (isMove) { busy.move = false; lock("move", false); }
+    busy.move = false; lock("move", false);
   });
 }
 PAGES.forEach(function(p) { $("tab_" + p).addEventListener("click", function() { showPage(p); }); });
@@ -1297,17 +1299,20 @@ function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on;
    Önceki kontrolde (sayfa kapatılıp açılmış olsa da) olmayan ya da daha yeni bir noktadan çıkan
    uyumsuzluk "Yeni" sayılır.
    Hiç geçmiş yoksa (ilk kontrol ya da ayar değişikliği sonrası) sadece başlangıç alınır. */
-function runCheck() {
+/* only: sadece bu coinlere bakılır, diğer sonuçlar ve "Yeni" etiketleri korunur
+   (kontrol sürerken Momentum'a eklenen coinler için, kontrol bitince kendiliğinden çağrılır). */
+function runCheck(only) {
   if (busy.mom) return Promise.resolve();
   if (!mom.length) { renderMom(); return Promise.resolve(); }
   save();
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
   var maxAge = clamp(Math.round(num("tda", 10)), 0, 50);
-  var list = mom.slice(), found = 0, errors = 0, done = 0, fresh = {};
+  var list = only ? only.filter(function(s) { return mom.indexOf(s) >= 0; }) : mom.slice();
+  var found = 0, errors = 0, done = 0, fresh = only ? Object.assign({}, freshBy) : {};
   var tfMs = Number(tf) * 60000, candle = Math.floor(srvNow() / tfMs) * tfMs;
   var key = [tf, way, maxAge, useMfi].join("|");
   seenBy = seenAll[key] = seenAll[key] || {};
-  busy.mom = true; hitsBy = {}; pageSeq.mom++;
+  busy.mom = true; if (!only) hitsBy = {}; pageSeq.mom++;
   lock("mom", true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   var tickErr = false;
@@ -1360,7 +1365,9 @@ function runCheck() {
     storeSeen();
     renderMom();
     var names = Object.keys(fresh);
-    $("ts").textContent = found + "/" + list.length + " coinde uyumsuzluk"
+    /* sayı tüm Momentum listesi üzerinden (ek kontrolde de doğru kalsın) */
+    found = mom.filter(function(s) { return hitsBy[s] && hitsBy[s].age !== undefined; }).length;
+    $("ts").textContent = found + "/" + mom.length + " coinde uyumsuzluk"
       + (errors ? " · " + errors + " coinde veri alınamadı" : "")
       + (tickErr ? " · fiyatlar alınamadı" : "")
       + " · " + now()
@@ -1370,6 +1377,9 @@ function runCheck() {
   }).then(function() {
     busy.mom = false;
     lock("mom", false);
+    /* kontrol sürerken Momentum'a eklenen coin varsa sadece onlara bakılır */
+    var missed = mom.filter(function(s) { return !(s in hitsBy); });
+    if (missed.length) return runCheck(missed);
   });
 }
 
@@ -1404,6 +1414,7 @@ function resetLogs() {
   $("ms").textContent = "Sıfırlanıyor...";
   anchorSpikes(list, m).then(function(res) {
     store(SPIKE_KEY, spikeBy);
+    paintStars();
     renderMove();
     $("ms").textContent = "Sıfırlandı · " + res.hit + "/" + list.length + " coinde patlama (" + tfName(m.tf) + ", " + m.mult + "x+)"
       + (res.errors ? " · " + res.errors + " coinde veri alınamadı" : "") + " · " + now();
