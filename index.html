@@ -307,8 +307,11 @@ function spikeAt(raw, off, len) {
   if (!isFinite(cur) || !(avg > 0)) return null;
   return { ratio: cur / avg, avg: avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), live: off === 0, start: Number(raw[off][0]) };
 }
-function bestSpike(raw, len, closedOnly) {
+/* Kapanmış mum Min. katı geçiyorsa her zaman o seçilir (teyitli patlama, teyitsiz açık mum yüzünden kaybolmasın).
+   Açık mum sadece kapanmış mum baremi geçmiyorsa aday olur. */
+function bestSpike(raw, len, closedOnly, mult) {
   var closed = spikeAt(raw, 1, len), live = closedOnly ? null : spikeAt(raw, 0, len);
+  if (closed && closed.ratio >= mult) return closed;
   return live && (!closed || live.ratio > closed.ratio) ? live : closed;
 }
 
@@ -328,7 +331,7 @@ function bandWidth(raw, i) {
 }
 /* raw en yeniden eskiye; off = patlamanın düştüğü mum. Hesap off+1'den başlar: sadece patlamadan önce
    kapanmış mumlar girer, açık mum ve patlama mumu hiç girmez (sabit kural, Kapanmış mum tikinden bağımsız). Sonuç: null (veri yok), false, ya da { ago } (en dar mum kaç mum önce). */
-/* Sadece gösterim için (filtreyi değiştirmez): width = en dar genişlik (oran), ratio = en dar / 50 mum ortalaması,
+/* Sadece gösterim için (filtreyi değiştirmez): width = en dar genişlik (oran), ratio = en dar / SQ_N (60) mum ortalaması,
    len = sıkışma süresi (mum). */
 function squeezeAt(raw, off) {
   var minAll = Infinity, minAt = -1, ws = [], sum = 0;
@@ -579,7 +582,7 @@ var steps = {
     var len = clamp(Math.round(num("volLen", 20)), 5, 100), closedOnly = $("volClosed").checked;
     return scan(l, "Hacim patlaması aranıyor", function(x) {
       return get(klinePath(x.symbol, tf, len + 2)).then(function(r) {
-        var sp = bestSpike(r.list || [], len, closedOnly);
+        var sp = bestSpike(r.list || [], len, closedOnly, mult);
         if (!sp) { noData++; return false; }
         if (sp.ratio < mult) return false;
         /* takip için taramanın ayarları patlamayla birlikte saklanır */
@@ -717,7 +720,7 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1", MOM_KEY = "momentum_v1";
 var watch = restore(WATCH_KEY, []), mom = restore(MOM_KEY, []);
 /* Her ekranın kendi kilidi ve sayacı var: biri çalışırken diğerini etkilemez. */
-var tickers = {}, hitsBy = {}, weeklyBy = {}, busy = { move: false, mom: false, sync: false }, pageSeq = { move: 0, mom: 0 };
+var tickers = {}, hitsBy = {}, dailyBy = {}, busy = { move: false, mom: false, sync: false }, pageSeq = { move: 0, mom: 0 };
 var freshBy = {}, divCache = {};
 /* Son kontroldeki uyumsuzluk durumları telefonda saklanır: sayfa kapalıyken çıkan sinyal de "Yeni" sayılır.
    key: uyumsuzluk ayarları; ayar değişince geçmiş geçersiz olur. */
@@ -733,20 +736,24 @@ var seenBy = {};
 function storeSeen() { store(SEEN_KEY, seenAll); }
 function forgetSeen(symbol) { Object.keys(seenAll).forEach(function(k) { delete seenAll[k][symbol]; }); }
 /* trend açık günlük mumu da saydığı için gün içinde değişebilir: 15 dakikada bir yenilenir */
-var WEEKLY_TTL = 15 * 60 * 1000;
+var DAILY_TTL = 15 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
 if (!Array.isArray(mom)) mom = [];
+/* Hiyerarşi: Hareket'te olmayan eski Momentum kayıtları atılır (önceki sürümde Hareket'ten silinen coinler) */
+mom = mom.filter(function(s) { return watch.indexOf(s) >= 0; });
+store(MOM_KEY, mom);
 
 var SPIKE_KEY = "takip_patlama_v1";
 var spikeBy = restore(SPIKE_KEY, {});
 if (!spikeBy || typeof spikeBy !== "object" || Array.isArray(spikeBy)) spikeBy = {};
 Object.keys(spikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete spikeBy[s]; });
 
-/* Yıldız coini listeden çıkarmaz. Coin Hareket'teyse ve bu sonuçtaki patlama takiptekinden daha yeniyse
-   "↻ Patlamayı güncelle" olur; basınca yeni patlama eskisinin yerine yazılır. Çıkarmak: Hareket'te ✕. */
+/* Yıldız coini listeden çıkarmaz. Coin Hareket'teyse ve bu sonuçtaki patlama takiptekinden daha yeni ve
+   teyitliyse (kapanmış mum) "↻ Patlamayı güncelle" olur; basınca yeni patlama eskisinin yerine yazılır.
+   Açık mumdaki teyitsiz patlama takiptekinin yerine geçmez: mum kapanınca takip onu kendisi yakalar. Çıkarmak: Hareket'te ✕. */
 function paintStar(b) {
   var s = b.dataset.symbol, on = watch.indexOf(s) >= 0;
-  var newer = on && b.dataset.start && (!spikeBy[s] || Number(b.dataset.start) > spikeBy[s].start);
+  var newer = on && b.dataset.start && (!spikeBy[s] || (b.dataset.live !== "1" && Number(b.dataset.start) > spikeBy[s].start));
   b.textContent = !on ? "☆ Hareket" : newer ? "↻ Patlamayı güncelle" : "★ Harekette";
   b.classList.toggle("sel", on && !newer);
 }
@@ -759,8 +766,8 @@ function paintStars() {
 function addWatch(symbol, spike) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
   if (watch.indexOf(symbol) < 0) watch.push(symbol);
-  /* sadece takiptekinden daha yeni bir patlama eskisinin yerine yazılır; eskisi takibi geri götürmez */
-  else if (!fresh || (spikeBy[symbol] && fresh.start <= spikeBy[symbol].start)) return;
+  /* sadece takiptekinden daha yeni ve teyitli bir patlama eskisinin yerine yazılır; eskisi takibi geri götürmez */
+  else if (!fresh || (spikeBy[symbol] && (fresh.live || fresh.start <= spikeBy[symbol].start))) return;
   if (fresh) spikeBy[symbol] = fresh; else delete spikeBy[symbol];
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
@@ -771,25 +778,32 @@ function addWatch(symbol, spike) {
     if (!$("page_move").hidden && !busy.move) renderMove();
   });
 }
+/* Hiyerarşi: Momentum, Hareket'in alt listesidir. Hareket'ten çıkan coin Momentum'dan da çıkar. */
 function removeWatch(symbol) {
   var i = watch.indexOf(symbol);
   if (i < 0) return;
   watch.splice(i, 1);
   delete spikeBy[symbol];
+  if (mom.indexOf(symbol) >= 0) dropMom(symbol);
+  delete dailyBy[symbol];
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
+  store(MOM_KEY, mom);
   paintStars();
 }
-function toggleMom(symbol) {
+/* Coini Momentum'dan çıkarır. Günlük trend coin Hareket'te kaldıkça silinmez (Senkron onu kullanır). */
+function dropMom(symbol) {
   var i = mom.indexOf(symbol);
-  if (i >= 0) {
-    mom.splice(i, 1);
-    delete hitsBy[symbol]; delete weeklyBy[symbol]; delete freshBy[symbol]; delete divCache[symbol];
-    forgetSeen(symbol);
-    storeSeen();
-  } else {
-    mom.push(symbol);
-  }
+  if (i < 0) return;
+  mom.splice(i, 1);
+  delete hitsBy[symbol]; delete freshBy[symbol]; delete divCache[symbol];
+  if (watch.indexOf(symbol) < 0) delete dailyBy[symbol];
+  forgetSeen(symbol);
+  storeSeen();
+}
+function toggleMom(symbol) {
+  if (mom.indexOf(symbol) >= 0) dropMom(symbol);
+  else if (watch.indexOf(symbol) >= 0) mom.push(symbol);
   store(MOM_KEY, mom);
   paintStars();
 }
@@ -797,7 +811,7 @@ function starButton(symbol, spike) {
   var b = el("button", "star");
   b.type = "button";
   b.dataset.symbol = symbol;
-  if (spike) b.dataset.start = String(spike.start);
+  if (spike) { b.dataset.start = String(spike.start); if (spike.live) b.dataset.live = "1"; }
   b.addEventListener("click", function() { addWatch(symbol, spike); });
   paintStar(b);
   return b;
@@ -837,7 +851,10 @@ function renderMove() {
     var send = el("button", "send" + (inMom ? " sel" : ""), inMom ? "✓ Momentumda" : "→ Momentum");
     send.type = "button";
     send.addEventListener("click", function() { toggleMom(symbol); renderMove(); });
-    d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
+    d.appendChild(cardTop(symbol, null, function() {
+      if (mom.indexOf(symbol) >= 0 && !confirm(symbol + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
+      removeWatch(symbol); renderMove();
+    }));
     var sp = spikeBy[symbol];
     if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); if (spikeAgainst(sp)) tags.appendChild(againstTag(sp)); d.appendChild(tags); }
     /* Momentum butonu alt satırda: üst satır Momentum kartıyla aynı kalır, uzun sembolde taşmaz */
@@ -856,7 +873,7 @@ function purgeMom(fresh) {
     Object.keys(o).forEach(function(s) { if (mom.indexOf(s) < 0) delete o[s]; });
   });
   /* günlük trend Senkron için Hareket coinlerinde de lazım */
-  Object.keys(weeklyBy).forEach(function(s) { if (mom.indexOf(s) < 0 && watch.indexOf(s) < 0) delete weeklyBy[s]; });
+  Object.keys(dailyBy).forEach(function(s) { if (mom.indexOf(s) < 0 && watch.indexOf(s) < 0) delete dailyBy[s]; });
 }
 
 function renderMom() {
@@ -870,7 +887,7 @@ function renderMom() {
   /* uyumsuzluğu en yeni olan üstte; bulunmayanlar ekleme sırasıyla altta */
   var rank = function(s) { var h = hitsBy[s]; return freshBy[s] ? -1 : h && h.age !== undefined ? h.age : 1e6; };
   mom.slice().sort(function(a, b) { return rank(a) - rank(b) || mom.indexOf(a) - mom.indexOf(b); }).forEach(function(symbol) {
-    var h = hitsBy[symbol], w = weeklyBy[symbol], d = el("div", "r");
+    var h = hitsBy[symbol], w = dailyBy[symbol], d = el("div", "r");
     d.appendChild(cardTop(symbol, null, function() { toggleMom(symbol); renderMom(); }));
     if (w || h || freshBy[symbol]) {
       var tags = el("div", "tags");
@@ -1058,15 +1075,15 @@ function loadTickers() {
 }
 
 /* Coinlerin günlük trendi + günlük RSI (trend ve uyarılar bununla) ve haftalık RSI (sadece bilgi).
-   weeklyBy[coin] = { rsi: günlük RSI, wrsi: haftalık RSI, trend, t }. 15 dakikadan yeni olanlar yeniden çekilmez. */
-function loadWeekly(list) {
-  var stale = (Array.isArray(list) ? list : mom).filter(function(s) { return !weeklyBy[s] || Date.now() - weeklyBy[s].t > WEEKLY_TTL; });
+   dailyBy[coin] = { rsi: günlük RSI, wrsi: haftalık RSI, trend, t }. 15 dakikadan yeni olanlar yeniden çekilmez. */
+function loadDaily(list) {
+  var stale = (Array.isArray(list) ? list : mom).filter(function(s) { return !dailyBy[s] || Date.now() - dailyBy[s].t > DAILY_TTL; });
   return pool(stale, PAR, function(symbol) {
     return Promise.all([get(klinePath(symbol, "D", 200)), get(klinePath(symbol, "W", 200))]).then(function(res) {
       var raw = res[0].list || [], rsi = lastRsi(raw);
-      weeklyBy[symbol] = { rsi: rsi, wrsi: lastRsi(res[1].list || []), trend: dailyTrend(raw, rsi), t: Date.now() };
+      dailyBy[symbol] = { rsi: rsi, wrsi: lastRsi(res[1].list || []), trend: dailyTrend(raw, rsi), t: Date.now() };
     }).catch(function() {
-      weeklyBy[symbol] = { err: true, t: 0 };
+      dailyBy[symbol] = { err: true, t: 0 };
     });
   });
 }
@@ -1103,7 +1120,7 @@ function showPage(name) {
     if (stale()) return;
     render();
     /* Hareket'te günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın (15 dk önbellek) */
-    return (isMove ? loadSpikes().then(function(f) { return loadWeekly(watch).then(function() { return f; }, function() { return f; }); }) : loadWeekly()).then(function(failed) {
+    return (isMove ? loadSpikes().then(function(f) { return loadDaily(watch).then(function() { return f; }, function() { return f; }); }) : loadDaily()).then(function(failed) {
       if (stale()) return;
       render();
       failed = isMove ? failed : [];
@@ -1128,7 +1145,7 @@ function moveCheck() {
   var tickErr = false;
   loadTickers().catch(function() { tickErr = true; }).then(function() { return loadSpikes(); }).then(function(failed) {
     /* günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın */
-    return loadWeekly(watch).then(function() { return failed; }, function() { return failed; });
+    return loadDaily(watch).then(function() { return failed; }, function() { return failed; });
   }).then(function(failed) {
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
@@ -1143,15 +1160,14 @@ function moveCheck() {
 $("mgo").addEventListener("click", moveCheck);
 
 /* ---- Senkron ----
-   Hem Hareket'te (patlama takibi) hem Momentum'da (uyumsuzluk + günlük trend) olan coinlerde
-   üç sinyalin yönü: "L" long, "S" short, null yok/belirsiz.
+   Hareket listesindeki coinlerde sinyal yönleri: "L" long, "S" short, null yok/belirsiz.
    Trend: ▲ L, ▼ S, ↔ ya da veri az: null.
-   Patlama: teyitli ve sürüyor (ya da 12 mum sürüp bitti) ise kendi yönü; bozulduysa tersi
+   Patlama: teyitli ve sürüyor (ya da Takip mumu kadar sürüp bitti) ise kendi yönü; bozulduysa tersi
    (yukarı patlamanın sönmesi satış, aşağı patlamanın sönmesi alış). Mum açık / teyit bekliyor / yok / hata: null.
-   Uyumsuzluk: pozitif L, negatif S; ikisi birden ya da yok: null.
-   Üçü de aynı yönse coin senkron. */
+   ŞART: trend ve patlama aynı yön. Uyumsuzluk (coin Momentum'daysa) zorunlu değil, sadece sıralar ve işaretler:
+   pozitif L, negatif S; aynı yönse ⭐ üstte, ters yönse ⚠ altta. */
 function trendSide(symbol) {
-  var w = weeklyBy[symbol];
+  var w = dailyBy[symbol];
   return !w || w.err ? null : w.trend === "up" ? "L" : w.trend === "down" ? "S" : null;
 }
 /* Patlama ancak tazeyse sayılır: başlangıcı takip süresinin (keep+1 mum) ve en az 1 saatin içinde olmalı.
@@ -1198,20 +1214,20 @@ function renderSync() {
     var s = x.symbol, d = el("div", "r"), long = x.side === "L";
     d.appendChild(cardTop(s, null, function() {
       if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
-      removeWatch(s); if (mom.indexOf(s) >= 0) toggleMom(s); renderSync();
+      removeWatch(s); renderSync();
     }));
     var tags = el("div", "tags");
     tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
     if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
     if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
     /* trend yönünde ama günlükte aşırıya gitmiş: trend yorulmuş olabilir */
-    var wr = weeklyBy[s].rsi;
-    if (wr !== null && long && wr >= 70) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı alım"));
-    if (wr !== null && !long && wr <= 30) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı satım"));
+    var dr = dailyBy[s].rsi;
+    if (dr !== null && long && dr >= 70) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı alım"));
+    if (dr !== null && !long && dr <= 30) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı satım"));
     if (spikeAgainst(spikeBy[s])) tags.appendChild(againstTag(spikeBy[s]));
     if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
     d.appendChild(tags);
-    var w = weeklyBy[s], h = hitsBy[s], rows = el("div", "tags");
+    var w = dailyBy[s], h = hitsBy[s], rows = el("div", "tags");
     rows.style.flexDirection = "column";
     rows.style.gap = "2px";
     rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
@@ -1251,7 +1267,7 @@ function syncCheck() {
     return loadSpikes();
   }).then(function(f) { failed = f || []; }).catch(function() {}).then(function() {
     $("ys").textContent = "Günlük trend kontrol ediliyor...";
-    return loadWeekly(watch);
+    return loadDaily(watch);
   }).catch(function() {}).then(function() {
     busy.move = false; lock("move", false);
     $("ys").textContent = "Uyumsuzluk aranıyor...";
@@ -1295,7 +1311,7 @@ function runCheck() {
   lock("mom", true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   var tickErr = false;
-  return loadTickers().catch(function() { tickErr = true; }).then(function() { return loadWeekly(); }).then(function() {
+  return loadTickers().catch(function() { tickErr = true; }).then(function() { return loadDaily(); }).then(function() {
     return pool(list, PAR, function(symbol) {
       /* Uyumsuzluk sadece kapanmış mumlarla hesaplanır: yeni mum kapanmadıysa sonuç aynıdır, istek atılmaz. */
       var c = divCache[symbol];
@@ -1398,7 +1414,9 @@ $("mreset").addEventListener("click", resetLogs);
 /* ---- Listeyi sil: o sayfanın listesini ve geçmişini boşaltır; diğer liste ve tarama ayarları değişmez. ---- */
 $("mclear").addEventListener("click", function() {
   if (busy.move || !watch.length) return;
-  if (!confirm("Hareket listesindeki " + watch.length + " coin ve patlama geçmişi silinsin mi?")) return;
+  if (!confirm("Hareket listesindeki " + watch.length + " coin ve patlama geçmişi silinsin mi?"
+    + (mom.length ? "\nMomentum listesi (" + mom.length + " coin) de boşalır." : ""))) return;
+  watch.slice().forEach(removeWatch);
   watch = []; spikeBy = {}; pageSeq.move++;
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
@@ -1408,7 +1426,9 @@ $("mclear").addEventListener("click", function() {
 $("tclear").addEventListener("click", function() {
   if (busy.mom || !mom.length) return;
   if (!confirm("Momentum listesindeki " + mom.length + " coin ve uyumsuzluk geçmişi silinsin mi?")) return;
-  mom = []; hitsBy = {}; weeklyBy = {}; seenAll = {}; seenBy = {}; freshBy = {}; divCache = {}; pageSeq.mom++;
+  /* Hareket'teki coinlerin günlük trendi kalır: Senkron onu kullanır */
+  Object.keys(dailyBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete dailyBy[s]; });
+  mom = []; hitsBy = {}; seenAll = {}; seenBy = {}; freshBy = {}; divCache = {}; pageSeq.mom++;
   storeSeen();
   store(MOM_KEY, mom);
   paintStars();
