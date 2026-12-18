@@ -521,7 +521,7 @@ function paint() {
   hints();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
   $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText()
-    + " · Patlama bozulunca ya da bitince yeni patlama kendiliğinden aranır.";
+    + " · Patlama bozulunca ya da bitince yeni patlama kendiliğinden aranır. Taramada bulunan patlamalar buraya kendiliğinden eklenir; patlaması bitip 1 saattir yeni patlama gelmeyen coin listeden çıkar.";
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
@@ -629,6 +629,11 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
+/* taramada bulunan patlamanın Hareket'e giden kaydı (hit: coinde son gerçek patlamanın saati, bayatlama için) */
+function spikeRec(x) {
+  var p = x.spike;
+  return p ? { tf: p.tf, start: p.start, ratio: p.ratio, bull: p.bull, live: p.live, base: p.avg, mult: p.mult, len: p.len, keep: p.keep, hold: p.hold, n: 0, hit: p.start } : null;
+}
 function resultCard(x) {
   var p = Number(x.price24hPcnt) * 100, v = spread(x);
   var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm"), tn = tierOf(x.symbol);
@@ -636,7 +641,7 @@ function resultCard(x) {
   top.appendChild(symbolTitle(x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama takibe birlikte gider: açık mumdaysa kapanınca teyit edilir, kapanmış mumdaysa zaten teyitlidir. */
-  top.appendChild(starButton(x.symbol, x.spike ? { tf: x.spike.tf, start: x.spike.start, ratio: x.spike.ratio, bull: x.spike.bull, live: x.spike.live, base: x.spike.avg, mult: x.spike.mult, len: x.spike.len, keep: x.spike.keep, hold: x.spike.hold, n: 0 } : null));
+  top.appendChild(starButton(x.symbol, spikeRec(x)));
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
@@ -704,6 +709,15 @@ $("go").addEventListener("click", function() {
     if (noData) log.push(noData + " coinde yeterli mum yok");
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("s").textContent = log.join(" → ") + "\n🕒 " + now();
+    /* bulunan patlamalar ☆'a basmadan Hareket'e eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
+    var added = 0;
+    list.forEach(function(x) {
+      if (!x.spike) return;
+      var was = watch.indexOf(x.symbol) >= 0;
+      addWatch(x.symbol, spikeRec(x));
+      if (!was && watch.indexOf(x.symbol) >= 0) added++;
+    });
+    if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
     list.forEach(function(x) { $("o").appendChild(resultCard(x)); });
     applyTierFilter();
   }).catch(function(e) {
@@ -955,7 +969,7 @@ function loadSpikes() {
   /* iki tur: bu kontrolde bozulan/biten patlamadan sonraki yeni patlama da aynı kontrolde yakalanır */
   var round = function() { return rearmSpikes(failed).then(function() { return checkSpikes(failed); }); };
   /* bitince Tarama'daki ☆ düğme yazıları güncel takibe göre yenilenir (aynı patlama yakalandıysa "↻" kalkar) */
-  return pre.then(round).then(round).then(function() { paintStars(); return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
+  return pre.then(round).then(round).then(function() { pruneStale(); paintStars(); return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
 }
 /* Döngü: coin Hareket'ten çıkarılana ya da loglar/liste sıfırlanana kadar patlama aranır.
    "Patlama yok", "bozuldu", "takip bitti" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
@@ -996,9 +1010,9 @@ function rearmSpikes(failed) {
         if (a.ratio >= mult) { found = a; break; } /* en yeniden eskiye: ilk bulunan en yeni patlama */
       }
       if (found) {
-        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: found.ratio };
+        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: found.ratio, hit: found.start };
       } else if (latest && sp.none) {
-        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: latest.ratio, none: true };
+        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
       } else if (latest) {
         sp.scanned = latest.start;
       } else {
@@ -1105,7 +1119,7 @@ function showPage(name) {
       if (stale()) return;
       renderMove();
       $("ms").textContent = "Fiyatlar: " + now()
-        + (failed.length ? " · " + failed.length + " coinde patlama verisi alınamadı (" + failed.join(", ") + ")" : "");
+        + (failed.length ? " · " + failed.length + " coinde patlama verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
     });
   }).catch(function(e) {
     if (!stale()) $("ms").textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
@@ -1132,7 +1146,7 @@ function moveCheck() {
     var none = tickErr && failed.length >= watch.length;
     $("ms").textContent = (none ? "Veri alınamadı · " : "Kontrol: ") + now()
       + (tickErr && !none ? " · fiyatlar alınamadı" : "")
-      + (failed.length ? " · " + failed.length + " coinde veri alınamadı (" + failed.join(", ") + ")" : "");
+      + (failed.length ? " · " + failed.length + " coinde veri alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
   }).catch(function(e) {
     $("ms").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
   }).then(function() { busy.move = false; lock("move", false); });
@@ -1152,6 +1166,24 @@ function trendSide(symbol) {
 }
 /* Patlama ancak tazeyse sayılır: başlangıcı takip süresinin (keep+1 mum) ve en az 1 saatin içinde olmalı.
    Saatler önce bozulmuş ya da bitmiş bir patlama bugünkü yönü göstermez. */
+/* Bayatlama: patlaması bitmiş (bozuldu / takip bitti / yok) ve son gerçek patlaması (ya da eklenişi) Senkron tazelik
+   süresinden (en az 1 saat) eski olan coin Hareket'ten kendiliğinden çıkar. Süren patlama hiç bayatlamaz.
+   Döngü önce yeni patlama arar, bulamazsa çıkarılır. Çıkanlar bir sonraki durum satırında yazılır. */
+var pruned = [];
+function pruneStale() {
+  watch.slice().forEach(function(s) {
+    var sp = spikeBy[s];
+    if (!sp || !spikeFinal(sp)) return;
+    var tfMs = Number(sp.tf) * 60000, age = srvNow() - (sp.hit || sp.start);
+    if (age > Math.max(3600000, ((sp.keep || keepCandles()) + 1) * tfMs)) { pruned.push(s); removeWatch(s); }
+  });
+}
+function prunedText() {
+  if (!pruned.length) return "";
+  var t = " · " + pruned.length + " bayat coin çıkarıldı (" + pruned.join(", ") + ")";
+  pruned = [];
+  return t;
+}
 function spikeFresh(sp) {
   var tfMs = Number(sp.tf) * 60000;
   return srvNow() - sp.start <= Math.max(3600000, ((sp.keep || keepCandles()) + 1) * tfMs);
@@ -1257,7 +1289,7 @@ function syncCheck() {
     renderSync();
     var n = syncList().length;
     $("ys").textContent = watch.length + " coin kontrol edildi · " + n + " senkron · " + now()
-      + (failed.length ? " · patlama verisi alınamadı: " + failed.join(", ") : "");
+      + (failed.length ? " · patlama verisi alınamadı: " + failed.join(", ") : "") + prunedText();
   }).catch(function(e) {
     busy.sync = false;
     $("ys").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
@@ -1376,7 +1408,7 @@ function anchorSpikes(list, m) {
       var sp = spikeAt(r.list || [], 1, m.len);
       if (!sp) { errors++; return; }
       var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, keep: m.keep, hold: m.hold, n: 0, last: sp.ratio };
-      if (sp.ratio < m.mult) base.none = true; else hit++;
+      if (sp.ratio < m.mult) { base.none = true; base.hit = srvNow(); } else { hit++; base.hit = sp.start; }
       spikeBy[symbol] = base;
     }).catch(function() { errors++; });
   }).then(function() { return { hit: hit, errors: errors }; });
