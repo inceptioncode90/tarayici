@@ -85,7 +85,6 @@ summary b{white-space:nowrap}
 <label>Min. kat (x) (en az 1)<input id="volMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5"></label>
 <label>Ort. mum (5–100)<input id="volLen" data-min="5" data-max="100" data-int="1" type="number" inputmode="numeric" value="20"></label>
 <label class="check"><input id="volClosed" type="checkbox"> Kapanmış mum</label>
-<label>Takip mumu (en fazla 200)<input id="volKeep" data-min="1" data-max="200" data-int="1" type="number" inputmode="numeric" value="12"></label>
 <label>Takip barajı (x) (en az 1)<input id="volHold" data-min="1" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
 </div></details></div>
 <div class="card"><input type="checkbox" class="on" id="on_sq" aria-label="Daralma">
@@ -492,7 +491,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volKeep", "volHold", "on_sq", "sqtf", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volHold", "on_sq", "sqtf", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
   var tf = $("voltf");
@@ -511,17 +510,17 @@ function hints() {
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
 function moveSettings() {
-  return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), keep: keepCandles(), hold: holdMult() };
+  return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), hold: holdMult() };
 }
 function moveSettingsText() {
   var m = moveSettings();
-  return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · " + m.keep + " mum takip · takip barajı " + m.hold + "x";
+  return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · takip barajı " + m.hold + "x";
 }
 function paint() {
   hints();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
   $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText()
-    + " · Patlama bozulunca ya da bitince yeni patlama kendiliğinden aranır. Taramada bulunan patlamalar buraya kendiliğinden eklenir; patlaması bitip 1 saattir yeni patlama gelmeyen coin listeden çıkar.";
+    + " · Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır. Taramada bulunan patlamalar buraya kendiliğinden eklenir; patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar.";
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
@@ -586,7 +585,7 @@ var steps = {
         if (!sp) { noData++; return false; }
         if (sp.ratio < mult) return false;
         /* takip için taramanın ayarları patlamayla birlikte saklanır */
-        sp.tf = tf; sp.mult = mult; sp.len = len; sp.keep = keepCandles(); sp.hold = holdMult();
+        sp.tf = tf; sp.mult = mult; sp.len = len; sp.hold = holdMult();
         x.spike = sp;
         return true;
       });
@@ -632,7 +631,7 @@ function runSteps(ids, list, log) {
 /* taramada bulunan patlamanın Hareket'e giden kaydı (hit: coinde son gerçek patlamanın saati, bayatlama için) */
 function spikeRec(x) {
   var p = x.spike;
-  return p ? { tf: p.tf, start: p.start, ratio: p.ratio, bull: p.bull, live: p.live, base: p.avg, mult: p.mult, len: p.len, keep: p.keep, hold: p.hold, n: 0, hit: p.start } : null;
+  return p ? { tf: p.tf, start: p.start, ratio: p.ratio, bull: p.bull, live: p.live, base: p.avg, mult: p.mult, len: p.len, hold: p.hold, n: 0, hit: p.start } : null;
 }
 function resultCard(x) {
   var p = Number(x.price24hPcnt) * 100, v = spread(x);
@@ -645,7 +644,8 @@ function resultCard(x) {
   d.appendChild(top);
   if (x.spike) {
     var stats = el("div", "stats"), box = el("div", "stat");
-    box.appendChild(el("small", "", "Patlama" + (x.spike.live ? " ⏳" : "")));
+    /* patlama mumunun açılış saati: hangi mumda yakalandığı görünsün */
+    box.appendChild(el("small", "", "Patlama " + hhmm(x.spike.start) + (x.spike.live ? " ⏳" : "")));
     /* açık mumda yakalanan patlamanın yönü henüz belli değil: gri */
     box.appendChild(el("b", x.spike.live ? "muted" : x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
     stats.appendChild(box);
@@ -911,21 +911,21 @@ function renderMom() {
 }
 
 /* ---- Patlama takibi ----
-   Patlama { tf, start, ratio, bull, base, mult, len, keep, n, broke, fail }.
+   Patlama { tf, start, ratio, bull, base, mult, len, hold, n, broke, fail }.
    base: patlamadan önceki len mumun ortalama cirosu (sabit). mult: taramadaki Min. kat.
-   hold: takip barajı. Patlama mumu kapanınca base * mult'un, sonraki keep kapanmış mumun her biri
+   hold: takip barajı. Patlama mumu kapanınca base * mult'un, sonraki her kapanmış mum
    base * hold'un üstünde kalmalı (eski kayıtlarda hold yoksa mult kullanılır). lastBull: son mumun yönü.
    Biri altına düşerse bozulur (broke = kaçıncı mum, 0 = patlama mumunun kendisi).
    n: barajı geçen sonraki mum sayısı. "Tamamlandı" yok: bozulmadıkça "devam ediyor" denir;
-   n = keep olunca o patlamanın takibi durur. Bozulan/biten patlamadan sonra rearmSpikes yeni patlama arar
+   19 Aralık: takip mumu sınırı (12) kaldırıldı; takip, patlama bozulana kadar sürer. Bozulan patlamadan sonra rearmSpikes yeni patlama arar
    (coin çıkarılana ya da sıfırlanana kadar döngü). Açık mum hesaba katılmaz. */
-function spikeFinal(sp) { return sp.none || sp.fail || sp.broke !== undefined || sp.n >= (sp.keep || keepCandles()); }
+function spikeFinal(sp) { return sp.none || sp.fail || sp.broke !== undefined; }
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
 function spikeTag(sp) {
   /* Her ok kendi mumunun yanında: "Patlama ▼" patlama mumunun yönü, "3. mum ▲" o mumun yönü. Renk = patlama mumunun yönü.
      Yön sadece patlama mumu kapanıp teyit edilince gösterilir; o zamana kadar satır gri, ok yok. */
-  var keep = sp.keep || keepCandles(), open = srvNow() < sp.start + Number(sp.tf) * 60000;
+  var open = srvNow() < sp.start + Number(sp.tf) * 60000;
   var pending = sp.last === undefined && (sp.live || open);
   var head = " Patlama" + (pending || sp.fail ? " " : sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
   if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(2) + "x < " + sp.mult + "x");
@@ -935,7 +935,6 @@ function spikeTag(sp) {
   /* bozulan oran iki ondalık ve barajla yazılır: 1.47x yuvarlanıp "1.5x · bozuldu" (baraj 1.5x) gibi çelişkili görünmesin */
   if (sp.broke !== undefined) return el("span", "muted", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(2) + "x < " + sp.mult + "x)"
     : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(2) + "x < " + (sp.hold || sp.mult) + "x · bozuldu"));
-  if (sp.n >= keep) return el("span", cls, "⏹" + head + "şişme " + keep + " mum boyunca sürdü · takip bitti (" + keep + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x)");
   /* açık mumda yakalanmış, henüz teyit edilmemiş patlama: gri, yön ve oran yok (ikisi de kapanışta kesinleşir) */
   if (pending) return el("span", "muted", "⏳" + head + "· " + (open ? "mum açık" : "mum kapandı · teyit bekleniyor"));
   /* kapanmış mumda yakalanmış, henüz kontrol edilmemiş patlama: yönü zaten kesin */
@@ -944,13 +943,12 @@ function spikeTag(sp) {
   return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x");
 }
 
-/* Patlama sürüyor (ya da takip bitti) ama son kontrol edilen mum patlamanın tersine kapandı:
+/* Patlama sürüyor ama son kontrol edilen mum patlamanın tersine kapandı:
    hacim barajı geçtiği için bozulmuş sayılmaz, sadece ⚠ uyarı verilir (sinyal düşmez). */
 function spikeAgainst(sp) {
   return !!sp && !sp.none && !sp.fail && sp.broke === undefined && sp.n > 0 && sp.lastBull !== undefined && sp.lastBull !== sp.bull;
 }
 function againstTag(sp) { return el("span", "warn", "⚠ " + sp.n + ". mum ters yönde (" + (sp.lastBull ? "▲" : "▼") + ")"); }
-function keepCandles() { return clamp(Math.round(num("volKeep", 12)), 1, 200); }
 /* Takip barajı: patlamadan sonraki mumların aşması gereken kat (taramadaki Min. kat'tan ayrı). */
 function holdMult() { return Math.max(1, num("volHold", 1.5)); }
 /* son kontrol edilen mumun yönü: ▲ yükseliş, ▼ düşüş (yazıda o mumun numarasının yanına konur) */
@@ -972,7 +970,7 @@ function loadSpikes() {
   return pre.then(round).then(round).then(function() { pruneStale(); paintStars(); return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
 }
 /* Döngü: coin Hareket'ten çıkarılana ya da loglar/liste sıfırlanana kadar patlama aranır.
-   "Patlama yok", "bozuldu", "takip bitti" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
+   "Patlama yok", "bozuldu" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
    son bakılan mumdan sonra kapanan TÜM mumlar coinin kendi ayarlarıyla (dilim, Min. kat, Ort. mum, takip, baraj)
    ölçülür; barajı geçen EN YENİ mumdan yeni takip başlar (sonraki mumları checkSpikes hemen değerlendirir).
    Bulunamazsa: "Patlama yok" son kapanmış mumun saatiyle güncellenir; bozulan/biten patlamanın yazısı
@@ -994,7 +992,7 @@ function rearmSpikes(failed) {
     var sp = spikeBy[s], tfMs = Number(sp.tf) * 60000, from = rearmFrom(sp);
     /* eski kayıtta Ort. mum / Min. kat yoksa şimdiki ayarlar kullanılır (mum mum takipteki gibi) */
     var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
-    var keep = sp.keep || keepCandles(), hold = sp.hold || mult;
+    var hold = sp.hold || mult;
     var lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
     var since = Math.round((lastClosed - from) / tfMs);
     return get(klinePath(s, sp.tf, Math.min(1000, since + len + 3))).then(function(r) {
@@ -1010,9 +1008,9 @@ function rearmSpikes(failed) {
         if (a.ratio >= mult) { found = a; break; } /* en yeniden eskiye: ilk bulunan en yeni patlama */
       }
       if (found) {
-        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: found.ratio, hit: found.start };
+        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, mult: mult, len: len, hold: hold, n: 0, last: found.ratio, hit: found.start };
       } else if (latest && sp.none) {
-        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, mult: mult, len: len, keep: keep, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
+        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, mult: mult, len: len, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
       } else if (latest) {
         sp.scanned = latest.start;
       } else {
@@ -1029,12 +1027,13 @@ function checkSpikes(failed) {
     return closedAfter >= 0 && (sp.last === undefined || closedAfter > sp.n);
   });
   return pool(due, PAR, function(symbol) {
-    var sp = spikeBy[symbol], keep = sp.keep || keepCandles();
+    var sp = spikeBy[symbol];
     var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
     var hold = sp.hold || mult;
     var tfMs = Number(sp.tf) * 60000;
-    /* end: patlamadan sonraki keep. mumun içinde bir an; Bybit end'i dahil de saysa hariç de saysa o mum gelir */
-    return get(klinePath(symbol, sp.tf, keep + len + 2) + "&end=" + (sp.start + (keep + 1) * tfMs - 1)).then(function(r) {
+    /* patlama mumundan bugüne kadar kapanan tüm mumlar + ortalama için len mum (en fazla 1000) */
+    var closedAfter = Math.max(0, Math.floor((srvNow() - sp.start) / tfMs) - 1);
+    return get(klinePath(symbol, sp.tf, Math.min(1000, closedAfter + len + 3))).then(function(r) {
       if (spikeBy[symbol] !== sp) return;
       var raw = r.list || [], idx = -1;
       for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) === sp.start) { idx = i; break; }
@@ -1048,7 +1047,7 @@ function checkSpikes(failed) {
       }
       /* idx: patlama mumu, idx-1, idx-2 ...: sonraki mumlar. Sadece kapanmışlar. */
       var n = 0;
-      for (var k = 0; k <= keep && idx - k >= 0; k++) {
+      for (var k = 0; idx - k >= 0; k++) {
         var c = raw[idx - k];
         if (Number(c[0]) + tfMs > srvNow()) break;
         var ratio = Number(c[6]) / sp.base;
@@ -1156,7 +1155,7 @@ $("mgo").addEventListener("click", moveCheck);
 /* ---- Senkron ----
    Hareket listesindeki coinlerde sinyal yönleri: "L" long, "S" short, null yok/belirsiz.
    Trend: ▲ L, ▼ S, ↔ ya da veri az: null.
-   Patlama: teyitli ve sürüyor (ya da Takip mumu kadar sürüp bitti) ise kendi yönü; bozulduysa tersi
+   Patlama: teyitli ve sürüyor ise kendi yönü; bozulduysa tersi
    (yukarı patlamanın sönmesi satış, aşağı patlamanın sönmesi alış). Mum açık / teyit bekliyor / yok / hata: null.
    ŞART: trend ve patlama aynı yön. Uyumsuzluk (Hareket'teki her coinde kendiliğinden) zorunlu değil, sadece sıralar ve işaretler:
    pozitif L, negatif S; aynı yönse ⭐ üstte, ters yönse ⚠ altta. */
@@ -1164,18 +1163,21 @@ function trendSide(symbol) {
   var w = dailyBy[symbol];
   return !w || w.err ? null : w.trend === "up" ? "L" : w.trend === "down" ? "S" : null;
 }
-/* Patlama ancak tazeyse sayılır: başlangıcı takip süresinin (keep+1 mum) ve en az 1 saatin içinde olmalı.
+/* Senkron tazeliği (değişmedi): patlamanın başlangıcı son 1 saat ya da 13 mum (hangisi uzunsa) içinde olmalı.
+   5 dk'da 65 dk: takip mumu sınırı kalkmadan önceki süreyle aynı. Süren patlama da bu süreden sonra sinyal vermez.
    Saatler önce bozulmuş ya da bitmiş bir patlama bugünkü yönü göstermez. */
-/* Bayatlama: patlaması bitmiş (bozuldu / takip bitti / yok) ve son gerçek patlaması (ya da eklenişi) Senkron tazelik
-   süresinden (en az 1 saat) eski olan coin Hareket'ten kendiliğinden çıkar. Süren patlama hiç bayatlamaz.
+/* Bayatlama: patlaması bozulup 1 saattir (en az 2 mum) yeni patlama gelmeyen, ya da patlaması hiç olmayıp eklenişinden
+   1 saat geçen coin Hareket'ten kendiliğinden çıkar. Süren patlama hiç bayatlamaz.
    Döngü önce yeni patlama arar, bulamazsa çıkarılır. Çıkanlar bir sonraki durum satırında yazılır. */
 var pruned = [];
 function pruneStale() {
   watch.slice().forEach(function(s) {
     var sp = spikeBy[s];
     if (!sp || !spikeFinal(sp)) return;
-    var tfMs = Number(sp.tf) * 60000, age = srvNow() - (sp.hit || sp.start);
-    if (age > Math.max(3600000, ((sp.keep || keepCandles()) + 1) * tfMs)) { pruned.push(s); removeWatch(s); }
+    /* süre bitişten sayılır: bozulan patlamada bozulan mumun kapanışından, patlama yoksa eklenişten */
+    var tfMs = Number(sp.tf) * 60000;
+    var from = sp.broke !== undefined && !sp.none && !sp.fail ? sp.start + (sp.broke + 1) * tfMs : (sp.hit || sp.start);
+    if (srvNow() - from > Math.max(3600000, 2 * tfMs)) { pruned.push(s); removeWatch(s); }
   });
 }
 function prunedText() {
@@ -1184,9 +1186,10 @@ function prunedText() {
   pruned = [];
   return t;
 }
+var SYNC_FRESH_N = 13;
 function spikeFresh(sp) {
   var tfMs = Number(sp.tf) * 60000;
-  return srvNow() - sp.start <= Math.max(3600000, ((sp.keep || keepCandles()) + 1) * tfMs);
+  return srvNow() - sp.start <= Math.max(3600000, SYNC_FRESH_N * tfMs);
 }
 function spikeSide(symbol) {
   var sp = spikeBy[symbol];
@@ -1407,7 +1410,7 @@ function anchorSpikes(list, m) {
       if (watch.indexOf(symbol) < 0) return;
       var sp = spikeAt(r.list || [], 1, m.len);
       if (!sp) { errors++; return; }
-      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, keep: m.keep, hold: m.hold, n: 0, last: sp.ratio };
+      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, hold: m.hold, n: 0, last: sp.ratio };
       if (sp.ratio < m.mult) { base.none = true; base.hit = srvNow(); } else { hit++; base.hit = sp.start; }
       spikeBy[symbol] = base;
     }).catch(function() { errors++; });
