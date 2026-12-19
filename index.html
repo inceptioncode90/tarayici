@@ -92,6 +92,7 @@ summary b{white-space:nowrap}
 <label>Sapma (1–4)<input id="sqK" data-min="1" data-max="4" type="number" inputmode="decimal" value="2" step="0.1"></label>
 <label>Geriye bakış mum (20–200)<input id="sqN" data-min="20" data-max="200" data-int="1" type="number" inputmode="numeric" value="60"></label>
 <label>Pencere mum (1–20)<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
+<label>Bekleme mum (1–100)<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label>
 <div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
 <div id="s">JS yükleniyor...</div>
 <div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
@@ -127,7 +128,7 @@ summary b{white-space:nowrap}
 Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan sonra en az 1 kapanmış mum takip barajını geçmiş olmalı. Patlama bozulunca sinyal biter (ters sinyal yok); sürdükçe süre sınırı yok.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: fiyatın uyumsuzluk dibinden (Short'ta tepesinden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden. Momentum'daki Max. uzaklığı geçen ya da fiyatın açık mumda dibin altına (Short'ta tepenin üstüne) geçtiği uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
 <div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron adayı (0)</button></div>
 <div id="ys"></div>
@@ -327,13 +328,15 @@ function lastClosedIdx(raw, tf) {
    Ayarlar Daralma kartındaki kutulardan (readSq). Dilim: Daralma kartındaki kendi dilimi (patlamadan bağımsız).
    Bant genişliği = (üst - alt) / orta. Patlama mumundan önceki SQ_WIN mum içinde bant,
    patlamadan önceki son SQ_N mumun en dar seviyesine inmişse "daralmadan çıktı". */
-var BB_LEN = 12, BB_K = 2, SQ_N = 60, SQ_WIN = 7;
+var BB_LEN = 12, BB_K = 2, SQ_N = 60, SQ_WIN = 7, SQ_WAIT = 16;
 /* Daralma kartındaki kutulardan okunur (19 Aralık: elle ayarlanabilir). Pencere en fazla 20, geriye bakış en az 20: pencere hiçbir zaman geriye bakıştan büyük olmaz. */
 function readSq() {
   BB_LEN = clamp(Math.round(num("sqLen", 12)), 5, 50);
   BB_K = clamp(num("sqK", 2), 1, 4);
   SQ_N = clamp(Math.round(num("sqN", 60)), 20, 200);
   SQ_WIN = Math.min(SQ_N, clamp(Math.round(num("sqWin", 7)), 1, 20));
+  /* patlama kapalıyken daralmadan Hareket'e giren coinin patlama için bekleme süresi (daralma diliminde mum) */
+  SQ_WAIT = clamp(Math.round(num("sqWait", 16)), 1, 100);
 }
 /* Sıkışma süresi: en dar mumun iki yanında bant, en dar genişliğin en fazla %20 üstünde kaldığı ardışık mum sayısı. */
 var SQ_NEAR = 1.2;
@@ -443,33 +446,32 @@ function atrLast(k, n) {
   }
   return a > 0 ? a : null;
 }
-/* Fiyatın uyumsuzluk dibinden (B) / tepesinden (S) uzaklığı, ATR cinsinden, ekranda yazıldığı gibi 1 ondalığa yuvarlı
-   (yazılan sayı ile "eski" kararı çelişmesin). Eksi: fiyat açık mumda dibin altına (tepenin üstüne) geçmiş. Veri yoksa null. */
+/* Uyumsuzluk dibinden (B) / tepesinden (S) uzaklık, ATR cinsinden, 1 ondalık (19 Aralık: sabit).
+   Uyumsuzluk kesinleştiğinde (dipten/tepeden sonra 3. kapanmış mumda) o mumun kapanışıyla ve o ana kadarki ATR(14) ile
+   bir kez ölçülür (divHit, h.dist); sonra fiyat ne yaparsa yapsın değişmez. "Erken" aşamada ölçülmez. Ölçü yoksa null. */
 function divDist(symbol, d) {
   var h = hitsBy[symbol];
-  if (!h || !h.pv || h.pv[d] === undefined || !(h.atr > 0)) return null;
-  var x = tickers[symbol], price = x ? Number(x.lastPrice) : h.px;
-  if (!isFinite(price)) return null;
-  var v = (d === "B" ? price - h.pv.B : h.pv.S - price) / h.atr;
-  return price === h.pv[d] ? 0 : v < 0 ? -1 : Math.round(v * 10) / 10;
+  return h && h.dist && h.dist[d] !== undefined ? h.dist[d] : null;
 }
 function divMaxAtr() { return clamp(num("tdatr", 2), 0.5, 10); }
-/* "under": fiyat dibin altında / tepenin üstünde, "far": Max. uzaklık aşıldı, "ok": taze, null: veri yok */
+/* "far": kesinleştiğinde Max. uzaklık aşılmıştı (eski), "ok": taze, "early": erken (henüz ölçülmedi, taze sayılır),
+   null: o yönde uyumsuzluk yok. Açık mumdaki fiyat hiç bakılmaz: dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur. */
 function divState(symbol, d) {
+  var h = hitsBy[symbol];
+  if (!h || !h.times || !(d in h.times)) return null;
   var v = divDist(symbol, d);
-  return v === null ? null : v < 0 ? "under" : v > divMaxAtr() ? "far" : "ok";
+  return v === null ? "early" : v > divMaxAtr() ? "far" : "ok";
 }
-function divOld(symbol, d) { var st = divState(symbol, d); return st === "under" || st === "far"; }
+function divOld(symbol, d) { return divState(symbol, d) === "far"; }
 /* uyumsuzluk satırı + uzaklık (Momentum, Senkron ve Senkron adayı kartları). Hiçbir yön taze değilse satır gri. */
 function divLine(symbol) {
   var h = hitsBy[symbol], ext = "", old = true, any = false;
   ["B", "S"].forEach(function(d) {
     var st = divState(symbol, d);
-    if (st === null) { if (h.pv && h.pv[d] !== undefined) old = false; return; }
+    if (st === null) return;
     any = true;
-    if (st === "ok") old = false;
-    ext += " · " + (st === "under" ? (d === "B" ? "fiyat dibin altında" : "fiyat tepenin üstünde")
-      : (d === "B" ? "dipten " : "tepeden ") + divDist(symbol, d).toFixed(1) + " ATR");
+    if (st !== "far") old = false;
+    if (st !== "early") ext += " · " + (d === "B" ? "dipten " : "tepeden ") + divDist(symbol, d).toFixed(1) + " ATR";
   });
   old = any && old;
   return el("span", old ? "muted" : h.cls, (old ? h.text.replace(/^⇄ /, "⇄ eski · ") : h.text) + ext + " · " + tfName(h.tf));
@@ -480,21 +482,26 @@ function divHit(raw, way, maxAge, useMfi) {
   var k = raw.slice(1).reverse().map(function(c) {
     return { t: Number(c[0]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], age = Infinity, times = {}, cls = "", pv = {};
+  var text = [], age = Infinity, times = {}, cls = "", dist = {};
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
     if (!d) return;
+    /* kesinleşme: dip/tepeden sonraki 3. kapanmış mum (c). Uzaklık o mumun kapanışıyla, ATR o muma kadar: ikisi de kapanmış
+       mumlar, sonraki kontrollerde aynı çıkar. Dip/tepe sonradan kapanmış mumla kırılırsa divergence() bu yönü hiç vermez. */
+    if (d.age >= 3) {
+      var c = k.length - 1 - d.age + 3, atr = atrLast(k.slice(0, c + 1), 14);
+      if (atr > 0) dist[bull ? "B" : "S"] = Math.round((bull ? k[c].c - d.px : d.px - k[c].c) / atr * 10) / 10;
+    }
     /* "erken": dip/tepe son 3 mumda oluştu, sağında henüz 3 kapanmış mum yok; sonraki mum daha uç
        yaparsa sinyal kaybolabilir. 3 mum boyunca aşılmazsa yazı kalkar (eski nokta için de 3 mum aranır). */
     text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + (d.age === 0 ? "son mum" : d.age + " mum önce") + (d.age < 3 ? " · erken" : ""));
     age = Math.min(age, d.age);
     times[bull ? "B" : "S"] = d.t;
-    pv[bull ? "B" : "S"] = d.px;
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, times: times, pv: pv, atr: atrLast(k, 14), px: Number(raw[0] && raw[0][4]) };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, times: times, dist: dist };
 }
 
 /* Bozulan uyumsuzluk: önceki kontrolde görülen (ya da önceden bozuk işaretlenen) bir yönün sinyali
@@ -548,7 +555,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr"];
 
 function hints() {
   readSq();
@@ -558,12 +565,16 @@ function hints() {
     sp: "<= %" + $("sp").value,
     oi: ">= " + $("oi").value + "M $",
     vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+ · takip " + holdMult() + "x",
-    sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum · " + SQ_WIN + " pencere"
+    sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum · " + SQ_WIN + " pencere" + (!$("on_vp").checked ? " · bekleme " + SQ_WAIT : "")
   };
-  $("sqInfo").textContent = "Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. " + tfName($("sqtf").value)
-    + " mumlarda, patlamanın olduğu mumdan önceki " + SQ_WIN + " mum içinde bant, son " + SQ_N
-    + " mumun en dar seviyesine inmiş olmalı. Sadece patlamadan önce kapanmış mumlar hesaba girer (açık mum ve patlama mumu girmez). Tik açıkken sadece daralmadan çıkan patlamalar listelenir. Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı."
-    + (!$("on_vp").checked ? " (Hacim patlaması kapalıyken çalışmaz.)" : "");
+  var sqTf = tfName($("sqtf").value);
+  $("sqInfo").textContent = "Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. "
+    + ($("on_vp").checked
+      ? sqTf + " mumlarda, patlamanın olduğu mumdan önceki " + SQ_WIN + " mum içinde bant, son " + SQ_N
+        + " mumun en dar seviyesine inmiş olmalı. Sadece patlamadan önce kapanmış mumlar hesaba girer (açık mum ve patlama mumu girmez). Tik açıkken sadece daralmadan çıkan patlamalar listelenir."
+      : "Hacim patlaması kapalı: " + sqTf + " mumlarda, son " + SQ_WIN + " kapanmış mum içinde bant, son " + SQ_N
+        + " mumun en dar seviyesine inmiş olmalı (açık mum girmez). Geçen coinler Hareket'e eklenir ve " + SQ_WAIT + " mum (" + sqTf + ") patlama bekler; bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar. Bekleme mumu sadece patlama kapalıyken kullanılır.")
+    + " Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -587,7 +598,7 @@ function paint() {
   syncSummary();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
   $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText()
-    + " · Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır. Taramada bulunan patlamalar buraya kendiliğinden eklenir; patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.";
+    + " · Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır. Taramada bulunan patlamalar buraya kendiliğinden eklenir; patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz. Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.";
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
@@ -660,11 +671,27 @@ var steps = {
       return got.sort(function(a, b) { return b.spike.ratio - a.spike.ratio; });
     });
   },
-  /* sadece patlama bulunan coinlere bakar; patlama kapalıysa çalışmaz */
+  /* Patlama açıksa sadece patlama bulunan coinlere, patlamadan önceki mumlarda bakar.
+     Patlama kapalıysa (19 Aralık) şimdiye bakar: son SQ_WIN kapanmış mum içinde bant son SQ_N mumun en darına inmiş mi
+     (açık mum girmez). Geçen coin x.sqNow ile işaretlenir; Hareket'e eklenip SQ_WAIT mum patlama bekler. */
   sq: function(l) {
-    if (!$("on_vp").checked) return Promise.resolve(l);
     readSq();
     var sqtf = $("sqtf").value, sqMs = Number(sqtf) * 60000;
+    if (!$("on_vp").checked) {
+      return scan(l, "Daralma kontrol ediliyor", function(x) {
+        return get(klinePath(x.symbol, sqtf, SQ_N + BB_LEN + 5)).then(function(r) {
+          var raw = r.list || [], lc = lastClosedIdx(raw, sqtf);
+          /* squeezeAt hesaba off+1'den başlar: off = lc-1 ile ilk bakılan mum son kapanmış mumdur */
+          var sq = lc < 0 ? null : squeezeAt(raw, lc - 1);
+          if (sq === null) { noData++; return false; }
+          if (!sq) return false;
+          sq.tf = sqtf;
+          x.squeeze = sq;
+          x.sqNow = true;
+          return true;
+        });
+      });
+    }
     return scan(l, "Daralma kontrol ediliyor", function(x) {
       if (!x.spike) return false;
       /* patlama mumu daralma diliminde geride kalabilir (ör. 1 saat patlama, 5 dk daralma): o kadar fazla mum çekilir */
@@ -710,16 +737,22 @@ function resultCard(x) {
   /* Patlama (her zaman kapanmış mum) takibe birlikte gider. */
   top.appendChild(starButton(x.symbol, spikeRec(x)));
   d.appendChild(top);
-  if (x.spike) {
-    var stats = el("div", "stats"), box = el("div", "stat");
-    /* patlama mumunun açılış saati: hangi mumda yakalandığı görünsün */
-    box.appendChild(el("small", "", "Patlama " + hhmm(x.spike.start)));
-    box.appendChild(el("b", x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
-    stats.appendChild(box);
+  if (x.spike || x.squeeze) {
+    var stats = el("div", "stats");
+    if (x.spike) {
+      var box = el("div", "stat");
+      /* patlama mumunun açılış saati: hangi mumda yakalandığı görünsün */
+      box.appendChild(el("small", "", "Patlama " + hhmm(x.spike.start)));
+      box.appendChild(el("b", x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
+      stats.appendChild(box);
+    }
     if (x.squeeze) {
       var sbox = el("div", "stat");
-      sbox.appendChild(el("small", "", "🗜 Daralmadan çıktı"));
-      sbox.appendChild(el("b", "", tfName(x.squeeze.tf) + " · " + x.squeeze.ago + " mum önce"));
+      /* patlama kapalı taramada (sqNow) ago=1 son kapanmış mum demek */
+      sbox.appendChild(el("small", "", x.sqNow ? "🗜 Sıkışık · patlama bekleniyor" : "🗜 Daralmadan çıktı"));
+      sbox.appendChild(el("b", "", tfName(x.squeeze.tf) + " · " + (x.sqNow
+        ? (x.squeeze.ago === 1 ? "en dar son mumda" : "en dar " + (x.squeeze.ago - 1) + " mum önce")
+        : x.squeeze.ago + " mum önce")));
       if (x.squeeze.width !== undefined) {
         sbox.appendChild(el("small", "", "Genişlik %" + (x.squeeze.width * 100).toFixed(2) + " (ort. %" + Math.round(x.squeeze.ratio * 100) + ")"));
         sbox.appendChild(el("small", "", x.squeeze.len + " mum sıkışık"));
@@ -779,8 +812,10 @@ $("go").addEventListener("click", function() {
     /* bulunan patlamalar ☆'a basmadan Hareket'e eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
     var added = 0;
     list.forEach(function(x) {
-      if (!x.spike) return;
+      if (!x.spike && !x.sqNow) return;
       var was = watch.indexOf(x.symbol) >= 0;
+      /* daralmadan gelen coin (patlama kapalı): bekleme süresi bu taramadan başlar, coin zaten listedeyse süre yenilenir */
+      if (x.sqNow) setSqWait(x.symbol);
       addWatch(x.symbol, spikeRec(x));
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
@@ -821,6 +856,18 @@ var SPIKE_KEY = "takip_patlama_v1";
 var spikeBy = restore(SPIKE_KEY, {});
 if (!spikeBy || typeof spikeBy !== "object" || Array.isArray(spikeBy)) spikeBy = {};
 Object.keys(spikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete spikeBy[s]; });
+/* Daralmadan gelen coinler (patlama kapalı tarama): sqWaitBy[coin] = bekleme bitiş saati. Bu süre içinde patlama
+   gelmezse coin çıkar; patlama gelirse normal takip ve bayatlama kuralı geçerli olur (kayıt silinir). */
+var SQ_WAIT_KEY = "daralma_bekleme_v1";
+var sqWaitBy = restore(SQ_WAIT_KEY, {});
+if (!sqWaitBy || typeof sqWaitBy !== "object" || Array.isArray(sqWaitBy)) sqWaitBy = {};
+Object.keys(sqWaitBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete sqWaitBy[s]; });
+function setSqWait(symbol) {
+  readSq();
+  var until = srvNow() + SQ_WAIT * Number($("sqtf").value) * 60000;
+  sqWaitBy[symbol] = Math.max(sqWaitBy[symbol] || 0, until);
+  store(SQ_WAIT_KEY, sqWaitBy);
+}
 
 /* Yıldız coini listeden çıkarmaz. Coin Hareket'teyse ve bu sonuçtaki patlama takiptekinden daha yeniyse
    "↻ Patlamayı güncelle" olur; basınca yeni patlama eskisinin yerine yazılır. Çıkarmak: Hareket'te ✕. */
@@ -858,6 +905,7 @@ function removeWatch(symbol) {
   if (i < 0) return;
   watch.splice(i, 1);
   delete spikeBy[symbol];
+  if (sqWaitBy[symbol]) { delete sqWaitBy[symbol]; store(SQ_WAIT_KEY, sqWaitBy); }
   forgetDiv(symbol);
   delete dailyBy[symbol];
   delete syncSince[symbol]; delete candSince[symbol];
@@ -916,6 +964,12 @@ function renderMove() {
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     var sp = spikeBy[symbol];
     if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); if (spikeAgainst(sp)) tags.appendChild(againstTag(sp)); d.appendChild(tags); }
+    /* daralmadan gelen ve henüz patlamamış coin: beklemenin bitiş saati */
+    if (sqWaitBy[symbol] && (!sp || sp.none)) {
+      var wt = el("div", "tags");
+      wt.appendChild(el("span", "muted", "🗜 Daralmadan geldi · patlama bekleniyor · " + hhmm(sqWaitBy[symbol]) + "'e kadar"));
+      d.appendChild(wt);
+    }
     var info = cardInfo(symbol);
     if (info) { info.style.marginTop = "6px"; d.appendChild(info); }
     $("mo").appendChild(d);
@@ -961,7 +1015,7 @@ function renderMom() {
         /* haftalık RSI sadece bilgi: trende ve uyarılara girmez */
         if (!w.err) tags.appendChild(el("span", "sm", "Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
       }
-      /* Senkron ve Senkron adayıyla aynı satır: mesafe (ATR), "eski", "dibin altında" */
+      /* Senkron ve Senkron adayıyla aynı satır: mesafe (ATR, kesinleşmede ölçülür), "eski" */
       if (h) tags.appendChild(divLine(symbol));
       /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
       var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times && !divOld(symbol, "S"))
@@ -1250,6 +1304,14 @@ function divThenPrune() {
 function pruneStale() {
   watch.slice().forEach(function(s) {
     var sp = spikeBy[s];
+    /* daralmadan gelen coin: patlama geldiyse bekleme kaydı biter (normal kural); gelmediyse bekleme süresince çıkmaz,
+       süre dolunca çıkar (Senkron adayı olan coin yine kalır) */
+    if (sqWaitBy[s] && sp && !sp.none) { delete sqWaitBy[s]; store(SQ_WAIT_KEY, sqWaitBy); }
+    else if (sqWaitBy[s] && sp && sp.none) {
+      if (srvNow() < sqWaitBy[s]) return;
+      if (!divKeeps(s)) { pruned.push(s); removeWatch(s); }
+      return;
+    }
     if (!sp || !spikeFinal(sp)) return;
     /* süre bitişten sayılır: bozulan patlamada bozulan mumun kapanışından, patlama yoksa eklenişten */
     var tfMs = Number(sp.tf) * 60000;
@@ -1380,9 +1442,7 @@ function renderSync() {
     var tags = el("div", "tags");
     tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
     if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
-    if (x.div === "old") tags.appendChild(el("span", "muted", divState(s, long ? "B" : "S") === "under"
-      ? "⇄ uyumsuzluk geçersiz olabilir (fiyat " + (long ? "dibin altında" : "tepenin üstünde") + ")"
-      : "⇄ uyumsuzluk eski (Max. uzaklık " + divMaxAtr() + " ATR aşıldı)"));
+    if (x.div === "old") tags.appendChild(el("span", "muted", "⇄ uyumsuzluk eski (kesinleştiğinde Max. uzaklık " + divMaxAtr() + " ATR aşılmıştı)"));
     if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
     if (x.opp) tags.appendChild(el("span", "warn", "⚠ Ters yönde taze uyumsuzluk da var"));
     /* trend yönünde ama günlükte aşırıya gitmiş: trend yorulmuş olabilir */
