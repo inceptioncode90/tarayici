@@ -115,6 +115,7 @@ summary b{white-space:nowrap}
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
 <label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
+<label>⇄ Max. uzaklık (ATR) (0.5–10)<input id="tdatr" data-min="0.5" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
 <button id="tclear" type="button" style="grid-column:1/-1">🗑 Uyumsuzluk geçmişini sil</button>
 </div>
@@ -126,7 +127,7 @@ summary b{white-space:nowrap}
 <details class="box rules"><summary>ℹ Senkron kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Hareket listesinden <b>günlük trend ile hacim patlaması aynı yönü gösterenler</b>.<br>Trend: günlük kapanış (bugünkü mum dahil) 12 günlük ortalamanın üstünde ve günlük RSI(12) ≥ 50 ise ▲, ikisi de altındaysa ▼.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Uzaklık: fiyatın uyumsuzluk dibinden (Short'ta tepesinden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden. Momentum'daki Max. uzaklığı geçen uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron adayı (0)</button></div>
 <div id="ys"></div>
 <div id="yo"></div>
@@ -424,11 +425,45 @@ function divergence(k, bull, maxAge, useMfi) {
       }
       if (cut) continue;
       if (price[b] < price[a] && r[a] !== null && sign * (r[b] - r[a]) > 0 && (!m || (m[a] !== null && sign * (m[b] - m[a]) > 0))) {
-        return { age: n - 1 - b, t: k[b].t };
+        return { age: n - 1 - b, t: k[b].t, px: bull ? k[b].l : k[b].h };
       }
     }
   }
   return null;
+}
+
+/* ATR (Wilder) son değeri. k en eskiden yeniye, sadece kapanmış mumlar. */
+function atrLast(k, n) {
+  if (k.length < n + 1) return null;
+  var a = 0;
+  for (var i = 1; i < k.length; i++) {
+    var tr = Math.max(k[i].h - k[i].l, Math.abs(k[i].h - k[i - 1].c), Math.abs(k[i].l - k[i - 1].c));
+    a = i <= n ? a + tr / n : (a * (n - 1) + tr) / n;
+  }
+  return a > 0 ? a : null;
+}
+/* Fiyatın uyumsuzluk dibinden (B) / tepesinden (S) uzaklığı, ATR cinsinden. Veri yoksa null. */
+function divDist(symbol, d) {
+  var h = hitsBy[symbol];
+  if (!h || !h.pv || h.pv[d] === undefined || !(h.atr > 0)) return null;
+  var x = tickers[symbol], price = x ? Number(x.lastPrice) : h.px;
+  if (!isFinite(price)) return null;
+  return Math.max(0, d === "B" ? price - h.pv.B : h.pv.S - price) / h.atr;
+}
+function divMaxAtr() { return clamp(num("tdatr", 2), 0.5, 10); }
+function divOld(symbol, d) { var v = divDist(symbol, d); return v !== null && v > divMaxAtr(); }
+/* uyumsuzluk satırı + uzaklık (Senkron ve Senkron adayı kartları) */
+function divLine(symbol) {
+  var h = hitsBy[symbol], ext = "", old = true, any = false;
+  ["B", "S"].forEach(function(d) {
+    var v = divDist(symbol, d);
+    if (v === null) { if (h.pv && h.pv[d] !== undefined) old = false; return; }
+    any = true;
+    if (v <= divMaxAtr()) old = false;
+    ext += " · " + (d === "B" ? "dipten " : "tepeden ") + v.toFixed(1) + " ATR";
+  });
+  old = any && old;
+  return el("span", old ? "muted" : h.cls, (old ? "⇄ eski · " : "") + h.text + ext + " · " + tfName(h.tf));
 }
 
 /* raw en yeniden eskiye; açık mum atılır. */
@@ -436,7 +471,7 @@ function divHit(raw, way, maxAge, useMfi) {
   var k = raw.slice(1).reverse().map(function(c) {
     return { t: Number(c[0]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], keys = [], age = Infinity, t = 0, times = {}, cls = "";
+  var text = [], keys = [], age = Infinity, t = 0, times = {}, cls = "", pv = {};
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
@@ -447,11 +482,12 @@ function divHit(raw, way, maxAge, useMfi) {
     age = Math.min(age, d.age);
     t = Math.max(t, d.t);
     times[bull ? "B" : "S"] = d.t;
+    pv[bull ? "B" : "S"] = d.px;
     keys.push(bull ? "B" : "S");
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, t: t, times: times, key: keys.join("") };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, t: t, times: times, key: keys.join(""), pv: pv, atr: atrLast(k, 14), px: Number(raw[0] && raw[0][4]) };
 }
 
 /* Bozulan uyumsuzluk: önceki kontrolde görülen (ya da önceden bozuk işaretlenen) bir yönün sinyali
@@ -505,7 +541,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr"];
 
 function hints() {
   readSq();
@@ -1226,7 +1262,7 @@ function syncList() {
   var out = [];
   watch.forEach(function(symbol) {
     var a = trendSide(symbol), b = spikeSide(symbol), c = divSide(symbol);
-    if (a && a === b) out.push({ symbol: symbol, side: a, div: !c ? "none" : c === a ? "same" : "against" });
+    if (a && a === b) out.push({ symbol: symbol, side: a, div: !c ? "none" : c === a ? (divOld(symbol, c === "L" ? "B" : "S") ? "old" : "same") : "against" });
   });
   return out;
 }
@@ -1256,7 +1292,7 @@ function renderCand() {
     var rows = el("div", "tags");
     rows.style.flexDirection = "column";
     rows.style.gap = "2px";
-    rows.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
+    rows.appendChild(divLine(s));
     if (freshBy[s]) rows.appendChild(el("span", "rsi", "🔔 Yeni"));
     if (w && !w.err) {
       rows.appendChild(el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
@@ -1288,7 +1324,7 @@ function renderSync() {
     $("ys").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
   }
-  var list = syncList(), RANK = { same: 0, none: 1, against: 2 };
+  var list = syncList(), RANK = { same: 0, none: 1, old: 1, against: 2 };
   /* uyumsuzlukla teyitli olanlar üstte, ters uyumsuzluk altta; aynı grupta en yeni patlama üstte */
   list.sort(function(a, b) { return RANK[a.div] - RANK[b.div] || spikeBy[b.symbol].start - spikeBy[a.symbol].start; });
   list.forEach(function(x) {
@@ -1300,6 +1336,7 @@ function renderSync() {
     var tags = el("div", "tags");
     tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
     if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
+    if (x.div === "old") tags.appendChild(el("span", "muted", "⇄ uyumsuzluk eski (Max. uzaklık " + divMaxAtr() + " ATR aşıldı)"));
     if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
     /* trend yönünde ama günlükte aşırıya gitmiş: trend yorulmuş olabilir */
     var dr = dailyBy[s].rsi;
@@ -1321,7 +1358,7 @@ function renderSync() {
       why.appendChild(el("span", long ? "up" : "down", " → " + (spk.bull ? "▲" : "▼") + " patlama söndü: " + (long ? "Long" : "Short") + " yönü"));
       rows.appendChild(why);
     } else rows.appendChild(spikeTag(spk));
-    rows.appendChild(h ? el("span", h.cls, h.text + " · " + tfName(h.tf))
+    rows.appendChild(h ? divLine(s)
       : el("span", "sm", "⇄ uyumsuzluk henüz kontrol edilmedi"));
     d.appendChild(rows);
     var info = cardInfo(s);
@@ -1370,6 +1407,8 @@ var LOCK = { mom: ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "tclear"], move: [
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
+/* uzaklık sınırı veri çekmeden sadece yeniden çizer */
+$("tdatr").addEventListener("change", function() { if (!busy.sync) renderSync(); else paintSyncTab(); });
 ["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
   $(id).addEventListener("change", function() { hitsBy = {}; freshBy = {}; if (!busy.mom) renderMom(); });
 });
