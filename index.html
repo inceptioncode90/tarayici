@@ -88,7 +88,12 @@ summary b{white-space:nowrap}
 <label>Takip barajı (x) (en az 1)<input id="volHold" data-min="1" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
 </div></details></div>
 <div class="card"><input type="checkbox" class="on" id="on_sq" aria-label="Daralma">
-<details><summary><b>Daralma</b><span class="hint" id="h_sq"></span></summary><div class="body"><label>⏱ Daralma dilimi<select id="sqtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label><div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
+<details><summary><b>Daralma</b><span class="hint" id="h_sq"></span></summary><div class="body"><label>⏱ Daralma dilimi<select id="sqtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
+<label>Bollinger mum (5–50)<input id="sqLen" data-min="5" data-max="50" data-int="1" type="number" inputmode="numeric" value="12"></label>
+<label>Sapma (1–4)<input id="sqK" data-min="1" data-max="4" type="number" inputmode="decimal" value="2" step="0.1"></label>
+<label>Geriye bakış mum (20–200)<input id="sqN" data-min="20" data-max="200" data-int="1" type="number" inputmode="numeric" value="60"></label>
+<label>Pencere mum (1–20)<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
+<div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
 <div id="s">JS yükleniyor...</div>
 <div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
 <div id="tierEmpty" class="sm" hidden style="margin:6px 2px;font-size:12px;color:#9ab">Seçili katmanda coin yok.</div>
@@ -315,10 +320,17 @@ function bestSpike(raw, len, closedOnly, mult) {
 }
 
 /* ---- Daralma (Bollinger) ----
-   Ayarlar sabit, ekranda yazılı. Dilim: Daralma kartındaki kendi dilimi (patlamadan bağımsız).
+   Ayarlar Daralma kartındaki kutulardan (readSq). Dilim: Daralma kartındaki kendi dilimi (patlamadan bağımsız).
    Bant genişliği = (üst - alt) / orta. Patlama mumundan önceki SQ_WIN mum içinde bant,
    patlamadan önceki son SQ_N mumun en dar seviyesine inmişse "daralmadan çıktı". */
 var BB_LEN = 12, BB_K = 2, SQ_N = 60, SQ_WIN = 7;
+/* Daralma kartındaki kutulardan okunur (19 Aralık: elle ayarlanabilir). Pencere en fazla 20, geriye bakış en az 20: pencere hiçbir zaman geriye bakıştan büyük olmaz. */
+function readSq() {
+  BB_LEN = clamp(Math.round(num("sqLen", 12)), 5, 50);
+  BB_K = clamp(num("sqK", 2), 1, 4);
+  SQ_N = clamp(Math.round(num("sqN", 60)), 20, 200);
+  SQ_WIN = Math.min(SQ_N, clamp(Math.round(num("sqWin", 7)), 1, 20));
+}
 /* Sıkışma süresi: en dar mumun iki yanında bant, en dar genişliğin en fazla %20 üstünde kaldığı ardışık mum sayısı. */
 var SQ_NEAR = 1.2;
 function bandWidth(raw, i) {
@@ -491,18 +503,19 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volHold", "on_sq", "sqtf", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volClosed", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
+  readSq();
   var tf = $("voltf");
   var h = {
     vol: ">= " + $("min").value + "M $",
     sp: "<= %" + $("sp").value,
     oi: ">= " + $("oi").value + "M $",
     vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+" + ($("volClosed").checked ? " · kapanmış" : "") + " · takip " + holdMult() + "x",
-    sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum"
+    sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum · " + SQ_WIN + " pencere"
   };
-  $("sqInfo").textContent = "Sabit ayarlar: Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. " + tfName($("sqtf").value)
+  $("sqInfo").textContent = "Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. " + tfName($("sqtf").value)
     + " mumlarda, patlamanın olduğu mumdan önceki " + SQ_WIN + " mum içinde bant, son " + SQ_N
     + " mumun en dar seviyesine inmiş olmalı. Sadece patlamadan önce kapanmış mumlar hesaba girer (açık mum ve patlama mumu girmez). Tik açıkken sadece daralmadan çıkan patlamalar listelenir. Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı."
     + (!$("on_vp").checked ? " (Hacim patlaması kapalıyken çalışmaz.)" : "");
@@ -596,6 +609,7 @@ var steps = {
   /* sadece patlama bulunan coinlere bakar; patlama kapalıysa çalışmaz */
   sq: function(l) {
     if (!$("on_vp").checked) return Promise.resolve(l);
+    readSq();
     var sqtf = $("sqtf").value, sqMs = Number(sqtf) * 60000;
     return scan(l, "Daralma kontrol ediliyor", function(x) {
       if (!x.spike) return false;
