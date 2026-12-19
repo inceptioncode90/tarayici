@@ -127,8 +127,10 @@ summary b{white-space:nowrap}
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor ya da patlama ▼ bozuldu.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor ya da patlama ▲ bozuldu.<br>
 Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+<div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron adayı (0)</button></div>
 <div id="ys"></div>
 <div id="yo"></div>
+<div id="yc" hidden></div>
 </div>
 
 <div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button><button id="ygo" type="button" hidden>⟳ Kontrol et</button></div>
@@ -1228,10 +1230,60 @@ function syncList() {
   });
   return out;
 }
-function paintSyncTab() { $("tab_sync").textContent = "Senkron (" + syncList().length + ")"; }
+function paintSyncTab() {
+  var n = syncList().length;
+  $("tab_sync").textContent = "Senkron (" + n + ")";
+  $("ysub_sync").textContent = "Senkron (" + n + ")";
+  $("ysub_cand").textContent = "Senkron adayı (" + candList().length + ")";
+}
+/* Senkron adayı: Hareket'te uyumsuzluğu olan (sadece "bozuldu" olanlar hariç) ve Senkron listesinde olmayan coinler. */
+function candList() {
+  var inSync = {};
+  syncList().forEach(function(x) { inSync[x.symbol] = true; });
+  return watch.filter(function(s) { var h = hitsBy[s]; return !inSync[s] && h && h.age !== undefined; });
+}
+function renderCand() {
+  $("yc").textContent = "";
+  var list = candList();
+  /* en yeni uyumsuzluk üstte */
+  list.sort(function(a, b) { return hitsBy[a].age - hitsBy[b].age || watch.indexOf(a) - watch.indexOf(b); });
+  list.forEach(function(s) {
+    var d = el("div", "r"), h = hitsBy[s], w = dailyBy[s], sp = spikeBy[s];
+    d.appendChild(cardTop(s, null, function() {
+      if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
+      removeWatch(s); renderSync();
+    }));
+    var rows = el("div", "tags");
+    rows.style.flexDirection = "column";
+    rows.style.gap = "2px";
+    rows.appendChild(el("span", h.cls, h.text + " · " + tfName(h.tf)));
+    if (freshBy[s]) rows.appendChild(el("span", "rsi", "🔔 Yeni"));
+    if (w && !w.err) {
+      rows.appendChild(el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
+        (w.trend === "up" ? "Trend ▲" : w.trend === "down" ? "Trend ▼" : w.trend === null ? "Trend: veri az" : "Trend ↔")
+        + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
+        + " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
+    }
+    if (sp) rows.appendChild(spikeTag(sp));
+    d.appendChild(rows);
+    var info = cardInfo(s);
+    if (info) d.appendChild(info);
+    $("yc").appendChild(d);
+  });
+  if (!list.length && watch.length) $("yc").appendChild(el("div", "sm", "Senkron adayı yok."));
+}
+function showSyncSub(cand) {
+  $("ysub_sync").classList.toggle("sel", !cand);
+  $("ysub_cand").classList.toggle("sel", cand);
+  $("yo").hidden = cand;
+  $("yc").hidden = !cand;
+}
+$("ysub_sync").addEventListener("click", function() { showSyncSub(false); });
+$("ysub_cand").addEventListener("click", function() { showSyncSub(true); });
 function renderSync() {
   paintSyncTab();
   $("yo").textContent = "";
+  renderCand();
   if (!watch.length) {
     $("ys").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
