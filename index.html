@@ -1552,10 +1552,24 @@ function knifeBox(text, v, tf) {
   if (b) d.appendChild(b);
   return d;
 }
+/* 21 Aralık: listeye girmiş bıçak coininde eşik aranmaz (eşik sadece taramada listeye girişi belirler): seri sürdükçe gerçek
+   kapanış sayısı (büyüklük ölçüsünde son kırmızının oranı) yazılır; son kapanış bir öncekinden düşük değilse seri bozulmuştur. */
+function knifeCalcLoose(c, tf) {
+  if (!c || c.length < 2) return null;
+  if ($("knmode").value === "run") {
+    var n = 0;
+    for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
+    return n ? "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş" : null;
+  }
+  if (c.length < KN_LEN + 1 || !(Number(c[0][4]) < Number(c[0][1]))) return null;
+  var sum = 0;
+  for (var j = 1; j <= KN_LEN; j++) sum += Number(c[j][2]) - Number(c[j][3]);
+  return sum > 0 ? "🔪 " + tfName(tf) + " ▼ " + ((Number(c[0][1]) - Number(c[0][4])) / (sum / KN_LEN)).toFixed(1) + "x ort. mum" : null;
+}
 function knifeTag(symbol) {
   var kc = knifeBy[symbol];
   if (!kc || kc.tf !== knTfOf(symbol)) return null;
-  var t = knifeCalc(kc.closed, kc.tf), ref = knRef(kc.closed), lv = knifeLevels(kc.closed, kc.lows, kc.tf);
+  var t = knOrigin(symbol) ? knifeCalcLoose(kc.closed, kc.tf) : knifeCalc(kc.closed, kc.tf), ref = knRef(kc.closed), lv = knifeLevels(kc.closed, kc.lows, kc.tf);
   /* referans son kapanmış mum değilse (dönüş mumu kapandı) hangi kırmızıya göre ölçüldüğü yazılır */
   var refTxt = ref && ref.i > 0 ? " · ↩ " + hhmm(Number(kc.closed[ref.i][0])) + " kırmızısına göre" : "";
   if (t) return knifeBox(t + refTxt, lv, kc.tf);
