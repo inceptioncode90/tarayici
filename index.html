@@ -1302,17 +1302,18 @@ function checkSpikes(failed) {
       var n = 0, revAt = -1;
       /* 20 Aralık: bıçaktan gelen coinin ▼ patlamasından sonra takip barajını geçen ilk ▲ mum dönüştür: ▼ patlama biter,
          o mum yeni ▲ patlama olarak takibe başlar (normal coinlerde ters yönlü mum yine sadece ⚠). */
-      var knOrigin = !sp.bull && (knWaitBy[symbol] || knSpikeBy[symbol] === sp.start);
+      var knDrop = !sp.bull && (knWaitBy[symbol] || knSpikeBy[symbol] === sp.start);
       for (var k = 0; idx - k >= 0; k++) {
         var c = raw[idx - k];
         if (Number(c[0]) + tfMs > srvNow()) break;
         var ratio = Number(c[6]) / sp.base;
-        if (k > 0 && knOrigin && Number(c[4]) >= Number(c[1]) && ratio >= hold) { revAt = idx - k; break; }
+        if (k > 0 && knDrop && Number(c[4]) >= Number(c[1]) && ratio >= hold) { revAt = idx - k; break; }
         /* boy, hacim gibi patlamadan önceki sabit ortalamaya göre (sadece bilgi, bozulma kararına girmez) */
         var boy = sp.rbase ? (Number(c[2]) - Number(c[3])) / sp.rbase : null;
         if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); sp.boy = boy; }
         sp.last = ratio; sp.lastBull = Number(c[4]) >= Number(c[1]); sp.lastBoy = boy;
-        if (!(ratio >= (k === 0 ? mult : hold))) { sp.broke = k; break; }
+        /* bıçak dönüşü patlamasının kendi mumu takip barajıyla kabul edildi: o mum da takip barajıyla ölçülür */
+        if (!(ratio >= (k === 0 && !sp.rev ? mult : hold))) { sp.broke = k; break; }
         if (k > 0) n = k;
       }
       sp.n = n;
