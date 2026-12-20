@@ -67,6 +67,10 @@ summary b{white-space:nowrap}
 .set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
 .set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
 .set[open] > summary{margin-bottom:4px}
+.rev{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:7px;font-size:15px;font-weight:700;border:1px solid}
+.rev.r-hi{background:#1f7a52;border-color:#2a8;color:#fff}
+.rev.r-mid{color:#fc3;border-color:#fc3}
+.rev.r-lo{color:#9ab;border-color:#345;font-weight:600}
 </style>
 </head>
 <body>
@@ -773,8 +777,8 @@ var steps = {
         var closed = closedOf(r.list || [], tfMs), t = knifeCalc(closed, tf);
         if (!t) return false;
         /* bıçak bulunan coinde dönüş karşılaştırması için alt dilim de çekilir (alınamazsa bıçak yine yazılır) */
-        return get(klinePath(x.symbol, lt, 8)).then(function(lr) { return knifeRevText(closed, closedOf(lr.list || [], ltMs), tf); }, function() { return ""; })
-          .then(function(rev) { x.knife = t + rev; return true; });
+        return get(klinePath(x.symbol, lt, 8)).then(function(lr) { return knifeRevVal(closed, closedOf(lr.list || [], ltMs), tf); }, function() { return 0; })
+          .then(function(rev) { x.knife = t; x.knRev = rev; x.knTf = tf; return true; });
       });
     });
   }
@@ -826,7 +830,7 @@ function resultCard(x) {
     }
     d.appendChild(stats);
   }
-  if (x.knife) { var kt = el("div", "tags"); kt.appendChild(el("span", "warn", x.knife)); d.appendChild(kt); }
+  if (x.knife) { var kt = el("div", "tags"); kt.appendChild(knifeBox(x.knife, x.knRev, x.knTf)); d.appendChild(kt); }
   info.textContent = "📊 24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue);
   d.appendChild(info);
   return d;
@@ -1432,11 +1436,27 @@ function knifeCalc(c, tf) {
   var x = sum > 0 ? (o - cl) / (sum / KN_LEN) : 0;
   return x >= knSizeNeed() ? "🔪 " + tfName(tf) + " ▼ " + x.toFixed(1) + "x ort. mum" : null;
 }
+/* ↩ dönüş rozeti (20 Aralık: dikkat çekici olsun): kendi satırında; 1.00x+ yeşil zemin, 0.50–1.00 sarı çerçeve, altı gri */
+function knifeRevBadge(v, tf) {
+  if (!(v > 0)) return null;
+  var w = el("div"), cls = v >= 1 ? "r-hi" : v >= 0.5 ? "r-mid" : "r-lo";
+  w.appendChild(el("span", "rev " + cls, "↩ Dönüş " + v.toFixed(2) + "x · " + tfName(KN_LOWER[tf]) + " yeşil / son " + tfName(tf) + " kırmızı"));
+  return w;
+}
+/* 🔪 satırı + altında rozet; satırlı (flex) kartlarda kendi satırını kaplar */
+function knifeBox(text, v, tf) {
+  var d = el("div");
+  d.style.flexBasis = "100%";
+  d.appendChild(el("span", "warn", text));
+  var b = knifeRevBadge(v, tf);
+  if (b) d.appendChild(b);
+  return d;
+}
 function knifeTag(symbol) {
   var kc = knifeBy[symbol];
   if (!kc || kc.tf !== $("kntf").value) return null;
   var t = knifeCalc(kc.closed, kc.tf);
-  return t ? el("span", "warn", t + knifeRevText(kc.closed, kc.low, kc.tf)) : null;
+  return t ? knifeBox(t, knifeRevVal(kc.closed, kc.low, kc.tf), kc.tf) : null;
 }
 
 var PAGES = ["scan", "move", "mom", "sync"], BTN = { scan: "go", move: "mgo", mom: "tgo", sync: "ygo" };
