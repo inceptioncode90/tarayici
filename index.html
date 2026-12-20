@@ -641,7 +641,7 @@ function hints() {
   $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; patlama da " + tfName($("kntf").value) + " mumlarda aranır (Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından); bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
     + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse ve serinin toplam düşüşü, seriden önceki " + KN_LEN + " mumun ortalama gövdesinin en az serideki kapanış sayısı kadar katıysa (kapanış başına en az bir normal mum)"
       : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
-    + " kartta 🔪 yazar. Listeye girmiş coinde eşik aranmaz: kartta serinin gerçek kapanış sayısı yazar, son kapanış bir öncekinin altında değilse “seri bozuldu”. Altındaki dönüş rozetleri, son " + KN_REF_BACK + " kapanmış " + tfName($("kntf").value) + " mum içindeki en yeni gerçek kırmızıya göre, onun kapanışından bu yana (dönüş mumu yeşil kapansa da sürer): Gözlem (" + tfName(KN_LEVELS[$("kntf").value].obs) + "), Ön onay (" + tfName(KN_LEVELS[$("kntf").value].pre) + ") ve ↩ Onay (" + tfName(KN_LOWER[$("kntf").value]) + ") = o dilimin kapanmış mumlarında dipten son kapanışa yükseliş ÷ kırmızının gövdesi; 1.0x = son kırmızının tamamı geri alınmış; küçük kırmızılar (gövdesi önceki 12 mumun ortalama gövdesinden küçük) referans sayılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
+    + " kartta 🔪 yazar. Listeye girmiş coinde eşik aranmaz: kartta serinin gerçek kapanış sayısı yazar, son kapanış bir öncekinin altında değilse “seri bozuldu”. Altındaki dönüş rozetleri, son " + KN_REF_BACK + " kapanmış " + tfName($("kntf").value) + " mum içindeki en yeni gerçek kırmızıya göre, onun kapanışından bu yana (dönüş mumu yeşil kapansa da sürer): Gözlem (" + tfName(KN_LEVELS[$("kntf").value].obs) + "), Ön onay (" + tfName(KN_LEVELS[$("kntf").value].pre) + ") ve ↩ Onay (" + tfName(KN_LEVELS[$("kntf").value].on) + ") = o dilimin kapanmış mumlarında dipten son kapanışa yükseliş ÷ kırmızının gövdesi; 1.0x = son kırmızının tamamı geri alınmış; küçük kırmızılar (gövdesi önceki 12 mumun ortalama gövdesinden küçük) referans sayılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -1003,7 +1003,7 @@ Object.keys(knTfBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knTfB
 function knTfOf(symbol) {
   if (knTfBy[symbol]) return knTfBy[symbol];
   var sp = spikeBy[symbol];
-  if (knOrigin(symbol) && sp && KN_LOWER[sp.tf]) return sp.tf;
+  if (knOrigin(symbol) && sp && KN_LEVELS[sp.tf]) return sp.tf;
   return $("kntf").value;
 }
 function setKnWait(symbol) {
@@ -1476,10 +1476,10 @@ function knWaitN() { return clamp(Math.round(num("knWait", 3)), 1, 50); }
 function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 /* 🔪 etiketi tikten bağımsız: tik sadece Tarama adımını açıp kapatır, Hareket coinlerinde etiket her zaman hesaplanır */
 /* Dönüş karşılaştırması için bir alt dilim (20 Aralık): 4 saat → 1 saat, 1 gün → 4 saat, 1 saat → 15 dk */
-var KN_LOWER = { "D": "240", "240": "30", "60": "15" };
-/* 20 Aralık: dönüş üç seviyede. Onay (on): bugünkü tek mum kuralı (KN_LOWER). Ön onay (pre) ve gözlem (obs): dipten yükseliş.
+/* 20 Aralık: dönüş üç seviyede. Üçü de dipten yükseliş (21 Aralık); fark sadece dilim.
    4 saat: 30 dk / 15 dk / 5 dk (21 Aralık: onay 1 saatten 30 dk ya) · 1 gün: 4 saat / 1 saat / 15 dk · 1 saat: 15 dk / 5 dk / 3 dk (21 Aralık: 1 dk çok gürültülüydü) */
 var KN_LEVELS = { "D": { on: "240", pre: "60", obs: "15" }, "240": { on: "30", pre: "15", obs: "5" }, "60": { on: "15", pre: "5", obs: "3" } };
+/* 21 Aralık: tek tablo; bıçak dilimi mi kontrolü de buradan */
 var KN_LV_ORDER = ["obs", "pre", "on"], KN_LV_NAME = { obs: "Gözlem", pre: "Ön onay", on: "Onay" };
 /* açık bıçak mumunu dolduracak kadar alt dilim mumu (+2) */
 /* 20 Aralık: referans kırmızı en fazla KN_REF_BACK mum geride olabilir; pencere onun kapanışından bugüne (+ açık mum) */
@@ -1617,7 +1617,7 @@ function knifeTag(symbol) {
   if (!kc || kc.tf !== knTfOf(symbol)) return null;
   var t = knOrigin(symbol) ? knifeCalcLoose(kc.closed, kc.tf) : knifeCalc(kc.closed, kc.tf), ref = knRef(kc.closed), lv = knifeLevels(kc.closed, kc.lows, kc.tf);
   /* referans son kapanmış mum değilse (dönüş mumu kapandı) hangi kırmızıya göre ölçüldüğü yazılır */
-  var refTxt = ref && ref.i > 0 ? " · ↩ " + hhmm(Number(kc.closed[ref.i][0])) + " kırmızısına göre" : "";
+  var refTxt = ref && ref.i > 0 ? " · ↩ " + whenText(Number(kc.closed[ref.i][0])) + " kırmızısına göre" : "";
   if (t) return knifeBox(t + refTxt, lv, kc.tf);
   /* seri bozuldu: bıçaktan gelen coinde referans kırmızı duruyorsa dönüş izlenmeye devam eder */
   if (knOrigin(symbol) && ref && knifeRevBadge(lv, kc.tf)) return knifeBox("🔪 " + tfName(kc.tf) + " · seri bozuldu" + refTxt, lv, kc.tf);
