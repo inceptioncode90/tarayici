@@ -205,7 +205,16 @@ function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
 function now() { return new Date().toLocaleTimeString("tr-TR"); }
 function mil(v) { return (Number(v) / 1e6).toFixed(1) + "M"; }
 function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : tf === "D" ? "1 gün" : tf + " dk"; }
-function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+/* 20 Aralık: uygulama iki sekmede açıkken her sekme listeyi kendi hafızasından yazınca diğerinin eklediği coinleri siliyordu.
+   Başka sekme kayıt değiştirince bu sekme eskimiş sayılır: artık yazmaz, ekrana gelince (ya da açıksa hemen) kayıtları yeniden okur. */
+var staleTab = false;
+function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+window.addEventListener("storage", function(e) {
+  if (e.storageArea !== localStorage) return;
+  staleTab = true;
+  if (!document.hidden) location.reload();
+});
+document.addEventListener("visibilitychange", function() { if (!document.hidden && staleTab) location.reload(); });
 function restore(key, def) {
   try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
 }
@@ -921,7 +930,11 @@ $("go").addEventListener("click", function() {
           anchorSpikes([x.symbol], knifeMoveSettings($("kntf").value)).then(function() { store(SPIKE_KEY, spikeBy); paintStars(); });
         }
       }
-      addWatch(x.symbol, spikeRec(x), x.knife ? knifeMoveSettings($("kntf").value) : null);
+      /* 20 Aralık: listedeki coinin aynı dilimde süren patlaması varsa tarama onu ezmez (yeni mum sürenin devamıdır;
+         ezilirse "devam ediyor" geçmişi kaybolur). Elle güncellemek için ☆ "↻ Patlamayı güncelle" kalır. */
+      var rec = spikeRec(x), cur = spikeBy[x.symbol];
+      if (was && rec && cur && !spikeFinal(cur) && cur.tf === rec.tf) rec = null;
+      addWatch(x.symbol, rec, x.knife ? knifeMoveSettings($("kntf").value) : null);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
     if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
