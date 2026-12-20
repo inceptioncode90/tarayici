@@ -126,6 +126,7 @@ summary b{white-space:nowrap}
 <div id="page_sync" hidden>
 <details class="box rules"><summary>ℹ Senkron kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Hareket listesinden <b>günlük trend ile hacim patlaması aynı yönü gösterenler</b>.<br>Trend: son kapanmış günlük mum (Bybit'te 03:00'te kapanır) 12 günlük ortalamanın üstünde ve günlük RSI(12) ≥ 50 ise ▲, ikisi de altındaysa ▼. Gün boyu değişmez. Bugünün canlı mumu farklı yönü gösteriyorsa kartta ⓘ ile bilgi olarak yazılır, Senkron'u etkilemez.<br>
 Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan sonra en az 1 kapanmış mum takip barajını geçmiş olmalı. Patlama bozulunca sinyal biter (ters sinyal yok); sürdükçe süre sınırı yok.<br>
+Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
 Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
@@ -310,12 +311,17 @@ function spread(x) {
    Oran = mumun cirosu / ondan önceki len mumun ortalama cirosu. */
 function spikeAt(raw, off, len) {
   if (off < 0 || raw.length < off + len + 1) return null;
-  var sum = 0;
-  for (var i = off + 1; i <= off + len; i++) sum += Number(raw[i][6]);
+  var sum = 0, rsum = 0;
+  for (var i = off + 1; i <= off + len; i++) { sum += Number(raw[i][6]); rsum += Number(raw[i][2]) - Number(raw[i][3]); }
   var cur = Number(raw[off][6]), avg = sum / len;
   if (!isFinite(cur) || !(avg > 0)) return null;
-  return { ratio: cur / avg, avg: avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), start: Number(raw[off][0]) };
+  /* boy (sadece bilgi): mumun en yüksek–en düşük farkı / önceki len mumun ortalama boyu (hacimle aynı mantık) */
+  var ravg = rsum / len, rng = Number(raw[off][2]) - Number(raw[off][3]), okR = ravg > 0 && isFinite(rng);
+  return { ratio: cur / avg, avg: avg, bull: Number(raw[off][4]) >= Number(raw[off][1]), start: Number(raw[off][0]),
+    ravg: okR ? ravg : null, boy: okR ? rng / ravg : null };
 }
+/* kartta boy yazısı; değer yoksa (eski kayıt) hiç yazılmaz */
+function boyText(v) { return v === null || v === undefined || !isFinite(v) ? "" : " · boy " + v.toFixed(1) + "x"; }
 /* Açık mumda patlama aranmaz. Son kapanmış mum saate göre bulunur (Bybit yeni mumu birkaç saniye geç açarsa
    ilk mum zaten kapanmış olabilir). raw en yeniden eskiye. Yoksa -1. */
 function lastClosedIdx(raw, tf) {
@@ -726,7 +732,7 @@ function runSteps(ids, list, log) {
 /* taramada bulunan patlamanın Hareket'e giden kaydı (hit: coinde son gerçek patlamanın saati, bayatlama için) */
 function spikeRec(x) {
   var p = x.spike;
-  return p ? { tf: p.tf, start: p.start, ratio: p.ratio, bull: p.bull, base: p.avg, mult: p.mult, len: p.len, hold: p.hold, n: 0, hit: p.start } : null;
+  return p ? { tf: p.tf, start: p.start, ratio: p.ratio, bull: p.bull, base: p.avg, rbase: p.ravg, boy: p.boy, mult: p.mult, len: p.len, hold: p.hold, n: 0, hit: p.start } : null;
 }
 function resultCard(x) {
   var p = Number(x.price24hPcnt) * 100, v = spread(x);
@@ -1051,8 +1057,9 @@ function spikeTag(sp) {
   /* bozulan oran iki ondalık ve barajla yazılır: 1.47x yuvarlanıp "1.5x · bozuldu" (baraj 1.5x) gibi çelişkili görünmesin */
   if (sp.broke !== undefined) return el("span", "muted", "✗" + head + (sp.broke === 0 ? "mum kapanınca bozuldu (" + sp.last.toFixed(2) + "x < " + sp.mult + "x)"
     : sp.broke + ". mum" + dir(sp) + " " + sp.last.toFixed(2) + "x < " + (sp.hold || sp.mult) + "x · bozuldu"));
-  if (sp.last === undefined || sp.n === 0) return el("span", cls, "⏳" + head + sp.ratio.toFixed(1) + "x · sonraki mum bekleniyor");
-  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum" + dir(sp) + " " + sp.last.toFixed(1) + "x");
+  /* boy her zaman hacim sayısıyla aynı mumdan: bekleniyorken patlama mumu, takipte son mum */
+  if (sp.last === undefined || sp.n === 0) return el("span", cls, "⏳" + head + "hacim " + sp.ratio.toFixed(1) + "x" + boyText(sp.boy) + " · sonraki mum bekleniyor");
+  return el("span", cls, "⏳" + head + "hacim şişmesi devam ediyor · " + sp.n + ". mum" + dir(sp) + " hacim " + sp.last.toFixed(1) + "x" + boyText(sp.lastBoy));
 }
 
 /* Patlama sürüyor ama son kontrol edilen mum patlamanın tersine kapandı:
@@ -1120,9 +1127,9 @@ function rearmSpikes(failed) {
         if (a.ratio >= mult) { found = a; break; } /* en yeniden eskiye: ilk bulunan en yeni patlama */
       }
       if (found) {
-        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, mult: mult, len: len, hold: hold, n: 0, last: found.ratio, hit: found.start };
+        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, rbase: found.ravg, boy: found.boy, mult: mult, len: len, hold: hold, n: 0, last: found.ratio, hit: found.start };
       } else if (latest && sp.none) {
-        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, mult: mult, len: len, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
+        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, rbase: latest.ravg, boy: latest.boy, mult: mult, len: len, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
       } else if (latest) {
         sp.scanned = latest.start;
       } else {
@@ -1149,7 +1156,10 @@ function checkSpikes(failed) {
       if (spikeBy[symbol] !== sp) return;
       var raw = r.list || [], idx = -1;
       for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) === sp.start) { idx = i; break; }
-      if (!sp.base && idx >= 0) { var a = spikeAt(raw, idx, len); if (a) sp.base = a.avg; }
+      if ((!sp.base || !sp.rbase) && idx >= 0) {
+        var a = spikeAt(raw, idx, len);
+        if (a) { if (!sp.base) sp.base = a.avg; if (!sp.rbase) sp.rbase = a.ravg; }
+      }
       if (idx < 0 || !sp.base) {
         /* veri gelmedi ya da yetersiz: 3 denemeden sonra vazgeç */
         sp.tries = (sp.tries || 0) + 1;
@@ -1163,8 +1173,10 @@ function checkSpikes(failed) {
         var c = raw[idx - k];
         if (Number(c[0]) + tfMs > srvNow()) break;
         var ratio = Number(c[6]) / sp.base;
-        if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); }
-        sp.last = ratio; sp.lastBull = Number(c[4]) >= Number(c[1]);
+        /* boy, hacim gibi patlamadan önceki sabit ortalamaya göre (sadece bilgi, bozulma kararına girmez) */
+        var boy = sp.rbase ? (Number(c[2]) - Number(c[3])) / sp.rbase : null;
+        if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); sp.boy = boy; }
+        sp.last = ratio; sp.lastBull = Number(c[4]) >= Number(c[1]); sp.lastBoy = boy;
         if (!(ratio >= (k === 0 ? mult : hold))) { sp.broke = k; break; }
         if (k > 0) n = k;
       }
@@ -1619,7 +1631,7 @@ function anchorSpikes(list, m) {
       if (watch.indexOf(symbol) < 0) return;
       var raw = r.list || [], sp = spikeAt(raw, lastClosedIdx(raw, m.tf), m.len);
       if (!sp) { errors++; return; }
-      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, mult: m.mult, len: m.len, hold: m.hold, n: 0, last: sp.ratio };
+      var base = { tf: m.tf, start: sp.start, ratio: sp.ratio, bull: sp.bull, base: sp.avg, rbase: sp.ravg, boy: sp.boy, mult: m.mult, len: m.len, hold: m.hold, n: 0, last: sp.ratio };
       if (sp.ratio < m.mult) { base.none = true; base.hit = srvNow(); } else { hit++; base.hit = sp.start; }
       spikeBy[symbol] = base;
     }).catch(function() { errors++; });
