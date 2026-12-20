@@ -871,7 +871,7 @@ function resultCard(x) {
     d.appendChild(stats);
   }
   if (x.knife) { var kt = el("div", "tags"); kt.appendChild(knifeBox(x.knife, x.knRev, x.knTf)); d.appendChild(kt); }
-  info.textContent = "📊 24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue);
+  info.textContent = "📊 24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue) + interestText(x.symbol);
   d.appendChild(info);
   return d;
 }
@@ -942,8 +942,11 @@ $("go").addEventListener("click", function() {
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
     if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
-    list.forEach(function(x) { $("o").appendChild(resultCard(x)); });
-    applyTierFilter();
+    /* 21 Aralık: sonuç coinlerinde İlgi ve AP değişimi de (Hacim satırı); alınamazsa kartlar yine çizilir */
+    return loadInterest(list.map(function(x) { return x.symbol; })).catch(function() {}).then(function() {
+      list.forEach(function(x) { $("o").appendChild(resultCard(x)); });
+      applyTierFilter();
+    });
   }).catch(function(e) {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
   }).then(function() {
@@ -1136,7 +1139,18 @@ function kvs() {
   Array.prototype.forEach.call(arguments, function(x) { if (x) b.appendChild(x); });
   return b;
 }
-function volSpan(symbol) { var x = tickers[symbol]; return x ? el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue)) : null; }
+/* AP değişimi ve İlgi yazısı (Hacim satırının sonu); veri yoksa boş */
+function interestText(symbol) {
+  var i = interestBy[symbol], t = "";
+  if (i && i.oi !== null) t += " " + (i.oi >= 0 ? "▲" : "▼") + "%" + Math.abs(i.oi * 100).toFixed(0) + " (24s)";
+  if (i && i.ratio !== null) t += " · İlgi " + (i.ratio < 0.1 ? i.ratio.toFixed(2) : i.ratio.toFixed(1)) + "x";
+  return t;
+}
+function volSpan(symbol) {
+  var x = tickers[symbol];
+  if (!x) return null;
+  return el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue) + interestText(symbol));
+}
 function revNote(sp) { return sp && sp.rev && !spikeFinal(sp) ? el("span", "warn", "↩ Bıçak dönüşü: ▼ patlamadan sonraki ▲ mum yeni patlama") : null; }
 function shortNote(symbol) { return knBlocksShort(symbol) ? el("span", "muted", "Bıçak sonrası patlama · sürdükçe Senkron Short verilmez") : null; }
 function trendLine(w) {
@@ -1391,7 +1405,36 @@ function todayTag(w) {
   if (!w || w.err || !w.live || w.live === w.trend) return null;
   return el("span", "muted", "ⓘ Bugün canlı: " + (w.live === "up" ? "▲" : w.live === "down" ? "▼" : "↔"));
 }
+/* 21 Aralık: İlgi ve AP değişimi (Hacim satırı, bilgi).
+   İlgi = son kapanmış saatlik ciro ÷ son 7 günün (168 kapanmış saat) ortanca saatlik cirosu; ortanca: tek pompa saati bozmasın.
+   AP değişimi = şimdiki açık pozisyon ÷ 24 saat önceki − 1 (Bybit open-interest, 1 saatlik).
+   interestBy[coin] = { h: hesaplandığı saat, ratio, oi }. Saatte bir yenilenir. */
+var interestBy = {};
+function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
+function loadInterest(list) {
+  var hour = Math.floor(srvNow() / 3600000) * 3600000;
+  var due = (Array.isArray(list) ? list : watch).filter(function(s) { return !interestBy[s] || interestBy[s].h !== hour; });
+  return pool(due, PAR, function(symbol) {
+    var oiPath = "/v5/market/open-interest?category=linear&intervalTime=1h&limit=25&symbol=" + encodeURIComponent(symbol);
+    return Promise.all([get(klinePath(symbol, "60", 170)).catch(function() { return null; }), get(oiPath).catch(function() { return null; })]).then(function(res) {
+      var rec = { h: hour, ratio: null, oi: null };
+      if (res[0]) {
+        var c = closedOf(res[0].list || [], 3600000).slice(0, 168), med = median(c.map(function(x) { return Number(x[6]); }));
+        if (c.length >= 24 && med > 0) rec.ratio = Number(c[0][6]) / med;
+      }
+      if (res[1]) {
+        var o = res[1].list || [];
+        if (o.length >= 25 && Number(o[24].openInterest) > 0) rec.oi = Number(o[0].openInterest) / Number(o[24].openInterest) - 1;
+      }
+      /* veri hiç gelmediyse saat işaretlenmez, sonraki kontrolde yeniden denenir */
+      if (rec.ratio !== null || rec.oi !== null) interestBy[symbol] = rec;
+    });
+  });
+}
 function loadDaily(list) {
+  return Promise.all([loadDailyOnly(list), loadInterest(list).catch(function() {})]).then(function(r) { return r[0]; });
+}
+function loadDailyOnly(list) {
   /* 15 dakikadan eskiyse ya da günlük mum (03:00, UTC gün) kaydedildiğinden beri kapandıysa yeniden çekilir */
   var day = Math.floor(srvNow() / 86400000);
   var stale = (Array.isArray(list) ? list : watch).filter(function(s) { return !dailyBy[s] || Date.now() - dailyBy[s].t > DAILY_TTL || dailyBy[s].d !== day; });
