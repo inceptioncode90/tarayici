@@ -79,7 +79,8 @@ summary b{white-space:nowrap}
 .kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
 .kv > .v > .row{width:100%}
 .dv{color:#c3ccd8}
-.rev{display:inline-block;margin-top:2px;padding:3px 10px;border-radius:7px;font-size:15px;font-weight:700;border:1px solid}
+.revs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.rev{display:inline-block;padding:2px 8px;border-radius:7px;font-size:13px;font-weight:700;border:1px solid}
 .rev.r-hi{background:#1f7a52;border-color:#2a8;color:#fff}
 .rev.r-mid{color:#d7dee8;border-color:#5a6b85}
 .rev.r-lo{color:#9ab;border-color:#345;font-weight:600}
@@ -640,7 +641,7 @@ function hints() {
   $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; patlama da " + tfName($("kntf").value) + " mumlarda aranır (Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından); bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
     + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse ve serinin toplam düşüşü, seriden önceki " + KN_LEN + " mumun ortalama gövdesinin en az serideki kapanış sayısı kadar katıysa (kapanış başına en az bir normal mum)"
       : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
-    + " kartta 🔪 yazar. Yanındaki ↩ (dönüş): son kapanmış " + tfName($("kntf").value) + " kırmızı mumdan sonra kapanan " + tfName(KN_LOWER[$("kntf").value]) + " mumlarından en büyük yeşilin gövdesi ÷ o kırmızının gövdesi; 1.0x = tek mum son kırmızının tamamını geri almış; son kırmızının gövdesi önceki 12 mumun ortalama gövdesinden küçükse (dipte yatay) yazılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
+    + " kartta 🔪 yazar. Altındaki dönüş rozetleri, son kapanmış " + tfName($("kntf").value) + " kırmızı mumdan sonra (açık mumun içinde): Gözlem (" + tfName(KN_LEVELS[$("kntf").value].obs) + ") ve Ön onay (" + tfName(KN_LEVELS[$("kntf").value].pre) + ") = o dilimin kapanmış mumlarında dipten son kapanışa yükseliş ÷ kırmızının gövdesi; ↩ Onay (" + tfName(KN_LOWER[$("kntf").value]) + ") = en büyük yeşil gövde ÷ kırmızının gövdesi; 1.0x = son kırmızının tamamı geri alınmış; son kırmızının gövdesi önceki 12 mumun ortalama gövdesinden küçükse (dipte yatay) yazılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -807,14 +808,17 @@ var steps = {
      Daralma ile aynı anda açılamaz. Bulunan coinler Hareket'e eklenir, bekleme süresince patlama bekler (knWaitBy). */
   kn: function(l) {
     var tf = $("kntf").value, tfMs = knTfMs(tf);
-    var lt = KN_LOWER[tf], ltMs = knTfMs(lt);
     return scan(l, "Düşen bıçak aranıyor", function(x) {
       return get(klinePath(x.symbol, tf, 30)).then(function(r) {
         var closed = closedOf(r.list || [], tfMs), t = knifeCalc(closed, tf);
         if (!t) return false;
         /* bıçak bulunan coinde dönüş karşılaştırması için alt dilim de çekilir (alınamazsa bıçak yine yazılır) */
-        return get(klinePath(x.symbol, lt, 8)).then(function(lr) { return knifeRevVal(closed, closedOf(lr.list || [], ltMs), tf); }, function() { return 0; })
-          .then(function(rev) { x.knife = t; x.knRev = rev; x.knTf = tf; return true; });
+        return Promise.all(KN_LV_ORDER.map(function(lv) {
+          var lt = KN_LEVELS[tf][lv];
+          return get(klinePath(x.symbol, lt, knLvLimit(tf, lt))).then(function(lr) { return closedOf(lr.list || [], knTfMs(lt)); }, function() { return null; });
+        })).then(function(ls) {
+          x.knife = t; x.knRev = knifeLevels(closed, { obs: ls[0], pre: ls[1], on: ls[2] }, tf); x.knTf = tf; return true;
+        });
       });
     });
   }
@@ -1417,28 +1421,55 @@ function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 /* 🔪 etiketi tikten bağımsız: tik sadece Tarama adımını açıp kapatır, Hareket coinlerinde etiket her zaman hesaplanır */
 /* Dönüş karşılaştırması için bir alt dilim (20 Aralık): 4 saat → 1 saat, 1 gün → 4 saat, 1 saat → 15 dk */
 var KN_LOWER = { "D": "240", "240": "60", "60": "15" };
+/* 20 Aralık: dönüş üç seviyede. Onay (on): bugünkü tek mum kuralı (KN_LOWER). Ön onay (pre) ve gözlem (obs): dipten yükseliş.
+   4 saat: 1 saat / 15 dk / 5 dk · 1 gün: 4 saat / 1 saat / 15 dk · 1 saat: 15 dk / 5 dk / 1 dk */
+var KN_LEVELS = { "D": { on: "240", pre: "60", obs: "15" }, "240": { on: "60", pre: "15", obs: "5" }, "60": { on: "15", pre: "5", obs: "1" } };
+var KN_LV_ORDER = ["obs", "pre", "on"], KN_LV_NAME = { obs: "Gözlem", pre: "Ön onay", on: "Onay" };
+/* açık bıçak mumunu dolduracak kadar alt dilim mumu (+2) */
+/* 20 Aralık: referans kırmızı en fazla KN_REF_BACK mum geride olabilir; pencere onun kapanışından bugüne (+ açık mum) */
+var KN_REF_BACK = 6;
+function knLvLimit(tf, lt) { return Math.min(1000, Math.ceil((KN_REF_BACK + 1) * knTfMs(tf) / knTfMs(lt)) + 2); }
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 function loadKnife(list) {
   /* her coin kendi bıçak diliminde (knTfOf) */
-  var cfg = function(s) {
-    var tf = knTfOf(s), tfMs = knTfMs(tf), lt = KN_LOWER[tf], ltMs = knTfMs(lt);
-    return { tf: tf, tfMs: tfMs, candle: Math.floor(srvNow() / tfMs) * tfMs, lt: lt, ltMs: ltMs, lcandle: Math.floor(srvNow() / ltMs) * ltMs };
-  };
-  var due = (Array.isArray(list) ? list : watch).filter(function(s) { var k = knifeBy[s], c = cfg(s); return !k || k.tf !== c.tf || k.candle !== c.candle || k.lcandle !== c.lcandle; });
+  /* her seviye kendi mumu kapandıkça yenilenir (5 dk her 5 dakikada, 1 saat saatte bir) */
+  var cur = function(tf) { var ms = knTfMs(tf); return Math.floor(srvNow() / ms) * ms; };
+  var needLv = function(k, tf) { return KN_LV_ORDER.filter(function(lv) { return !k || k.tf !== tf || !k.lc || k.lc[lv] !== cur(KN_LEVELS[tf][lv]); }); };
+  var due = (Array.isArray(list) ? list : watch).filter(function(s) { var k = knifeBy[s], tf = knTfOf(s); return !k || k.tf !== tf || k.candle !== cur(tf) || needLv(k, tf).length; });
   return pool(due, PAR, function(symbol) {
-    var c = cfg(symbol), tf = c.tf, tfMs = c.tfMs, candle = c.candle, lt = c.lt, ltMs = c.ltMs, lcandle = c.lcandle;
-    return Promise.all([get(klinePath(symbol, tf, 30)), get(klinePath(symbol, lt, 8))]).then(function(res) {
-      var raw = res[0].list || [], lraw = res[1].list || [];
-      /* Bybit yeni mumu henüz açmadıysa önbelleğe alınmaz, sonraki kontrolde yeniden çekilir */
-      knifeBy[symbol] = { tf: tf, candle: raw.length && Number(raw[0][0]) === candle ? candle : 0, closed: closedOf(raw, tfMs),
-        lcandle: lraw.length && Number(lraw[0][0]) === lcandle ? lcandle : 0, low: closedOf(lraw, ltMs) };
+    var tf = knTfOf(symbol), tfMs = knTfMs(tf), candle = cur(tf), old = knifeBy[symbol];
+    var keep = old && old.tf === tf ? old : null, lvs = needLv(keep, tf);
+    var main = keep && keep.candle === candle ? Promise.resolve(null) : get(klinePath(symbol, tf, 30));
+    return Promise.all([main].concat(lvs.map(function(lv) { var lt = KN_LEVELS[tf][lv]; return get(klinePath(symbol, lt, knLvLimit(tf, lt))).catch(function() { return null; }); }))).then(function(res) {
+      var k = { tf: tf, candle: keep ? keep.candle : 0, closed: keep ? keep.closed : [], lc: keep && keep.lc ? JSON.parse(JSON.stringify(keep.lc)) : {}, lows: keep && keep.lows ? keep.lows : {} };
+      if (res[0]) {
+        var raw = res[0].list || [];
+        /* Bybit yeni mumu henüz açmadıysa önbelleğe alınmaz, sonraki kontrolde yeniden çekilir */
+        k.candle = raw.length && Number(raw[0][0]) === candle ? candle : 0; k.closed = closedOf(raw, tfMs);
+      }
+      lvs.forEach(function(lv, i) {
+        var r = res[i + 1], lt = KN_LEVELS[tf][lv], c = cur(lt);
+        if (!r) { k.lc[lv] = 0; return; }
+        var lraw = r.list || [];
+        k.lc[lv] = lraw.length && Number(lraw[0][0]) === c ? c : 0;
+        k.lows[lv] = closedOf(lraw, knTfMs(lt));
+      });
+      knifeBy[symbol] = k;
     }).catch(function() {});
   });
 }
 /* ↩ Dönüş: son kapanmış bıçak mumu kırmızıysa, ondan sonra (açık bıçak mumunun içinde) kapanan alt dilim mumlarından en büyük
    yeşil gövde ÷ o kırmızı gövde. 1.0x = tek bir alt dilim mumu son büyük kırmızının tamamını geri almış. Yeşil yoksa yazılmaz. */
-function knifeRevVal(c, low, tf) {
-  if (!c || !c.length || !low) return 0;
+/* 20 Aralık: referans = son KN_REF_BACK kapanmış mum içinde en yeni GERÇEK kırmızı (dönüş mumu yeşil kapanınca ya da arada
+   küçük bir kırmızı gelince referans kaybolmasın). Sonuç: { i, red } ya da null. */
+function knRef(c) {
+  if (!c) return null;
+  for (var i = 0; i < Math.min(KN_REF_BACK, c.length - 1); i++) { var r = knRed(c.slice(i)); if (r) return { i: i, red: r }; }
+  return null;
+}
+/* c[0] mumunun kırmızı gövdesi; gerçek bir düşüş mumu değilse 0 */
+function knRed(c) {
+  if (!c || !c.length) return 0;
   var o = Number(c[0][1]), cl = Number(c[0][4]), red = o - cl;
   if (!(red > 0)) return 0;
   /* 20 Aralık: son kırmızı gerçek bir düşüş mumu olmalı: gövdesi önceki KN_LEN (12) mumun ortalama gövdesinden büyük.
@@ -1446,8 +1477,29 @@ function knifeRevVal(c, low, tf) {
   var n = Math.min(KN_LEN, c.length - 1), sb = 0;
   if (n < 1) return 0;
   for (var j = 1; j <= n; j++) sb += Math.abs(Number(c[j][4]) - Number(c[j][1]));
-  if (!(red > sb / n)) return 0;
-  var from = Number(c[0][0]) + knTfMs(tf), best = 0;
+  return red > sb / n ? red : 0;
+}
+/* Ön onay / gözlem: açık bıçak mumunun içinde kapanmış alt dilim mumlarının en düşük noktasından son kapanışa yükseliş ÷ kırmızı gövde */
+function knifeRiseVal(c, low, tf) {
+  var ref = knRef(c);
+  if (!ref || !low) return 0;
+  var red = ref.red, from = Number(c[ref.i][0]) + knTfMs(tf), minL = Infinity, last = null;
+  low.forEach(function(x) {
+    if (Number(x[0]) < from) return;
+    if (last === null) last = Number(x[4]); /* en yeniden eskiye: ilk = son kapanış */
+    minL = Math.min(minL, Number(x[3]));
+  });
+  return last !== null && last > minL ? (last - minL) / red : 0;
+}
+/* üç seviyenin değerleri: { obs, pre, on } */
+function knifeLevels(c, lows, tf) {
+  lows = lows || {};
+  return { obs: knifeRiseVal(c, lows.obs, tf), pre: knifeRiseVal(c, lows.pre, tf), on: knifeRevVal(c, lows.on, tf) };
+}
+function knifeRevVal(c, low, tf) {
+  var ref = knRef(c);
+  if (!ref || !low) return 0;
+  var red = ref.red, from = Number(c[ref.i][0]) + knTfMs(tf), best = 0;
   low.forEach(function(x) {
     if (Number(x[0]) < from) return;
     var g = Number(x[4]) - Number(x[1]);
@@ -1479,25 +1531,37 @@ function knifeCalc(c, tf) {
   return x >= knSizeNeed() ? "🔪 " + tfName(tf) + " ▼ " + x.toFixed(1) + "x ort. mum" : null;
 }
 /* ↩ dönüş rozeti (20 Aralık: dikkat çekici olsun): kendi satırında; 1.00x+ yeşil zemin, 0.50–1.00 sarı çerçeve, altı gri */
-function knifeRevBadge(v, tf) {
-  if (!(v > 0)) return null;
-  var w = el("div"), cls = v >= 1 ? "r-hi" : v >= 0.5 ? "r-mid" : "r-lo";
-  w.appendChild(el("span", "rev " + cls, "↩ Dönüş " + v.toFixed(2) + "x · " + tfName(KN_LOWER[tf]) + " yeşil / son " + tfName(tf) + " kırmızı"));
-  return w;
+/* 20 Aralık: üç küçük rozet yan yana (Gözlem · Ön onay · Onay), her biri kendi değerinin renginde; değeri olmayan yazılmaz */
+function knifeRevBadge(lv, tf) {
+  if (!lv) return null;
+  var w = el("div", "revs");
+  KN_LV_ORDER.forEach(function(k) {
+    var v = lv[k];
+    /* dipten yükseliş çok küçükse (0.05x altı) yazılmaz: henüz dönüş yok */
+    if (!(v > 0) || (k !== "on" && v < 0.05)) return;
+    var cls = v >= 1 ? "r-hi" : v >= 0.5 ? "r-mid" : "r-lo";
+    w.appendChild(el("span", "rev " + cls, (k === "on" ? "↩ " : "") + KN_LV_NAME[k] + " " + tfName(KN_LEVELS[tf][k]) + " " + v.toFixed(2) + "x"));
+  });
+  return w.childNodes.length ? w : null;
 }
 /* 🔪 satırı + altında rozet; satırlı (flex) kartlarda kendi satırını kaplar */
 function knifeBox(text, v, tf) {
   var d = el("div", "row");
   d.appendChild(el("span", "kn", text));
   var b = knifeRevBadge(v, tf);
-  if (b) d.appendChild(b.firstChild);
+  if (b) d.appendChild(b);
   return d;
 }
 function knifeTag(symbol) {
   var kc = knifeBy[symbol];
   if (!kc || kc.tf !== knTfOf(symbol)) return null;
-  var t = knifeCalc(kc.closed, kc.tf);
-  return t ? knifeBox(t, knifeRevVal(kc.closed, kc.low, kc.tf), kc.tf) : null;
+  var t = knifeCalc(kc.closed, kc.tf), ref = knRef(kc.closed), lv = knifeLevels(kc.closed, kc.lows, kc.tf);
+  /* referans son kapanmış mum değilse (dönüş mumu kapandı) hangi kırmızıya göre ölçüldüğü yazılır */
+  var refTxt = ref && ref.i > 0 ? " · ↩ " + hhmm(Number(kc.closed[ref.i][0])) + " kırmızısına göre" : "";
+  if (t) return knifeBox(t + refTxt, lv, kc.tf);
+  /* seri bozuldu: bıçaktan gelen coinde referans kırmızı duruyorsa dönüş izlenmeye devam eder */
+  if (knOrigin(symbol) && ref && knifeRevBadge(lv, kc.tf)) return knifeBox("🔪 " + tfName(kc.tf) + " · seri bozuldu" + refTxt, lv, kc.tf);
+  return null;
 }
 
 var PAGES = ["scan", "move", "mom", "sync"], BTN = { scan: "go", move: "mgo", mom: "tgo", sync: "ygo" };
@@ -1735,8 +1799,8 @@ $("ysub_knife").addEventListener("click", function() { showSyncSub("knife"); });
 function knList() { return watch.filter(knOrigin); }
 function renderKnifeList() {
   $("yk").textContent = "";
-  var rev = function(s) { var k = knifeBy[s]; return k ? knifeRevVal(k.closed, k.low, k.tf) : 0; };
-  var list = knList().sort(function(a, b) { return rev(b) - rev(a) || watch.indexOf(a) - watch.indexOf(b); });
+  var lv = function(s) { var k = knifeBy[s]; return k ? knifeLevels(k.closed, k.lows, k.tf) : { obs: 0, pre: 0, on: 0 }; };
+  var list = knList().sort(function(a, b) { var x = lv(a), y = lv(b); return y.on - x.on || y.pre - x.pre || y.obs - x.obs || watch.indexOf(a) - watch.indexOf(b); });
   list.forEach(function(s) {
     var d = el("div", "r"), w = dailyBy[s], sp = spikeBy[s];
     d.appendChild(cardTop(s, null, function() {
