@@ -612,9 +612,9 @@ function hints() {
   $("knRunL").hidden = !knRun; $("knSizeL").hidden = knRun;
   h.kn = tfName($("kntf").value) + " · " + (knRun ? knRunNeed() + " kapanış" : knSizeNeed() + "x") + " · bekleme " + knWaitN();
   $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; patlama da " + tfName($("kntf").value) + " mumlarda aranır (Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından); bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
-    + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse"
+    + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse ve serinin toplam düşüşü, seriden önceki " + KN_LEN + " mumun ortalama gövdesinin en az serideki kapanış sayısı kadar katıysa (kapanış başına en az bir normal mum)"
       : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
-    + " kartta 🔪 yazar. Yanındaki ↩ (dönüş): son kapanmış " + tfName($("kntf").value) + " kırmızı mumdan sonra kapanan " + tfName(KN_LOWER[$("kntf").value]) + " mumlarından en büyük yeşilin gövdesi ÷ o kırmızının gövdesi; 1.0x = tek mum son kırmızının tamamını geri almış (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
+    + " kartta 🔪 yazar. Yanındaki ↩ (dönüş): son kapanmış " + tfName($("kntf").value) + " kırmızı mumdan sonra kapanan " + tfName(KN_LOWER[$("kntf").value]) + " mumlarından en büyük yeşilin gövdesi ÷ o kırmızının gövdesi; 1.0x = tek mum son kırmızının tamamını geri almış; son kırmızının gövdesi önceki 12 mumun ortalama gövdesinden küçükse (dipte yatay) yazılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -1368,6 +1368,12 @@ function knifeRevVal(c, low, tf) {
   if (!c || !c.length || !low) return 0;
   var o = Number(c[0][1]), cl = Number(c[0][4]), red = o - cl;
   if (!(red > 0)) return 0;
+  /* 20 Aralık: son kırmızı gerçek bir düşüş mumu olmalı: gövdesi önceki KN_LEN (12) mumun ortalama gövdesinden büyük.
+     Dipte yatay giderken minik bir kırmızıya göre oran şişmesin (JELLY örneği). */
+  var n = Math.min(KN_LEN, c.length - 1), sb = 0;
+  if (n < 1) return 0;
+  for (var j = 1; j <= n; j++) sb += Math.abs(Number(c[j][4]) - Number(c[j][1]));
+  if (!(red > sb / n)) return 0;
   var from = Number(c[0][0]) + knTfMs(tf), best = 0;
   low.forEach(function(x) {
     if (Number(x[0]) < from) return;
@@ -1381,7 +1387,15 @@ function knifeCalc(c, tf) {
   if ($("knmode").value === "run") {
     var n = 0;
     for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
-    return n >= knRunNeed() ? "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş" : null;
+    if (n < knRunNeed()) return null;
+    /* 20 Aralık: dipte yatayda minik kapanışlar ve normal geri çekilmeler bıçak sayılmasın. Serinin toplam düşüşü (düşüş
+       başlamadan önceki kapanış − son kapanış), seriden önceki KN_LEN (12) mumun ortalama gövdesinin en az serideki kapanış
+       sayısı kadar katı olmalı: kapanış başına en az bir normal mum kadar düşüş (normalden hızlı). */
+    var m = Math.min(KN_LEN, c.length - 1 - n), sb = 0;
+    for (var k = 1; k <= m; k++) sb += Math.abs(Number(c[n + k][4]) - Number(c[n + k][1]));
+    var drop = Number(c[n][4]) - Number(c[0][4]);
+    if (m > 0 && !(drop >= n * sb / m)) return null;
+    return "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş";
   }
   if (c.length < KN_LEN + 1) return null;
   var o = Number(c[0][1]), cl = Number(c[0][4]);
