@@ -129,7 +129,7 @@ Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan 
 Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
 <div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron adayı (0)</button></div>
 <div id="ys"></div>
@@ -419,24 +419,32 @@ function divergence(k, bull, maxAge, useMfi) {
   /* RSI ve MFI periyodu 12: Bybit grafiğindeki RSI12 ile aynı (günlük RSI ve daralmayla tutarlı) */
   var r = rsiSeries(k.map(function(x) { return x.c; }), DIV_LEN);
   var m = useMfi ? mfiSeries(k, DIV_LEN) : null;
+  /* (a, b) çifti, b mumu kapandığı anda geçerli bir uyumsuzluk mu (sadece b'ye kadarki mumlarla; RSI/MFI geçmişe bakar) */
+  function pairOk(a, b) {
+    var gap = b - a;
+    if (gap < 5 || gap > DIV_GAP || r[a] === null || r[b] === null || (m && (m[a] === null || m[b] === null))) return false;
+    if (!(price[b] < price[a])) return false;
+    for (var l = 1; l <= W; l++) if (b - l < 0 || price[b] >= price[b - l]) return false;
+    /* aradaki mumlar a'dan b'ye çizilen düz çizginin altına (tepede üstüne) inmemeli */
+    for (var q = a + 1; q < b; q++) if (price[q] < price[a] + (price[b] - price[a]) * (q - a) / gap) return false;
+    return sign * (r[b] - r[a]) > 0 && (!m || sign * (m[b] - m[a]) > 0);
+  }
   for (var b = n - 1; b >= W && n - 1 - b <= maxAge; b--) {
-    var cand = true;
-    for (var l = 1; l <= W; l++) if (price[b] >= price[b - l]) cand = false;
-    for (var t = b + 1; t < n; t++) if (price[t] < price[b]) cand = false;
-    if (!cand || r[b] === null || (m && m[b] === null)) continue;
+    var brk = false;
+    for (var t = b + 1; t < n; t++) if (price[t] < price[b]) { brk = true; break; }
+    if (brk) continue;
     for (var p = piv.length - 1; p >= 0; p--) {
-      var a = piv[p], gap = b - a;
-      if (gap < 5) continue;
-      if (gap > DIV_GAP) break;
-      /* aradaki mumlar a'dan b'ye çizilen düz çizginin altına (tepede üstüne) inmemeli */
-      var cut = false;
-      for (var q = a + 1; q < b && !cut; q++) {
-        if (price[q] < price[a] + (price[b] - price[a]) * (q - a) / gap) cut = true;
-      }
-      if (cut) continue;
-      if (price[b] < price[a] && r[a] !== null && sign * (r[b] - r[a]) > 0 && (!m || (m[a] !== null && sign * (m[b] - m[a]) > 0))) {
-        return { age: n - 1 - b, t: k[b].t, px: bull ? k[b].l : k[b].h };
-      }
+      var a = piv[p];
+      if (b - a < 5) continue;
+      if (b - a > DIV_GAP) break;
+      if (!pairOk(a, b)) continue;
+      /* 20 Aralık: aynı eski noktayla (a) daha önce bir uyumsuzluk kurulmuş ve dibi/tepesi sonra kapanmış mumla kırılmışsa
+         o uyumsuzluk bozulmuştur; yeni dipten/tepeden aynı a ile yeniden üretilmez (dip kaydırma yok, "Yeni" tekrar çalmaz).
+         Aradaki mum b'den daha uç olamaz (çizgi kuralı), yani daha önce kurulan nokta mutlaka kırılmıştır. */
+      var reborn = false;
+      for (var jb = a + 5; jb < b && !reborn; jb++) if (pairOk(a, jb)) reborn = true;
+      if (reborn) continue;
+      return { age: n - 1 - b, t: k[b].t, px: bull ? k[b].l : k[b].h };
     }
   }
   return null;
