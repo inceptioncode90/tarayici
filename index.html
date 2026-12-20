@@ -146,7 +146,7 @@ Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan 
 Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>🔪 Düşen bıçak (Ayarlar'da açılır): sadece bilgi, Senkron'u etkilemez.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>🔪 Düşen bıçak taramasından gelen coinde, beklemeyi bitiren patlama sürdükçe Senkron Short verilmez (dipte Short olmasın); Long serbest. O patlama bozulup yenisi gelince kural kalkar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
 <div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron adayı (0)</button></div>
 <div id="ys"></div>
@@ -927,6 +927,14 @@ function setKnWait(symbol) {
   knWaitBy[symbol] = Math.max(knWaitBy[symbol] || 0, until);
   store(KN_WAIT_KEY, knWaitBy);
 }
+/* Bıçak beklemesini bitiren patlama (20 Aralık): knSpikeBy[coin] = o patlamanın başlangıcı. Bu patlama sürdükçe Senkron Short
+   verilmez (dipteki teslimiyet hacmi genelde ▼ mumdur; trend ▼ ile birleşip tam dipte Short üretmesin). Patlama bozulup yenisi
+   gelince başlangıç değişir, kural kendiliğinden kalkar. */
+var KN_SPIKE_KEY = "bicak_patlama_v1";
+var knSpikeBy = restore(KN_SPIKE_KEY, {});
+if (!knSpikeBy || typeof knSpikeBy !== "object" || Array.isArray(knSpikeBy)) knSpikeBy = {};
+Object.keys(knSpikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knSpikeBy[s]; });
+function knBlocksShort(symbol) { var sp = spikeBy[symbol]; return !!(sp && knSpikeBy[symbol] && knSpikeBy[symbol] === sp.start); }
 /* coinin bekleme bitişi (daralma ya da bıçak, hangisi geç bitiyorsa); yoksa 0 */
 function waitOf(symbol) { return Math.max(sqWaitBy[symbol] || 0, knWaitBy[symbol] || 0); }
 function clearWait(symbol) {
@@ -977,6 +985,7 @@ function removeWatch(symbol) {
   watch.splice(i, 1);
   delete spikeBy[symbol];
   clearWait(symbol);
+  if (knSpikeBy[symbol]) { delete knSpikeBy[symbol]; store(KN_SPIKE_KEY, knSpikeBy); }
   forgetDiv(symbol);
   delete dailyBy[symbol]; delete knifeBy[symbol];
   delete syncSince[symbol]; delete candSince[symbol];
@@ -1040,6 +1049,11 @@ function renderMove() {
       var wt = el("div", "tags");
       wt.appendChild(el("span", "muted", "🗜 Daralmadan geldi · patlama bekleniyor · " + hhmm(sqWaitBy[symbol]) + "'e kadar"));
       d.appendChild(wt);
+    }
+    if (knBlocksShort(symbol)) {
+      var kb = el("div", "tags");
+      kb.appendChild(el("span", "muted", "🔪 Bıçak sonrası patlama · bu patlama sürdükçe Senkron Short verilmez"));
+      d.appendChild(kb);
     }
     if (knWaitBy[symbol] && (!sp || sp.none)) {
       var kw = el("div", "tags");
@@ -1436,7 +1450,10 @@ function pruneStale() {
     /* daralmadan gelen coin: patlama geldiyse bekleme kaydı biter (normal kural); gelmediyse bekleme süresince çıkmaz,
        süre dolunca çıkar (Senkron adayı olan coin yine kalır) */
     var wt = waitOf(s);
-    if (wt && sp && !sp.none) clearWait(s);
+    if (wt && sp && !sp.none) {
+      if (knWaitBy[s]) { knSpikeBy[s] = sp.start; store(KN_SPIKE_KEY, knSpikeBy); }
+      clearWait(s);
+    }
     else if (wt && sp && sp.none) {
       if (srvNow() < wt) return;
       if (!divKeeps(s)) { pruned.push(s); removeWatch(s); }
@@ -1490,6 +1507,7 @@ function syncList() {
   watch.forEach(function(symbol) {
     var a = trendSide(symbol), b = spikeSide(symbol);
     if (!a || a !== b) return;
+    if (a === "S" && knBlocksShort(symbol)) return;
     var h = hitsBy[symbol], t = (h && h.times) || {}, d = a === "L" ? "B" : "S", o = a === "L" ? "S" : "B";
     var div = d in t ? (divOld(symbol, d) ? "old" : "same") : o in t ? "against" : "none";
     out.push({ symbol: symbol, side: a, div: div, opp: d in t && o in t && !divOld(symbol, o) });
