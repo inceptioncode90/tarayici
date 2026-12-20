@@ -923,14 +923,14 @@ $("go").addEventListener("click", function() {
     var added = 0;
     list.forEach(function(x) {
       if (!x.spike && !x.sqNow && !x.knife) return;
-      var was = watch.indexOf(x.symbol) >= 0;
+      var was = watch.indexOf(x.symbol) >= 0, wasKn = was && knOrigin(x.symbol) ? knTfOf(x.symbol) : null;
       /* daralmadan gelen coin (patlama kapalı): bekleme süresi bu taramadan başlar, coin zaten listedeyse süre yenilenir */
       if (x.sqNow) setSqWait(x.symbol);
       /* düşen bıçaktan gelen coin: bekleme bu taramadan başlar, coin zaten listedeyse süre yenilenir */
       if (x.knife) {
         setKnWait(x.symbol);
         var ksp = spikeBy[x.symbol];
-        if (was && ksp && ksp.none && ksp.tf !== $("kntf").value) {
+        if (was && !wasKn && ksp && ksp.none && ksp.tf !== $("kntf").value) {
           anchorSpikes([x.symbol], knifeMoveSettings($("kntf").value)).then(function() { store(SPIKE_KEY, spikeBy); paintStars(); });
         }
       }
@@ -938,6 +938,8 @@ $("go").addEventListener("click", function() {
          ezilirse "devam ediyor" geçmişi kaybolur). Elle güncellemek için ☆ "↻ Patlamayı güncelle" kalır. */
       var rec = spikeRec(x), cur = spikeBy[x.symbol];
       if (was && rec && cur && !spikeFinal(cur) && cur.tf === rec.tf) rec = null;
+      /* bıçak coininin patlaması kendi diliminde kalır: başka dilimdeki taramanın patlaması yazılmaz */
+      if (wasKn && rec && rec.tf !== wasKn) rec = null;
       addWatch(x.symbol, rec, x.knife ? knifeMoveSettings($("kntf").value) : null);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
@@ -1005,9 +1007,10 @@ function knTfOf(symbol) {
   return $("kntf").value;
 }
 function setKnWait(symbol) {
-  knTfBy[symbol] = $("kntf").value;
-  store(KN_TF_KEY, knTfBy);
-  var until = srvNow() + knWaitN() * knTfMs($("kntf").value);
+  /* 21 Aralık: listede zaten bıçak olarak duran coin ilk diliminde kalır; başka dilimdeki tarama sadece beklemeyi yeniler */
+  var keep = watch.indexOf(symbol) >= 0 && knOrigin(symbol) && knTfBy[symbol];
+  if (!keep) { knTfBy[symbol] = $("kntf").value; store(KN_TF_KEY, knTfBy); }
+  var until = srvNow() + knWaitN() * knTfMs(knTfBy[symbol]);
   knWaitBy[symbol] = Math.max(knWaitBy[symbol] || 0, until);
   store(KN_WAIT_KEY, knWaitBy);
 }
@@ -1018,6 +1021,16 @@ var KN_SPIKE_KEY = "bicak_patlama_v1";
 var knSpikeBy = restore(KN_SPIKE_KEY, {});
 if (!knSpikeBy || typeof knSpikeBy !== "object" || Array.isArray(knSpikeBy)) knSpikeBy = {};
 Object.keys(knSpikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knSpikeBy[s]; });
+/* 21 Aralık onarımı: önceki sürümde başka dilimdeki tarama bıçak coininin dilimini değiştiriyordu (ONDO 4 saat → 1 saat).
+   Bıçak sonrası patlaması bıçak dilimlerinden birindeyse ve kayıtlı dilimden farklıysa, patlamanın dilimi geri yazılır. */
+(function() {
+  var fixed = false;
+  Object.keys(knTfBy).forEach(function(s) {
+    var sp = spikeBy[s];
+    if (sp && !sp.none && { "60": 1, "240": 1, "D": 1 }[sp.tf] && knSpikeBy[s] === sp.start && knTfBy[s] !== sp.tf) { knTfBy[s] = sp.tf; fixed = true; }
+  });
+  if (fixed) store(KN_TF_KEY, knTfBy);
+})();
 /* bekleme kaydı henüz dururken gelen patlama da sayılır (temizlik işareti koymadan önce de engel çalışsın) */
 function knBlocksShort(symbol) {
   var sp = spikeBy[symbol];
