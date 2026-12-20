@@ -124,7 +124,7 @@ summary b{white-space:nowrap}
 <div id="page_move" hidden>
 <div class="box">
 <div id="mset" class="sm" style="grid-column:1/-1"></div>
-<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.<br>Düşen bıçak taramasından gelen coin de aynı şekilde Düşen bıçak kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.</div></details>
+<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.<br>Düşen bıçak taramasından gelen coin de aynı şekilde Düşen bıçak kartındaki bekleme süresi boyunca patlama bekler; patlama bıçağın diliminde (ör. 4 saat) aranır; patlamazsa çıkar.</div></details>
 <button id="mreset" type="button">↺ Logları sıfırla</button>
 <button id="mclear" type="button">🗑 Listeyi sil</button>
 </div>
@@ -342,7 +342,7 @@ function boyText(v) { return v === null || v === undefined || !isFinite(v) ? "" 
 /* Açık mumda patlama aranmaz. Son kapanmış mum saate göre bulunur (Bybit yeni mumu birkaç saniye geç açarsa
    ilk mum zaten kapanmış olabilir). raw en yeniden eskiye. Yoksa -1. */
 function lastClosedIdx(raw, tf) {
-  var tfMs = Number(tf) * 60000;
+  var tfMs = knTfMs(tf);
   for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) + tfMs <= srvNow()) return i;
   return -1;
 }
@@ -610,7 +610,7 @@ function hints() {
   var knRun = $("knmode").value === "run";
   $("knRunL").hidden = !knRun; $("knSizeL").hidden = knRun;
   h.kn = tfName($("kntf").value) + " · " + (knRun ? knRunNeed() + " kapanış" : knSizeNeed() + "x") + " · bekleme " + knWaitN();
-  $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
+  $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; patlama da " + tfName($("kntf").value) + " mumlarda aranır (Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından); bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
     + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse"
       : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
     + " kartta 🔪 yazar. Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
@@ -620,6 +620,10 @@ function hints() {
 function moveSettings() {
   return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), hold: holdMult() };
 }
+/* Bıçaktan gelen coinde patlama bıçağın diliminde aranır (20 Aralık: "düşen mumda küçük dilime bakılmaz");
+   Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından. */
+function knifeMoveSettings() { var m = moveSettings(); m.tf = $("kntf").value; return m; }
+function settingsFor(symbol) { return knWaitBy[symbol] ? knifeMoveSettings() : moveSettings(); }
 function moveSettingsText() {
   var m = moveSettings();
   return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · takip barajı " + m.hold + "x";
@@ -870,8 +874,14 @@ $("go").addEventListener("click", function() {
       /* daralmadan gelen coin (patlama kapalı): bekleme süresi bu taramadan başlar, coin zaten listedeyse süre yenilenir */
       if (x.sqNow) setSqWait(x.symbol);
       /* düşen bıçaktan gelen coin: bekleme bu taramadan başlar, coin zaten listedeyse süre yenilenir */
-      if (x.knife) setKnWait(x.symbol);
-      addWatch(x.symbol, spikeRec(x));
+      if (x.knife) {
+        setKnWait(x.symbol);
+        var ksp = spikeBy[x.symbol];
+        if (was && ksp && ksp.none && ksp.tf !== $("kntf").value) {
+          anchorSpikes([x.symbol], knifeMoveSettings()).then(function() { store(SPIKE_KEY, spikeBy); paintStars(); });
+        }
+      }
+      addWatch(x.symbol, spikeRec(x), x.knife ? knifeMoveSettings() : null);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
     if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
@@ -967,7 +977,7 @@ function paintStars() {
   $("tab_mom").textContent = "Momentum (" + watch.length + ")";
   paintSyncTab();
 }
-function addWatch(symbol, spike) {
+function addWatch(symbol, spike, m) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
   if (watch.indexOf(symbol) < 0) watch.push(symbol);
   /* sadece takiptekinden daha yeni bir patlama eskisinin yerine yazılır; eskisi takibi geri götürmez */
@@ -977,7 +987,7 @@ function addWatch(symbol, spike) {
   store(SPIKE_KEY, spikeBy);
   paintStars();
   /* patlamasız eklenen coinde takip son kapanmış mumdan kendiliğinden başlar */
-  if (!fresh) anchorSpikes([symbol], moveSettings()).then(function() {
+  if (!fresh) anchorSpikes([symbol], m || settingsFor(symbol)).then(function() {
     store(SPIKE_KEY, spikeBy);
     paintStars();
     if (!$("page_move").hidden && !busy.move) renderMove();
@@ -1180,7 +1190,8 @@ function dir(sp) { return sp.lastBull === undefined ? "" : sp.lastBull ? " ▲" 
 function loadSpikes() {
   var failed = [];
   var missing = watch.filter(function(s) { return !spikeBy[s]; });
-  var pre = !missing.length ? Promise.resolve() : anchorSpikes(missing, moveSettings()).then(function() {
+  var kmiss = missing.filter(function(s) { return knWaitBy[s]; }), nmiss = missing.filter(function(s) { return !knWaitBy[s]; });
+  var pre = !missing.length ? Promise.resolve() : Promise.all([anchorSpikes(nmiss, moveSettings()), anchorSpikes(kmiss, knifeMoveSettings())]).then(function() {
     missing.forEach(function(s) { if (watch.indexOf(s) >= 0 && !spikeBy[s]) failed.push(s); });
     store(SPIKE_KEY, spikeBy);
   });
@@ -1197,7 +1208,7 @@ function loadSpikes() {
    yeni patlama gelene kadar kalır (scanned: en son bakılan mumun açılışı, aynı mumlara tekrar bakılmaz). */
 function rearmFrom(sp) {
   if (sp.scanned) return sp.scanned;
-  var tfMs = Number(sp.tf) * 60000;
+  var tfMs = knTfMs(sp.tf);
   if (sp.none || sp.fail) return sp.start;
   return sp.start + sp.broke * tfMs;
 }
@@ -1205,11 +1216,11 @@ function rearmSpikes(failed) {
   var due = watch.filter(function(s) {
     var sp = spikeBy[s];
     if (!sp || !spikeFinal(sp)) return false;
-    var tfMs = Number(sp.tf) * 60000, lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
+    var tfMs = knTfMs(sp.tf), lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
     return lastClosed > rearmFrom(sp);
   });
   return pool(due, PAR, function(s) {
-    var sp = spikeBy[s], tfMs = Number(sp.tf) * 60000, from = rearmFrom(sp);
+    var sp = spikeBy[s], tfMs = knTfMs(sp.tf), from = rearmFrom(sp);
     /* eski kayıtta Ort. mum / Min. kat yoksa şimdiki ayarlar kullanılır (mum mum takipteki gibi) */
     var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
     var hold = sp.hold || mult;
@@ -1243,14 +1254,14 @@ function checkSpikes(failed) {
   var due = watch.filter(function(s) {
     var sp = spikeBy[s];
     if (!sp || spikeFinal(sp)) return false;
-    var tfMs = Number(sp.tf) * 60000, closedAfter = Math.floor((srvNow() - 3000 - sp.start) / tfMs) - 1;
+    var tfMs = knTfMs(sp.tf), closedAfter = Math.floor((srvNow() - 3000 - sp.start) / tfMs) - 1;
     return closedAfter >= 0 && (sp.last === undefined || closedAfter > sp.n);
   });
   return pool(due, PAR, function(symbol) {
     var sp = spikeBy[symbol];
     var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
     var hold = sp.hold || mult;
-    var tfMs = Number(sp.tf) * 60000;
+    var tfMs = knTfMs(sp.tf);
     /* patlama mumundan bugüne kadar kapanan tüm mumlar + ortalama için len mum (en fazla 1000) */
     var closedAfter = Math.max(0, Math.floor((srvNow() - sp.start) / tfMs) - 1);
     return get(klinePath(symbol, sp.tf, Math.min(1000, closedAfter + len + 3))).then(function(r) {
@@ -1479,7 +1490,7 @@ function pruneStale() {
     }
     if (!sp || !spikeFinal(sp)) return;
     /* süre bitişten sayılır: bozulan patlamada bozulan mumun kapanışından, patlama yoksa eklenişten */
-    var tfMs = Number(sp.tf) * 60000;
+    var tfMs = knTfMs(sp.tf);
     var from = sp.broke !== undefined && !sp.none && !sp.fail ? sp.start + (sp.broke + 1) * tfMs : (sp.hit || sp.start);
     if (srvNow() - from > Math.max(3600000, 2 * tfMs) && !divKeeps(s)) { pruned.push(s); removeWatch(s); }
   });
@@ -1510,7 +1521,7 @@ if (!candSince || typeof candSince !== "object" || Array.isArray(candSince)) can
 function signalTime(symbol) {
   var sp = spikeBy[symbol], w = dailyBy[symbol];
   if (!sp) return srvNow();
-  var t = sp.start + 2 * Number(sp.tf) * 60000;
+  var t = sp.start + 2 * knTfMs(sp.tf);
   if (w && w.prev !== undefined && w.prev !== w.trend) t = Math.max(t, Math.floor(srvNow() / 86400000) * 86400000);
   return Math.min(t, srvNow());
 }
@@ -1814,7 +1825,10 @@ function resetLogs() {
   busy.move = true; pageSeq.move++; lock("move", true);
   spikeBy = {};
   $("ms").textContent = "Sıfırlanıyor...";
-  anchorSpikes(list, m).then(function(res) {
+  /* bıçaktan gelip hâlâ bekleyen coinler bıçağın diliminde sıfırlanır */
+  var klist = list.filter(function(s) { return knWaitBy[s]; }), nlist = list.filter(function(s) { return !knWaitBy[s]; });
+  Promise.all([anchorSpikes(nlist, m), anchorSpikes(klist, knifeMoveSettings())]).then(function(rr) {
+    var res = { hit: rr[0].hit + rr[1].hit, errors: rr[0].errors + rr[1].errors };
     store(SPIKE_KEY, spikeBy);
     paintStars();
     renderMove();
