@@ -98,6 +98,13 @@ summary b{white-space:nowrap}
 <label>Pencere mum (1–20)<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
 <label>Bekleme mum (1–100)<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label>
 <div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
+<div class="card"><input type="checkbox" class="on" id="on_kn" aria-label="Düşen bıçak" checked>
+<details><summary><b>Düşen bıçak</b><span class="hint" id="h_kn"></span></summary><div class="body">
+<label>⏱ Dilim<select id="kntf"><option value="60">1 saat</option><option value="240" selected>4 saat</option><option value="D">1 gün</option></select></label>
+<label>Ölçü<select id="knmode"><option value="run" selected>Üst üste düşen kapanış</option><option value="size">Son mumun büyüklüğü</option></select></label>
+<label id="knRunL">Eşik: kapanış sayısı (2–10)<input id="knRun" data-min="2" data-max="10" data-int="1" type="number" inputmode="numeric" value="3"></label>
+<label id="knSizeL">Eşik: kat (x) (1–10)<input id="knSize" data-min="1" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
+<div class="sm" id="knInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
 <h2>Uyumsuzluk</h2>
 <div class="box">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
@@ -138,7 +145,7 @@ Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan 
 Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı: Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: coinin Senkron'a girdiği kontrolün saati; önce Senkron adayı listesindeyse adaylığın başladığı saat de yazar.<br>🔪 Düşen bıçak (Ayarlar'da açılır): sadece bilgi, Senkron'u etkilemez.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
 <div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron adayı (0)</button></div>
 <div id="ys"></div>
@@ -179,7 +186,7 @@ function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
 function now() { return new Date().toLocaleTimeString("tr-TR"); }
 function mil(v) { return (Number(v) / 1e6).toFixed(1) + "M"; }
-function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : tf + " dk"; }
+function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : tf === "D" ? "1 gün" : tf + " dk"; }
 function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 function restore(key, def) {
   try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
@@ -578,7 +585,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr", "on_kn", "kntf", "knmode", "knRun", "knSize"];
 
 function hints() {
   readSq();
@@ -598,6 +605,14 @@ function hints() {
       : "Hacim patlaması kapalı: " + sqTf + " mumlarda, son " + SQ_WIN + " kapanmış mum içinde bant, son " + SQ_N
         + " mumun en dar seviyesine inmiş olmalı (açık mum girmez). Geçen coinler Hareket'e eklenir ve " + SQ_WAIT + " mum (" + sqTf + ") patlama bekler; bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar. Bekleme mumu sadece patlama kapalıyken kullanılır.")
     + " Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı.";
+  /* Düşen bıçak: ölçüye göre sadece ilgili eşik kutusu görünür */
+  var knRun = $("knmode").value === "run";
+  $("knRunL").hidden = !knRun; $("knSizeL").hidden = knRun;
+  h.kn = tfName($("kntf").value) + " · " + (knRun ? knRunNeed() + " kapanış" : knSizeNeed() + "x");
+  $("knInfo").textContent = "Sadece bilgi (Senkron, adaylık ve temizliği etkilemez). " + tfName($("kntf").value) + " kapanmış mumlarla: "
+    + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse"
+      : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
+    + " Momentum, Senkron ve Senkron adayı kartlarında 🔪 yazar.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -929,7 +944,7 @@ function removeWatch(symbol) {
   delete spikeBy[symbol];
   if (sqWaitBy[symbol]) { delete sqWaitBy[symbol]; store(SQ_WAIT_KEY, sqWaitBy); }
   forgetDiv(symbol);
-  delete dailyBy[symbol];
+  delete dailyBy[symbol]; delete knifeBy[symbol];
   delete syncSince[symbol]; delete candSince[symbol];
   store(SYNC_SINCE_KEY, syncSince); store(CAND_SINCE_KEY, candSince);
   store(WATCH_KEY, watch);
@@ -1005,6 +1020,7 @@ function purgeMom(fresh) {
   });
   /* günlük trend Senkron için Hareket coinlerinde de lazım */
   Object.keys(dailyBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete dailyBy[s]; });
+  Object.keys(knifeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knifeBy[s]; });
 }
 
 function renderMom() {
@@ -1039,6 +1055,7 @@ function renderMom() {
       }
       /* Senkron ve Senkron adayıyla aynı satır: mesafe (ATR, kesinleşmede ölçülür), "eski" */
       if (h) tags.appendChild(divLine(symbol));
+      var kt = knifeTag(symbol); if (kt) tags.appendChild(kt);
       /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
       var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times && !divOld(symbol, "S"))
         || (w.trend === "down" && "B" in h.times && !divOld(symbol, "B")));
@@ -1227,6 +1244,46 @@ function loadDaily(list) {
       dailyBy[symbol] = { err: true, t: 0 };
     });
   });
+}
+
+/* ---- Düşen bıçak (sadece bilgi) ----
+   Ayarlar > Düşen bıçak kartından: dilim (1 saat / 4 saat / 1 gün), ölçü ve eşik. Sadece kapanmış mumlar.
+   knifeBy[coin] = { tf, candle, closed (en yeniden eskiye kapanmış mumlar) }. Yeni mum kapanana ya da dilim değişene kadar
+   yeniden çekilmez. Eşik ve ölçü veri çekmeden kartta hesaplanır. Tik kapalıyken hiç istek gitmez. */
+var KN_LEN = 12; /* büyüklük ölçüsünde ortalama mum boyu için mum sayısı (trenddeki 12 ile aynı) */
+var knifeBy = {};
+function knRunNeed() { return clamp(Math.round(num("knRun", 3)), 2, 10); }
+function knSizeNeed() { return clamp(num("knSize", 2), 1, 10); }
+function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
+function loadKnife(list) {
+  if (!$("on_kn").checked) return Promise.resolve();
+  var tf = $("kntf").value, tfMs = knTfMs(tf), candle = Math.floor(srvNow() / tfMs) * tfMs;
+  var due = (Array.isArray(list) ? list : watch).filter(function(s) { var k = knifeBy[s]; return !k || k.tf !== tf || k.candle !== candle; });
+  return pool(due, PAR, function(symbol) {
+    return get(klinePath(symbol, tf, 30)).then(function(r) {
+      var raw = r.list || [], closed = raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); });
+      /* Bybit yeni mumu henüz açmadıysa önbelleğe alınmaz, sonraki kontrolde yeniden çekilir */
+      knifeBy[symbol] = { tf: tf, candle: raw.length && Number(raw[0][0]) === candle ? candle : 0, closed: closed };
+    }).catch(function() {});
+  });
+}
+function knifeTag(symbol) {
+  if (!$("on_kn").checked) return null;
+  var kc = knifeBy[symbol];
+  if (!kc || kc.tf !== $("kntf").value) return null;
+  var c = kc.closed;
+  if ($("knmode").value === "run") {
+    var n = 0;
+    for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
+    return n >= knRunNeed() ? el("span", "warn", "🔪 " + tfName(kc.tf) + " · " + n + " kapanış üst üste düşüş") : null;
+  }
+  if (c.length < KN_LEN + 1) return null;
+  var o = Number(c[0][1]), cl = Number(c[0][4]);
+  if (!(cl < o)) return null;
+  var sum = 0;
+  for (var j = 1; j <= KN_LEN; j++) sum += Number(c[j][2]) - Number(c[j][3]);
+  var x = sum > 0 ? (o - cl) / (sum / KN_LEN) : 0;
+  return x >= knSizeNeed() ? el("span", "warn", "🔪 " + tfName(kc.tf) + " ▼ " + x.toFixed(1) + "x ort. mum") : null;
 }
 
 var PAGES = ["scan", "move", "mom", "sync"], BTN = { scan: "go", move: "mgo", mom: "tgo", sync: "ygo" };
@@ -1426,6 +1483,7 @@ function renderCand() {
     rows.style.flexDirection = "column";
     rows.style.gap = "2px";
     rows.appendChild(divLine(s));
+    var kt = knifeTag(s); if (kt) rows.appendChild(kt);
     if (freshBy[s]) rows.appendChild(el("span", "rsi", "🔔 Yeni"));
     if (w && !w.err) {
       rows.appendChild(el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
@@ -1491,6 +1549,7 @@ function renderSync() {
     rows.appendChild(spikeTag(spikeBy[s]));
     rows.appendChild(h ? divLine(s)
       : el("span", "sm", "⇄ uyumsuzluk henüz kontrol edilmedi"));
+    var kt = knifeTag(s); if (kt) rows.appendChild(kt);
     d.appendChild(rows);
     var info = cardInfo(s);
     if (info) d.appendChild(info);
@@ -1566,7 +1625,7 @@ function runCheck(only) {
   lock("mom", true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   var tickErr = false;
-  return loadTickers().catch(function() { tickErr = true; }).then(function() { return loadDaily(); }).then(function() {
+  return loadTickers().catch(function() { tickErr = true; }).then(function() { return loadDaily(); }).then(function() { return loadKnife(); }).then(function() {
     return pool(list, PAR, function(symbol) {
       /* Uyumsuzluk sadece kapanmış mumlarla hesaplanır: yeni mum kapanmadıysa sonuç aynıdır, istek atılmaz. */
       var c = divCache[symbol];
