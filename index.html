@@ -63,7 +63,10 @@ summary b{white-space:nowrap}
 .warn{color:#fc3;font-weight:bold}
 .sync{font-size:15px;font-weight:bold}
 .rules{display:block}
-.rules summary{height:auto;padding:0;font-size:13px;color:#9ab}
+.rules > summary{height:auto;padding:0;font-size:13px;color:#9ab}
+.set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
+.set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
+.set[open] > summary{margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -71,6 +74,7 @@ summary b{white-space:nowrap}
 <div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button><button id="tab_sync" type="button">Senkron (0)</button></div>
 
 <div id="page_scan">
+<details class="set" id="settings"><summary>⚙ Ayarlar (dokun: aç / kapat)</summary>
 <h2>Ön eleme</h2>
 <div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
 <details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
@@ -94,6 +98,15 @@ summary b{white-space:nowrap}
 <label>Pencere mum (1–20)<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
 <label>Bekleme mum (1–100)<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label>
 <div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
+<h2>Uyumsuzluk</h2>
+<div class="box">
+<label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
+<label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
+<label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
+<label>⇄ Max. uzaklık (ATR) (0.5–10)<input id="tdatr" data-min="0.5" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
+<label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
+</div>
+</details>
 <div id="s">JS yükleniyor...</div>
 <div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
 <div id="tierEmpty" class="sm" hidden style="margin:6px 2px;font-size:12px;color:#9ab">Seçili katmanda coin yok.</div>
@@ -103,6 +116,7 @@ summary b{white-space:nowrap}
 <div id="page_move" hidden>
 <div class="box">
 <div id="mset" class="sm" style="grid-column:1/-1"></div>
+<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.</div></details>
 <button id="mreset" type="button">↺ Logları sıfırla</button>
 <button id="mclear" type="button">🗑 Listeyi sil</button>
 </div>
@@ -112,11 +126,6 @@ summary b{white-space:nowrap}
 
 <div id="page_mom" hidden>
 <div class="box">
-<label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
-<label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
-<label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
-<label>⇄ Max. uzaklık (ATR) (0.5–10)<input id="tdatr" data-min="0.5" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
-<label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
 <button id="tclear" type="button" style="grid-column:1/-1">🗑 Uyumsuzluk geçmişini sil</button>
 </div>
 <div id="ts"></div>
@@ -611,8 +620,7 @@ function paint() {
   hints();
   syncSummary();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
-  $("mset").textContent = "Sıfırlama ve yeni ekleme için (Tarama > Hacim patlaması): " + moveSettingsText()
-    + " · Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır. Taramada bulunan patlamalar buraya kendiliğinden eklenir; patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz. Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.";
+  $("mset").textContent = "⚙ Patlama " + moveSettingsText();
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
