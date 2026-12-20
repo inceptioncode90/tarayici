@@ -67,9 +67,21 @@ summary b{white-space:nowrap}
 .set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
 .set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
 .set[open] > summary{margin-bottom:4px}
-.rev{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:7px;font-size:15px;font-weight:700;border:1px solid}
+.r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
+/* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
+.r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
+.kn{color:#d7dee8;font-weight:600}
+/* 20 Aralık: kart gövdesi iki sütun — solda bölüm adı, sağda bilgi */
+.kvs{margin-top:6px}
+.kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
+.kv + .kv{border-top:1px solid #1f2c42}
+.kv > .k{color:#7f8ea3;font-size:12px;line-height:1.55}
+.kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
+.kv > .v > .row{width:100%}
+.dv{color:#c3ccd8}
+.rev{display:inline-block;margin-top:2px;padding:3px 10px;border-radius:7px;font-size:15px;font-weight:700;border:1px solid}
 .rev.r-hi{background:#1f7a52;border-color:#2a8;color:#fff}
-.rev.r-mid{color:#fc3;border-color:#fc3}
+.rev.r-mid{color:#d7dee8;border-color:#5a6b85}
 .rev.r-lo{color:#9ab;border-color:#345;font-weight:600}
 </style>
 </head>
@@ -510,7 +522,8 @@ function divLine(symbol) {
     if (st !== "early") ext += " · " + (d === "B" ? "dipten " : "tepeden ") + divDist(symbol, d).toFixed(1) + " ATR";
   });
   old = any && old;
-  return el("span", old ? "muted" : h.cls, (old ? h.text.replace(/^⇄ /, "⇄ eski · ") : h.text) + ext + " · " + tfName(h.tf));
+  /* yön oku metinde var; satır nötr renkte (eski uyumsuzluk gri, veri hatası kırmızı kalır) */
+  return el("span", old ? "muted" : h.cls === "down" && !h.times ? "down" : "dv", (old ? h.text.replace(/^⇄ /, "⇄ eski · ") : h.text) + ext + " · " + tfName(h.tf));
 }
 
 /* raw en yeniden eskiye; açık mum atılır. */
@@ -627,10 +640,24 @@ function moveSettings() {
 }
 /* Bıçaktan gelen coinde patlama bıçağın diliminde aranır (20 Aralık: "düşen mumda küçük dilime bakılmaz");
    Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından. */
-function knifeMoveSettings() { var m = moveSettings(); m.tf = $("kntf").value; return m; }
+function knifeMoveSettings(tf) { var m = moveSettings(); m.tf = tf || $("kntf").value; return m; }
 /* bıçaktan gelen coin: beklemede olan ya da bıçak sonrası patlama kaydı olan (Bıçak D listesiyle aynı) */
 function knOrigin(symbol) { return !!(knWaitBy[symbol] || knSpikeBy[symbol]); }
-function settingsFor(symbol) { return knOrigin(symbol) ? knifeMoveSettings() : moveSettings(); }
+function settingsFor(symbol) { return knOrigin(symbol) ? knifeMoveSettings(knTfOf(symbol)) : moveSettings(); }
+/* bıçak coinlerini kendi dilimlerine göre gruplayıp takibi başlatır; sonuç: { hit, errors } */
+function anchorKnife(list) {
+  var by = {};
+  list.forEach(function(s) { var t = knTfOf(s); (by[t] = by[t] || []).push(s); });
+  return Promise.all(Object.keys(by).map(function(t) { return anchorSpikes(by[t], knifeMoveSettings(t)); })).then(function(rr) {
+    return rr.reduce(function(a, r) { return { hit: a.hit + r.hit, errors: a.errors + r.errors }; }, { hit: 0, errors: 0 });
+  });
+}
+/* listedeki bıçak coinlerinin dilimleri: "4 saat, 1 saat" */
+function knTfsText(list) {
+  var seen = [];
+  list.filter(knOrigin).forEach(function(s) { var t = tfName(knTfOf(s)); if (seen.indexOf(t) < 0) seen.push(t); });
+  return seen.join(", ");
+}
 function moveSettingsText() {
   var m = moveSettings();
   return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · takip barajı " + m.hold + "x";
@@ -655,7 +682,7 @@ function paint() {
 /* Hareket üst satırı: normal ayar; listede bıçak coini varsa onların dilimi de */
 function paintMset() {
   var kc = watch.filter(knOrigin).length;
-  $("mset").textContent = "⚙ Patlama " + moveSettingsText() + (kc ? " · bıçak coinleri (" + kc + "): " + tfName($("kntf").value) : "");
+  $("mset").textContent = "⚙ Patlama " + moveSettingsText() + (kc ? " · bıçak coinleri (" + kc + "): " + knTfsText(watch) : "");
 }
 function save() {
   var v = {};
@@ -891,10 +918,10 @@ $("go").addEventListener("click", function() {
         setKnWait(x.symbol);
         var ksp = spikeBy[x.symbol];
         if (was && ksp && ksp.none && ksp.tf !== $("kntf").value) {
-          anchorSpikes([x.symbol], knifeMoveSettings()).then(function() { store(SPIKE_KEY, spikeBy); paintStars(); });
+          anchorSpikes([x.symbol], knifeMoveSettings($("kntf").value)).then(function() { store(SPIKE_KEY, spikeBy); paintStars(); });
         }
       }
-      addWatch(x.symbol, spikeRec(x), x.knife ? knifeMoveSettings() : null);
+      addWatch(x.symbol, spikeRec(x), x.knife ? knifeMoveSettings($("kntf").value) : null);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
     if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
@@ -945,7 +972,21 @@ var KN_WAIT_KEY = "bicak_bekleme_v1";
 var knWaitBy = restore(KN_WAIT_KEY, {});
 if (!knWaitBy || typeof knWaitBy !== "object" || Array.isArray(knWaitBy)) knWaitBy = {};
 Object.keys(knWaitBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knWaitBy[s]; });
+/* 20 Aralık: her bıçak coini bulunduğu dilimi saklar (patlama kayıtları gibi); ayarı değiştirmek sadece yeni taramayı etkiler.
+   knTfBy[coin] = "60" | "240" | "D". Kaydı olmayan eski bıçak coinlerinde patlamanın dilimi (bıçak dilimlerinden biriyse) kullanılır. */
+var KN_TF_KEY = "bicak_dilim_v1";
+var knTfBy = restore(KN_TF_KEY, {});
+if (!knTfBy || typeof knTfBy !== "object" || Array.isArray(knTfBy)) knTfBy = {};
+Object.keys(knTfBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knTfBy[s]; });
+function knTfOf(symbol) {
+  if (knTfBy[symbol]) return knTfBy[symbol];
+  var sp = spikeBy[symbol];
+  if (knOrigin(symbol) && sp && KN_LOWER[sp.tf]) return sp.tf;
+  return $("kntf").value;
+}
 function setKnWait(symbol) {
+  knTfBy[symbol] = $("kntf").value;
+  store(KN_TF_KEY, knTfBy);
   var until = srvNow() + knWaitN() * knTfMs($("kntf").value);
   knWaitBy[symbol] = Math.max(knWaitBy[symbol] || 0, until);
   store(KN_WAIT_KEY, knWaitBy);
@@ -1014,6 +1055,7 @@ function removeWatch(symbol) {
   delete spikeBy[symbol];
   clearWait(symbol);
   if (knSpikeBy[symbol]) { delete knSpikeBy[symbol]; store(KN_SPIKE_KEY, knSpikeBy); }
+  if (knTfBy[symbol]) { delete knTfBy[symbol]; store(KN_TF_KEY, knTfBy); }
   forgetDiv(symbol);
   delete dailyBy[symbol]; delete knifeBy[symbol];
   delete syncSince[symbol]; delete candSince[symbol];
@@ -1035,7 +1077,7 @@ function starButton(symbol, spike, knife) {
   b.dataset.symbol = symbol;
   if (spike) b.dataset.start = String(spike.start);
   b.addEventListener("click", function() {
-    if (knife) { setKnWait(symbol); addWatch(symbol, spike, knifeMoveSettings()); paintStars(); }
+    if (knife) { setKnWait(symbol); addWatch(symbol, spike, knifeMoveSettings($("kntf").value)); paintStars(); }
     else addWatch(symbol, spike);
   });
   paintStar(b);
@@ -1059,11 +1101,38 @@ function cardTop(symbol, extra, onDel) {
   top.appendChild(del);
   return top;
 }
-function cardInfo(symbol) {
-  var x = tickers[symbol];
-  return x ? el("div", "sm", "📊 24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue)) : null;
-}
 
+/* 20 Aralık (okunaklılık): kartlarda sabit sıra — trend/RSI · bugün canlı · 🔪/↩ · patlama · bekleme · uyumsuzluk · hacim.
+   Trend satırı: trend (renkli) · günlük RSI (70+ kırmızı, 30- yeşil) · haftalık RSI (bilgi). */
+/* iki sütunlu bölüm: solda ad, sağda bilgiler (boş olanlar atlanır; hepsi boşsa null) */
+function sec(label) {
+  var v = el("div", "v"), n = 0;
+  Array.prototype.slice.call(arguments, 1).forEach(function(x) { if (x) { v.appendChild(x); n++; } });
+  if (!n) return null;
+  var d = el("div", "kv");
+  d.appendChild(el("div", "k", label));
+  d.appendChild(v);
+  return d;
+}
+function kvs() {
+  var b = el("div", "kvs");
+  Array.prototype.forEach.call(arguments, function(x) { if (x) b.appendChild(x); });
+  return b;
+}
+function volSpan(symbol) { var x = tickers[symbol]; return x ? el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue)) : null; }
+function revNote(sp) { return sp && sp.rev && !spikeFinal(sp) ? el("span", "warn", "↩ Bıçak dönüşü: ▼ patlamadan sonraki ▲ mum yeni patlama") : null; }
+function shortNote(symbol) { return knBlocksShort(symbol) ? el("span", "muted", "Bıçak sonrası patlama · sürdükçe Senkron Short verilmez") : null; }
+function trendLine(w) {
+  if (!w) return null;
+  if (w.err) return el("span", "down", "Günlük RSI alınamadı");
+  var d = el("span"), tr = w.trend;
+  d.appendChild(el("span", tr === "up" ? "up" : tr === "down" ? "down" : "muted",
+    tr === "up" ? "▲ yükseliş" : tr === "down" ? "▼ düşüş" : tr === "flat" ? "↔ yatay" : "veri az"));
+  d.appendChild(el("span", "muted", " · Günlük RSI "));
+  d.appendChild(el("span", w.rsi === null ? "muted" : w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "", w.rsi === null ? "—" : w.rsi.toFixed(1)));
+  d.appendChild(el("span", "muted", " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
+  return d;
+}
 /* bekleme satırı: süre sürüyorsa bitiş saati, dolduysa "bekleme bitti" (coin sadece Senkron adayıysa ya da uyumsuzluğuna henüz bakılmadıysa listede kalır) */
 /* saat; bugün değilse önüne tarih (ör. "21 Ara 08:10") */
 function whenText(t) {
@@ -1083,33 +1152,13 @@ function renderMove() {
     return;
   }
   watch.forEach(function(symbol) {
-    var d = el("div", "r");
+    var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none;
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
-    var sp = spikeBy[symbol];
-    if (sp) { var tags = el("div", "tags"); tags.appendChild(spikeTag(sp)); if (spikeAgainst(sp)) tags.appendChild(againstTag(sp)); d.appendChild(tags); }
-    /* daralmadan gelen ve henüz patlamamış coin: beklemenin bitiş saati */
-    if (sqWaitBy[symbol] && (!sp || sp.none)) {
-      var wt = el("div", "tags");
-      wt.appendChild(waitLine("🗜 Daralmadan geldi", sqWaitBy[symbol], symbol));
-      d.appendChild(wt);
-    }
-    if (sp && sp.rev && !spikeFinal(sp)) {
-      var kr = el("div", "tags");
-      kr.appendChild(el("span", "warn", "↩ Bıçak dönüşü · ▼ patlamadan sonraki ▲ mum yeni patlama sayıldı"));
-      d.appendChild(kr);
-    }
-    if (knBlocksShort(symbol)) {
-      var kb = el("div", "tags");
-      kb.appendChild(el("span", "muted", "🔪 Bıçak sonrası patlama · bu patlama sürdükçe Senkron Short verilmez"));
-      d.appendChild(kb);
-    }
-    if (knWaitBy[symbol] && (!sp || sp.none)) {
-      var kw = el("div", "tags");
-      kw.appendChild(waitLine("🔪 Düşen bıçaktan geldi", knWaitBy[symbol], symbol));
-      d.appendChild(kw);
-    }
-    var info = cardInfo(symbol);
-    if (info) { info.style.marginTop = "6px"; d.appendChild(info); }
+    d.appendChild(kvs(
+      sec("Patlama", sp ? spikeTag(sp) : null, spikeAgainst(sp) ? againstTag(sp) : null, revNote(sp), shortNote(symbol)),
+      sec("Bekleme", sqWaitBy[symbol] && waiting ? waitLine("🗜 Daralmadan geldi", sqWaitBy[symbol], symbol) : null,
+        knWaitBy[symbol] && waiting ? waitLine("🔪 Düşen bıçaktan geldi", knWaitBy[symbol], symbol) : null),
+      sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
   });
 }
@@ -1137,34 +1186,14 @@ function renderMom() {
   watch.slice().sort(function(a, b) { return rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
     var h = hitsBy[symbol], w = dailyBy[symbol], d = el("div", "r");
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMom(); }));
-    if (w || h || freshBy[symbol]) {
-      var tags = el("div", "tags");
-      if (freshBy[symbol]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
-      if (w) {
-        /* 70 üstü aşırı alım (kırmızı), 30 altı aşırı satım (yeşil) */
-        tags.appendChild(w.err ? el("span", "down", "Günlük RSI alınamadı")
-          : w.rsi === null ? el("span", "sm", "Günlük RSI —")
-          : el("span", w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "", "Günlük RSI " + w.rsi.toFixed(1)));
-        if (!w.err && w.trend !== undefined) {
-          tags.appendChild(w.trend === null ? el("span", "sm", "Trend: veri az")
-            : el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
-              w.trend === "up" ? "Trend ▲" : w.trend === "down" ? "Trend ▼" : "Trend ↔"));
-          var td = todayTag(w); if (td) tags.appendChild(td);
-        }
-        /* haftalık RSI sadece bilgi: trende ve uyarılara girmez */
-        if (!w.err) tags.appendChild(el("span", "sm", "Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
-      }
-      /* Senkron ve Senkron adayıyla aynı satır: mesafe (ATR, kesinleşmede ölçülür), "eski" */
-      if (h) tags.appendChild(divLine(symbol));
-      var kt = knifeTag(symbol); if (kt) tags.appendChild(kt);
-      /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
-      var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times && !divOld(symbol, "S"))
-        || (w.trend === "down" && "B" in h.times && !divOld(symbol, "B")));
-      if (against) tags.appendChild(el("span", "warn", "⚠ Günlük trende ters"));
-      d.appendChild(tags);
-    }
-    var info = cardInfo(symbol);
-    if (info) d.appendChild(info);
+    /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
+    var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times && !divOld(symbol, "S"))
+      || (w.trend === "down" && "B" in h.times && !divOld(symbol, "B")));
+    d.appendChild(kvs(
+      sec("Trend", trendLine(w), todayTag(w)),
+      sec("Bıçak", knifeTag(symbol)),
+      sec("Uyumsuzluk", freshBy[symbol] ? el("span", "rsi", "🔔 Yeni") : null, h ? divLine(symbol) : null, against ? el("span", "warn", "⚠ Günlük trende ters") : null),
+      sec("Hacim", volSpan(symbol))));
     $("to").appendChild(d);
   });
 }
@@ -1183,8 +1212,8 @@ function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-dig
 function spikeTag(sp) {
   /* Her ok kendi mumunun yanında: "Patlama ▼" patlama mumunun yönü, "3. mum ▲" o mumun yönü. Renk = patlama mumunun yönü.
      Patlama her zaman kapanmış mumdur: yönü kesindir. */
-  var head = " Patlama" + (sp.fail ? " " : sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
-  if (sp.none) return el("span", "sm", "– Patlama yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(2) + "x < " + sp.mult + "x");
+  var head = (sp.fail ? " " : sp.bull ? " ▲ " : " ▼ ") + tfName(sp.tf) + " " + hhmm(sp.start) + " ";
+  if (sp.none) return el("span", "sm", "– yok " + tfName(sp.tf) + " " + hhmm(sp.start) + " " + sp.ratio.toFixed(2) + "x < " + sp.mult + "x");
   if (sp.fail) return el("span", "muted", "?" + head + sp.ratio.toFixed(1) + "x · teyit edilemedi");
   var cls = sp.bull ? "up" : "down";
   /* bozulan patlama gri: ✗ ve "bozuldu" yeterli; kırmızı her yerde sadece düşüş demek */
@@ -1214,7 +1243,7 @@ function loadSpikes() {
   var failed = [];
   var missing = watch.filter(function(s) { return !spikeBy[s]; });
   var kmiss = missing.filter(knOrigin), nmiss = missing.filter(function(s) { return !knOrigin(s); });
-  var pre = !missing.length ? Promise.resolve() : Promise.all([anchorSpikes(nmiss, moveSettings()), anchorSpikes(kmiss, knifeMoveSettings())]).then(function() {
+  var pre = !missing.length ? Promise.resolve() : Promise.all([anchorSpikes(nmiss, moveSettings()), anchorKnife(kmiss)]).then(function() {
     missing.forEach(function(s) { if (watch.indexOf(s) >= 0 && !spikeBy[s]) failed.push(s); });
     store(SPIKE_KEY, spikeBy);
   });
@@ -1377,10 +1406,14 @@ function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 var KN_LOWER = { "D": "240", "240": "60", "60": "15" };
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 function loadKnife(list) {
-  var tf = $("kntf").value, tfMs = knTfMs(tf), candle = Math.floor(srvNow() / tfMs) * tfMs;
-  var lt = KN_LOWER[tf], ltMs = knTfMs(lt), lcandle = Math.floor(srvNow() / ltMs) * ltMs;
-  var due = (Array.isArray(list) ? list : watch).filter(function(s) { var k = knifeBy[s]; return !k || k.tf !== tf || k.candle !== candle || k.lcandle !== lcandle; });
+  /* her coin kendi bıçak diliminde (knTfOf) */
+  var cfg = function(s) {
+    var tf = knTfOf(s), tfMs = knTfMs(tf), lt = KN_LOWER[tf], ltMs = knTfMs(lt);
+    return { tf: tf, tfMs: tfMs, candle: Math.floor(srvNow() / tfMs) * tfMs, lt: lt, ltMs: ltMs, lcandle: Math.floor(srvNow() / ltMs) * ltMs };
+  };
+  var due = (Array.isArray(list) ? list : watch).filter(function(s) { var k = knifeBy[s], c = cfg(s); return !k || k.tf !== c.tf || k.candle !== c.candle || k.lcandle !== c.lcandle; });
   return pool(due, PAR, function(symbol) {
+    var c = cfg(symbol), tf = c.tf, tfMs = c.tfMs, candle = c.candle, lt = c.lt, ltMs = c.ltMs, lcandle = c.lcandle;
     return Promise.all([get(klinePath(symbol, tf, 30)), get(klinePath(symbol, lt, 8))]).then(function(res) {
       var raw = res[0].list || [], lraw = res[1].list || [];
       /* Bybit yeni mumu henüz açmadıysa önbelleğe alınmaz, sonraki kontrolde yeniden çekilir */
@@ -1391,10 +1424,6 @@ function loadKnife(list) {
 }
 /* ↩ Dönüş: son kapanmış bıçak mumu kırmızıysa, ondan sonra (açık bıçak mumunun içinde) kapanan alt dilim mumlarından en büyük
    yeşil gövde ÷ o kırmızı gövde. 1.0x = tek bir alt dilim mumu son büyük kırmızının tamamını geri almış. Yeşil yoksa yazılmaz. */
-function knifeRevText(c, low, tf) {
-  var v = knifeRevVal(c, low, tf);
-  return v > 0 ? " · ↩ " + tfName(KN_LOWER[tf]) + " yeşil " + v.toFixed(2) + "x" : "";
-}
 function knifeRevVal(c, low, tf) {
   if (!c || !c.length || !low) return 0;
   var o = Number(c[0][1]), cl = Number(c[0][4]), red = o - cl;
@@ -1445,16 +1474,15 @@ function knifeRevBadge(v, tf) {
 }
 /* 🔪 satırı + altında rozet; satırlı (flex) kartlarda kendi satırını kaplar */
 function knifeBox(text, v, tf) {
-  var d = el("div");
-  d.style.flexBasis = "100%";
-  d.appendChild(el("span", "warn", text));
+  var d = el("div", "row");
+  d.appendChild(el("span", "kn", text));
   var b = knifeRevBadge(v, tf);
-  if (b) d.appendChild(b);
+  if (b) d.appendChild(b.firstChild);
   return d;
 }
 function knifeTag(symbol) {
   var kc = knifeBy[symbol];
-  if (!kc || kc.tf !== $("kntf").value) return null;
+  if (!kc || kc.tf !== knTfOf(symbol)) return null;
   var t = knifeCalc(kc.closed, kc.tf);
   return t ? knifeBox(t, knifeRevVal(kc.closed, kc.low, kc.tf), kc.tf) : null;
 }
@@ -1662,28 +1690,17 @@ function renderCand() {
   /* en yeni uyumsuzluk üstte */
   list.sort(function(a, b) { return hitsBy[a].age - hitsBy[b].age || watch.indexOf(a) - watch.indexOf(b); });
   list.forEach(function(s) {
-    var d = el("div", "r"), h = hitsBy[s], w = dailyBy[s], sp = spikeBy[s];
+    var d = el("div", "r"), w = dailyBy[s], sp = spikeBy[s];
     d.appendChild(cardTop(s, null, function() {
       if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
       removeWatch(s); renderSync();
     }));
-    var rows = el("div", "tags");
-    rows.style.flexDirection = "column";
-    rows.style.gap = "2px";
-    rows.appendChild(divLine(s));
-    var kt = knifeTag(s); if (kt) rows.appendChild(kt);
-    if (freshBy[s]) rows.appendChild(el("span", "rsi", "🔔 Yeni"));
-    if (w && !w.err) {
-      rows.appendChild(el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
-        (w.trend === "up" ? "Trend ▲" : w.trend === "down" ? "Trend ▼" : w.trend === null ? "Trend: veri az" : "Trend ↔")
-        + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
-        + " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
-      var td = todayTag(w); if (td) rows.appendChild(td);
-    }
-    if (sp) rows.appendChild(spikeTag(sp));
-    d.appendChild(rows);
-    var info = cardInfo(s);
-    if (info) d.appendChild(info);
+    d.appendChild(kvs(
+      sec("Trend", trendLine(w), todayTag(w)),
+      sec("Bıçak", knifeTag(s)),
+      sec("Patlama", sp ? spikeTag(sp) : null),
+      sec("Uyumsuzluk", freshBy[s] ? el("span", "rsi", "🔔 Yeni") : null, divLine(s)),
+      sec("Hacim", volSpan(s))));
     $("yc").appendChild(d);
   });
   if (!list.length && watch.length) $("yc").appendChild(el("div", "sm", "Senkron adayı yok."));
@@ -1713,26 +1730,13 @@ function renderKnifeList() {
       if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
       removeWatch(s); renderSync();
     }));
-    var rows = el("div", "tags");
-    rows.style.flexDirection = "column";
-    rows.style.gap = "2px";
-    var kt = knifeTag(s);
-    rows.appendChild(kt || el("span", "muted", "🔪 şu an bıçak yok (seri bozuldu)"));
-    if (w && !w.err) {
-      rows.appendChild(el("span", w.trend === "up" ? "up" : w.trend === "down" ? "down" : "muted",
-        (w.trend === "up" ? "Trend ▲" : w.trend === "down" ? "Trend ▼" : w.trend === null ? "Trend: veri az" : "Trend ↔")
-        + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
-        + " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
-      var td = todayTag(w); if (td) rows.appendChild(td);
-    }
-    if (sp) rows.appendChild(spikeTag(sp));
-    if (sp && sp.rev && !spikeFinal(sp)) rows.appendChild(el("span", "warn", "↩ Bıçak dönüşü · ▼ patlamadan sonraki ▲ mum yeni patlama sayıldı"));
-    if (knBlocksShort(s)) rows.appendChild(el("span", "muted", "Bıçak sonrası patlama · bu patlama sürdükçe Senkron Short verilmez"));
-    if (knWaitBy[s] && (!sp || sp.none)) rows.appendChild(waitLine("Bekleme", knWaitBy[s], s));
-    if (hitsBy[s]) rows.appendChild(divLine(s));
-    d.appendChild(rows);
-    var info = cardInfo(s);
-    if (info) d.appendChild(info);
+    d.appendChild(kvs(
+      sec("Trend", trendLine(w), todayTag(w)),
+      sec("Bıçak", knifeTag(s) || el("span", "muted", "şu an bıçak yok (seri bozuldu)")),
+      sec("Patlama", sp ? spikeTag(sp) : null, revNote(sp), shortNote(s)),
+      sec("Bekleme", knWaitBy[s] && (!sp || sp.none) ? waitLine("Bıçak", knWaitBy[s], s) : null),
+      sec("Uyumsuzluk", hitsBy[s] ? divLine(s) : null),
+      sec("Hacim", volSpan(s))));
     $("yk").appendChild(d);
   });
   if (!list.length) $("yk").appendChild(el("div", "sm", "Düşen bıçaktan gelen coin yok. (Tarama > Ayarlar > Düşen bıçak açıkken Filtrele)"));
@@ -1755,7 +1759,7 @@ function renderSync() {
       if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
       removeWatch(s); renderSync();
     }));
-    var tags = el("div", "tags");
+    var tags = el("div", "tags wrap");
     tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
     if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
     if (x.div === "old") tags.appendChild(el("span", "muted", "⇄ uyumsuzluk eski (kesinleştiğinde Max. uzaklık " + divMaxAtr() + " ATR aşılmıştı)"));
@@ -1770,19 +1774,13 @@ function renderSync() {
     var ss = syncSince[s];
     if (ss) tags.appendChild(el("span", "muted", "🕒 Senkron oldu " + whenText(ss.t) + (ss.cand ? " · önce adaydı (" + whenText(ss.cand) + ")" : "")));
     d.appendChild(tags);
-    var w = dailyBy[s], h = hitsBy[s], rows = el("div", "tags");
-    rows.style.flexDirection = "column";
-    rows.style.gap = "2px";
-    rows.appendChild(el("span", long ? "up" : "down", (long ? "Trend ▲" : "Trend ▼") + " · Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))
-      + " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
-    var td = todayTag(w); if (td) rows.appendChild(td);
-    rows.appendChild(spikeTag(spikeBy[s]));
-    rows.appendChild(h ? divLine(s)
-      : el("span", "sm", "⇄ uyumsuzluk henüz kontrol edilmedi"));
-    var kt = knifeTag(s); if (kt) rows.appendChild(kt);
-    d.appendChild(rows);
-    var info = cardInfo(s);
-    if (info) d.appendChild(info);
+    var w = dailyBy[s], h = hitsBy[s];
+    d.appendChild(kvs(
+      sec("Trend", trendLine(w), todayTag(w)),
+      sec("Bıçak", knifeTag(s)),
+      sec("Patlama", spikeTag(spikeBy[s])),
+      sec("Uyumsuzluk", h ? divLine(s) : el("span", "sm", "henüz kontrol edilmedi")),
+      sec("Hacim", volSpan(s))));
     $("yo").appendChild(d);
   });
   if (!list.length && !busy.sync) $("ys").textContent = watch.length + " coin kontrol edildi · senkron coin yok";
@@ -1951,14 +1949,14 @@ function resetLogs() {
   var m = moveSettings(), list = watch.slice();
   /* bekleyen bıçak coinleri bıçağın diliminde sıfırlanır: mesajda ikisi de yazılır */
   var kcount = list.filter(knOrigin).length;
-  var knNote = kcount ? " · " + kcount + " bıçak coini: " + tfName($("kntf").value) : "";
+  var knNote = kcount ? " · " + kcount + " bıçak coini: " + knTfsText(list) : "";
   if (!confirm("Hareket listesindeki tüm coinlerin patlama takibi şu ayarlarla sıfırlansın mı?\n" + moveSettingsText() + knNote)) return;
   busy.move = true; pageSeq.move++; lock("move", true);
   spikeBy = {};
   $("ms").textContent = "Sıfırlanıyor...";
   /* bıçaktan gelen coinler (Bıçak D) bıçağın diliminde sıfırlanır */
   var klist = list.filter(knOrigin), nlist = list.filter(function(s) { return !knOrigin(s); });
-  Promise.all([anchorSpikes(nlist, m), anchorSpikes(klist, knifeMoveSettings())]).then(function(rr) {
+  Promise.all([anchorSpikes(nlist, m), anchorKnife(klist)]).then(function(rr) {
     var res = { hit: rr[0].hit + rr[1].hit, errors: rr[0].errors + rr[1].errors };
     store(SPIKE_KEY, spikeBy);
     paintStars();
