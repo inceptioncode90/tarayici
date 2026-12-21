@@ -149,7 +149,7 @@ Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan 
 Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kesinleştikten sonra kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); "erken" aşamada kırılan engel sayılmaz; başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı (Senkron A): Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: Senkron'un gerçek başlangıcı, yani patlamadan sonraki ilk takip mumunun kapanışı (günlük trend bugün döndüyse en erken 03:00); Kontrol et'e ne zaman basılırsa basılsın aynıdır. Önce Senkron adayı listesindeyse adaylığın görüldüğü kontrolün saati de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. Grup içinde (ve tüm listelerde) sıra: İlgi yüksek olan üstte, eşitse patlama mumunun boyu büyük olan. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kesinleştikten sonra kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); "erken" aşamada kırılan engel sayılmaz; başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı (Senkron A): Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: Senkron'un gerçek başlangıcı, yani patlamadan sonraki ilk takip mumunun kapanışı (günlük trend bugün döndüyse en erken 03:00); Kontrol et'e ne zaman basılırsa basılsın aynıdır. Önce Senkron adayı listesindeyse adaylığın görüldüğü kontrolün saati de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
 <div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron A (0)</button></div>
 <div id="ys"></div>
@@ -881,7 +881,10 @@ $("go").addEventListener("click", function() {
     if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
     /* 21 Aralık: sonuç coinlerinde İlgi ve AP değişimi de (Hacim satırı); alınamazsa kartlar yine çizilir */
     return loadInterest(list.map(function(x) { return x.symbol; })).catch(function() {}).then(function() {
-      list.forEach(function(x) { $("o").appendChild(resultCard(x)); });
+      /* sonuçlar: İlgi, eşitse patlama mumunun boyu (eşitse patlama katı sırası korunur) */
+      list.map(function(x, i) { return [x, i]; }).sort(function(a, b) {
+        return ilgiBoyCmp(a[0].symbol, b[0].symbol, boyKey(a[0].spike), boyKey(b[0].spike)) || a[1] - b[1];
+      }).forEach(function(p) { $("o").appendChild(resultCard(p[0])); });
       applyTierFilter();
     });
   }).catch(function(e) {
@@ -1053,6 +1056,16 @@ function interestText(symbol) {
   if (i && i.ratio !== null) t += " · İlgi " + (i.ratio < 0.1 ? i.ratio.toFixed(2) : i.ratio.toFixed(1)) + "x";
   return t;
 }
+/* 21 Aralık: sıralama — önce İlgi (kartta yazdığı hassasiyetle), eşitse patlama mumunun boyu; ikisi de büyük olan üstte.
+   Değeri olmayan alta. Boy: patlama mumunun yüksek–düşük farkı ÷ önceki mumların ortalama boyu ("patlama yok" ve teyit edilemeyende yok). */
+function ilgiKey(symbol) {
+  var i = interestBy[symbol];
+  if (!i || i.ratio === null || !isFinite(i.ratio)) return -1;
+  return Number(i.ratio < 0.1 ? i.ratio.toFixed(2) : i.ratio.toFixed(1));
+}
+function boyKey(sp) { return sp && !sp.none && !sp.fail && isFinite(sp.boy) && sp.boy !== null ? sp.boy : -1; }
+function ilgiBoyCmp(a, b, boyA, boyB) { return ilgiKey(b) - ilgiKey(a) || boyB - boyA; }
+function watchCmp(a, b) { return ilgiBoyCmp(a, b, boyKey(spikeBy[a]), boyKey(spikeBy[b])) || watch.indexOf(a) - watch.indexOf(b); }
 function volSpan(symbol) {
   var x = tickers[symbol];
   if (!x) return null;
@@ -1087,7 +1100,7 @@ function renderMove() {
     $("ms").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
   }
-  watch.forEach(function(symbol) {
+  watch.slice().sort(watchCmp).forEach(function(symbol) {
     var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail;
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     d.appendChild(kvs(
@@ -1115,9 +1128,9 @@ function renderMom() {
     $("ts").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
   }
-  /* uyumsuzluğu en yeni olan üstte; bulunmayanlar ekleme sırasıyla altta */
-  var rank = function(s) { var h = hitsBy[s]; return freshBy[s] ? -1 : h && h.age !== undefined ? h.age : 1e6; };
-  watch.slice().sort(function(a, b) { return rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
+  /* 🔔 Yeni olanlar üstte; grup içinde İlgi, eşitse patlama boyu */
+  var grp = function(s) { return freshBy[s] ? 0 : 1; };
+  watch.slice().sort(function(a, b) { return grp(a) - grp(b) || watchCmp(a, b); }).forEach(function(symbol) {
     var h = hitsBy[symbol], w = dailyBy[symbol], d = el("div", "r");
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMom(); }));
     /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
@@ -1547,8 +1560,8 @@ function candList() {
 function renderCand() {
   $("yc").textContent = "";
   var list = candList();
-  /* en yeni uyumsuzluk üstte */
-  list.sort(function(a, b) { return hitsBy[a].age - hitsBy[b].age || watch.indexOf(a) - watch.indexOf(b); });
+  /* İlgi, eşitse patlama boyu */
+  list.sort(watchCmp);
   list.forEach(function(s) {
     var d = el("div", "r"), w = dailyBy[s], sp = spikeBy[s];
     d.appendChild(cardTop(s, null, function() {
@@ -1582,8 +1595,8 @@ function renderSync() {
     return;
   }
   var list = syncList(), RANK = { same: 0, none: 1, old: 1, against: 2 };
-  /* uyumsuzlukla teyitli olanlar üstte, ters uyumsuzluk altta; aynı grupta en yeni patlama üstte */
-  list.sort(function(a, b) { return RANK[a.div] - RANK[b.div] || spikeBy[b.symbol].start - spikeBy[a.symbol].start; });
+  /* uyumsuzlukla teyitli olanlar üstte, ters uyumsuzluk altta; grup içinde İlgi, eşitse patlama boyu */
+  list.sort(function(a, b) { return RANK[a.div] - RANK[b.div] || watchCmp(a.symbol, b.symbol); });
   list.forEach(function(x) {
     var s = x.symbol, d = el("div", "r"), long = x.side === "L";
     d.appendChild(cardTop(s, null, function() {
