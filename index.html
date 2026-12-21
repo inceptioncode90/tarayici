@@ -650,7 +650,7 @@ function hints() {
   $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; patlama da " + tfName($("kntf").value) + " mumlarda aranır (Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından); bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
     + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse ve serinin toplam düşüşü, seriden önceki " + KN_LEN + " mumun ortalama gövdesinin en az serideki kapanış sayısı kadar katıysa (kapanış başına en az bir normal mum)"
       : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
-    + " kartta 🔪 yazar. Listeye girmiş coinde eşik aranmaz: kartta serinin gerçek kapanış sayısı yazar, son kapanış bir öncekinin altında değilse “seri bozuldu”. Altındaki dönüş rozetleri, son " + KN_REF_BACK + " kapanmış " + tfName($("kntf").value) + " mum içindeki en yeni gerçek kırmızıya göre, onun açılışından bu yana (yeni mum açılınca rozet kaybolmaz; dönüş mumu yeşil kapansa da sürer): Gözlem (" + tfName(KN_LEVELS[$("kntf").value].obs) + "), Ön onay (" + tfName(KN_LEVELS[$("kntf").value].pre) + ") ve ↩ Onay (" + tfName(KN_LEVELS[$("kntf").value].on) + ") = dipten (kırmızının ve sonrasının en düşüğü) o dilimin son kapanışına yükseliş ÷ kırmızının açılışından dibe toplam düşüş; 1.0x = düşüşün tamamı geri alınmış (kırmızının açılışına dönülmüş); yeşil zemin: Gözlem 0.38x+, Ön onay 0.50x+, Onay 0.62x+ (kademeli: küçük dilim erken haber verir); çerçeveli: Gözlem 0.24x+, Ön onay ve Onay 0.38x+; altı gri (Fibonacci geri çekilme); küçük kırmızılar (gövdesi önceki 12 mumun ortalama gövdesinden küçük) referans sayılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
+    + " kartta 🔪 yazar. Listeye girmiş coinde eşik aranmaz: kartta serinin gerçek kapanış sayısı yazar, son kapanış bir öncekinin altında değilse “seri bozuldu”. Altındaki dönüş rozetleri, son " + KN_REF_BACK + " kapanmış " + tfName($("kntf").value) + " mum içindeki en yeni gerçek kırmızıya göre, onun açılışından bu yana (yeni mum açılınca rozet kaybolmaz; dönüş mumu yeşil kapansa da sürer): Gözlem (" + tfName(KN_LEVELS[$("kntf").value].obs) + "), Ön onay (" + tfName(KN_LEVELS[$("kntf").value].pre) + ") ve ↩ Onay (" + tfName(KN_LEVELS[$("kntf").value].on) + ") = dipten (kırmızının ve sonrasının en düşüğü) o dilimin son kapanışına yükseliş ÷ kırmızının açılışından dibe toplam düşüş; 1.0x = düşüşün tamamı geri alınmış (kırmızının açılışına dönülmüş); yeşil zemin: Gözlem 0.38x+, Ön onay 0.50x+, Onay 0.62x+ (kademeli: küçük dilim erken haber verir); çerçeveli: Gözlem 0.24x+, Ön onay ve Onay 0.38x+; altı gri (Fibonacci geri çekilme); dip bir seviyenin son kapanışından sonra yenilendiyse (küçük dilim daha düşük dip gördüyse) o seviyenin rozeti görünmez; küçük kırmızılar (gövdesi önceki 12 mumun ortalama gövdesinden küçük) referans sayılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -1577,9 +1577,10 @@ function knRed(c) {
   return red > sb / n ? red : 0;
 }
 /* Ön onay / gözlem: açık bıçak mumunun içinde kapanmış alt dilim mumlarının en düşük noktasından son kapanışa yükseliş ÷ kırmızı gövde */
-function knifeRiseVal(c, low, tf) {
+/* bir seviyenin ham ölçüsü: { last: son kapanış, minL: dip, top: kırmızının açılışı } ya da null */
+function knifeRiseRaw(c, low) {
   var ref = knRef(c);
-  if (!ref || !low) return 0;
+  if (!ref || !low) return null;
   /* 21 Aralık: payda = referans kırmızının açılışından dibe toplam düşüş (XRP: çöküş referanstan sonra derinleşince fitil tepkisi
      küçük bir kırmızı gövdeye bölünüp 1.17x görünüyordu). Dip = kırmızının kendi dibi ve sonrasındaki alt dilim dipleri.
      Oran = dipten son kapanışa yükseliş ÷ (açılış − dip): düşüşün ne kadarı geri alındı; 1x = düşüşün tepesine dönüldü. */
@@ -1591,13 +1592,20 @@ function knifeRiseVal(c, low, tf) {
     if (last === null) last = Number(x[4]); /* en yeniden eskiye: ilk = son kapanış */
     minL = Math.min(minL, Number(x[3]));
   });
-  return last !== null && last > minL && top > minL ? (last - minL) / (top - minL) : 0;
+  return last === null ? null : { last: last, minL: minL, top: top };
 }
+function knifeRiseOf(r) { return r && r.last > r.minL && r.top > r.minL ? (r.last - r.minL) / (r.top - r.minL) : 0; }
 /* üç seviyenin değerleri: { obs, pre, on } */
 function knifeLevels(c, lows, tf) {
   lows = lows || {};
   /* 21 Aralık: onay da dipten yükseliş (üç seviye aynı ölçü, fark sadece dilim) */
-  return { obs: knifeRiseVal(c, lows.obs, tf), pre: knifeRiseVal(c, lows.pre, tf), on: knifeRiseVal(c, lows.on, tf) };
+  var raw = {}, dip = Infinity, out = {};
+  KN_LV_ORDER.forEach(function(lv) { raw[lv] = knifeRiseRaw(c, lows[lv]); if (raw[lv]) dip = Math.min(dip, raw[lv].minL); });
+  /* 21 Aralık (LTC örneği): bir seviyenin son kapanışından sonra dip yenilendiyse (daha küçük dilim daha düşük dip gördüyse)
+     o seviyenin rozeti sıfırlanır: eski, artık geçersiz toparlanmayı "dönüş" diye göstermesin. Aynı aralıkta büyük mumun dibi
+     küçük mumların diplerinin en düşüğüdür; daha düşük dip ancak o seviyenin son kapanışından sonra gelmiş olabilir. */
+  KN_LV_ORDER.forEach(function(lv) { out[lv] = raw[lv] && raw[lv].minL > dip ? 0 : knifeRiseOf(raw[lv]); });
+  return out;
 }
 /* closed: kapanmış mumlar (en yeniden eskiye). Bıçak varsa kart yazısı, yoksa null. Tarama ve kartlar aynı hesabı kullanır. */
 function knifeCalc(c, tf, mode) {
