@@ -31,9 +31,9 @@ summary b{white-space:nowrap}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-#go,#mgo,#tgo,#ygo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
-#go:disabled,#mgo:disabled,#tgo:disabled,#ygo:disabled{opacity:.6}
-#s,#ms,#ts,#ys{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+#go,#mgo,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled,#mgo:disabled,#tgo:disabled{opacity:.6}
+#s,#ms,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
 
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
@@ -61,7 +61,6 @@ summary b{white-space:nowrap}
 .down{color:#e66}
 .muted{color:#9ab}
 .warn{color:#fc3;font-weight:bold}
-.sync{font-size:15px;font-weight:bold}
 .rules{display:block}
 .rules > summary{height:auto;padding:0;font-size:13px;color:#9ab}
 .set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
@@ -82,7 +81,7 @@ summary b{white-space:nowrap}
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
-<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button><button id="tab_sync" type="button">Senkron (0)</button></div>
+<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button></div>
 
 <div id="page_scan">
 <details class="set" id="settings"><summary>⚙ Ayarlar (dokun: aç / kapat)</summary>
@@ -114,7 +113,6 @@ summary b{white-space:nowrap}
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
 <label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
-<label>⇄ Max. uzaklık (ATR) (0.5–10)<input id="tdatr" data-min="0.5" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
 </div>
 </details>
@@ -127,7 +125,7 @@ summary b{white-space:nowrap}
 <div id="page_move" hidden>
 <div class="box">
 <div id="mset" class="sm" style="grid-column:1/-1"></div>
-<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.</div></details>
+<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.</div></details>
 <button id="mreset" type="button">↺ Logları sıfırla</button>
 <button id="mclear" type="button">🗑 Listeyi sil</button>
 </div>
@@ -143,21 +141,7 @@ summary b{white-space:nowrap}
 <div id="to"></div>
 </div>
 
-<div id="page_sync" hidden>
-<details class="box rules"><summary>ℹ Senkron kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Hareket listesinden <b>günlük trend ile hacim patlaması aynı yönü gösterenler</b>.<br>Trend: son kapanmış günlük mum (Bybit'te 03:00'te kapanır) 12 günlük ortalamanın üstünde ve günlük RSI(12) ≥ 50 ise ▲, ikisi de altındaysa ▼. Gün boyu değişmez. Bugünün canlı mumu farklı yönü gösteriyorsa kartta ⓘ ile bilgi olarak yazılır, Senkron'u etkilemez.<br>
-Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan sonra en az 1 kapanmış mum takip barajını geçmiş olmalı. Patlama bozulunca sinyal biter (ters sinyal yok); sürdükçe süre sınırı yok.<br>
-Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
-<span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
-<span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. Grup içinde (ve tüm listelerde) sıra: İlgi yüksek olan üstte, eşitse patlama mumunun boyu büyük olan. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kesinleştikten sonra kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); "erken" aşamada kırılan engel sayılmaz; başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı (Senkron A): Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: Senkron'un gerçek başlangıcı, yani patlamadan sonraki ilk takip mumunun kapanışı (günlük trend bugün döndüyse en erken 03:00); Kontrol et'e ne zaman basılırsa basılsın aynıdır. Önce Senkron adayı listesindeyse adaylığın görüldüğü kontrolün saati de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
-<div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
-<div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron A (0)</button></div>
-<div id="ys"></div>
-<div id="yo"></div>
-<div id="yc" hidden></div>
-</div>
-
-<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button><button id="ygo" type="button" hidden>⟳ Kontrol et</button></div>
+<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -172,7 +156,7 @@ var $ = function(id) { return document.getElementById(id); };
 /* ---- Yardımcılar ---- */
 /* Hata yazısı sadece o an açık olan ekranın durum satırına yazılır. */
 function showError(msg) {
-  var id = !$("page_move").hidden ? "ms" : !$("page_mom").hidden ? "ts" : !$("page_sync").hidden ? "ys" : "s";
+  var id = !$("page_move").hidden ? "ms" : !$("page_mom").hidden ? "ts" : "s";
   $(id).textContent = msg;
 }
 window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
@@ -196,7 +180,7 @@ function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : 
 var staleTab = false;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* 21 Aralık: Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
-var OWN_KEYS = ["ayar_v9", "katman_v1", "katman_suzgec_v1", "takip_v1", "momentum_gorulen_v2", "takip_patlama_v1", "daralma_bekleme_v1", "senkron_giris_v1", "senkron_aday_giris_v1"];
+var OWN_KEYS = ["ayar_v9", "katman_v1", "katman_suzgec_v1", "takip_v1", "momentum_gorulen_v2", "takip_patlama_v1", "daralma_bekleme_v1"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
@@ -489,46 +473,10 @@ function divergence(k, bull, maxAge, useMfi) {
   return null;
 }
 
-/* ATR (Wilder) son değeri. k en eskiden yeniye, sadece kapanmış mumlar. */
-function atrLast(k, n) {
-  if (k.length < n + 1) return null;
-  var a = 0;
-  for (var i = 1; i < k.length; i++) {
-    var tr = Math.max(k[i].h - k[i].l, Math.abs(k[i].h - k[i - 1].c), Math.abs(k[i].l - k[i - 1].c));
-    a = i <= n ? a + tr / n : (a * (n - 1) + tr) / n;
-  }
-  return a > 0 ? a : null;
-}
-/* Uyumsuzluk dibinden (B) / tepesinden (S) uzaklık, ATR cinsinden, 1 ondalık (19 Aralık: sabit).
-   Uyumsuzluk kesinleştiğinde (dipten/tepeden sonra 3. kapanmış mumda) o mumun kapanışıyla ve o ana kadarki ATR(14) ile
-   bir kez ölçülür (divHit, h.dist); sonra fiyat ne yaparsa yapsın değişmez. "Erken" aşamada ölçülmez. Ölçü yoksa null. */
-function divDist(symbol, d) {
-  var h = hitsBy[symbol];
-  return h && h.dist && h.dist[d] !== undefined ? h.dist[d] : null;
-}
-function divMaxAtr() { return clamp(num("tdatr", 2), 0.5, 10); }
-/* "far": kesinleştiğinde Max. uzaklık aşılmıştı (eski), "ok": taze, "early": erken (henüz ölçülmedi, taze sayılır),
-   null: o yönde uyumsuzluk yok. Açık mumdaki fiyat hiç bakılmaz: dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur. */
-function divState(symbol, d) {
-  var h = hitsBy[symbol];
-  if (!h || !h.times || !(d in h.times)) return null;
-  var v = divDist(symbol, d);
-  return v === null ? "early" : v > divMaxAtr() ? "far" : "ok";
-}
-function divOld(symbol, d) { return divState(symbol, d) === "far"; }
-/* uyumsuzluk satırı + uzaklık (Momentum, Senkron ve Senkron adayı kartları). Hiçbir yön taze değilse satır gri. */
+/* uyumsuzluk satırı (Momentum kartı): yön, yaş, dilim; sadece bilgi */
 function divLine(symbol) {
-  var h = hitsBy[symbol], ext = "", old = true, any = false;
-  ["B", "S"].forEach(function(d) {
-    var st = divState(symbol, d);
-    if (st === null) return;
-    any = true;
-    if (st !== "far") old = false;
-    if (st !== "early") ext += " · " + (d === "B" ? "dipten " : "tepeden ") + divDist(symbol, d).toFixed(1) + " ATR";
-  });
-  old = any && old;
-  /* yön oku metinde var; satır nötr renkte (eski uyumsuzluk gri, veri hatası kırmızı kalır) */
-  return el("span", old ? "muted" : h.cls === "down" && !h.times ? "down" : "dv", (old ? h.text.replace(/^⇄ /, "⇄ eski · ") : h.text) + ext + " · " + tfName(h.tf));
+  var h = hitsBy[symbol];
+  return el("span", h.cls === "down" && !h.times ? "down" : "dv", h.text + " · " + tfName(h.tf));
 }
 
 /* raw en yeniden eskiye; açık mum atılır. */
@@ -537,17 +485,11 @@ function divHit(raw, way, maxAge, useMfi, tfMs) {
   var k = closedOf(raw, tfMs).reverse().map(function(c) {
     return { t: Number(c[0]), h: Number(c[2]), l: Number(c[3]), c: Number(c[4]), v: Number(c[5]) };
   });
-  var text = [], age = Infinity, times = {}, cls = "", dist = {};
+  var text = [], age = Infinity, times = {}, cls = "";
   [true, false].forEach(function(bull) {
     if (way !== "both" && way !== (bull ? "bull" : "bear")) return;
     var d = divergence(k, bull, maxAge, useMfi);
     if (!d) return;
-    /* kesinleşme: dip/tepeden sonraki 3. kapanmış mum (c). Uzaklık o mumun kapanışıyla, ATR o muma kadar: ikisi de kapanmış
-       mumlar, sonraki kontrollerde aynı çıkar. Dip/tepe sonradan kapanmış mumla kırılırsa divergence() bu yönü hiç vermez. */
-    if (d.age >= 3) {
-      var c = k.length - 1 - d.age + 3, atr = atrLast(k.slice(0, c + 1), 14);
-      if (atr > 0) dist[bull ? "B" : "S"] = Math.round((bull ? k[c].c - d.px : d.px - k[c].c) / atr * 10) / 10;
-    }
     /* "erken": dip/tepe son 3 mumda oluştu, sağında henüz 3 kapanmış mum yok; sonraki mum daha uç
        yaparsa sinyal kaybolabilir. 3 mum boyunca aşılmazsa yazı kalkar (eski nokta için de 3 mum aranır). */
     text.push("⇄ " + (bull ? "Pozitif ▲" : "Negatif ▼") + (useMfi ? " +MFI" : "") + " · " + (d.age === 0 ? "son mum" : d.age + " mum önce") + (d.age < 3 ? " · erken" : ""));
@@ -556,7 +498,7 @@ function divHit(raw, way, maxAge, useMfi, tfMs) {
     cls = bull ? "up" : "down";
   });
   if (!text.length) return null;
-  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, times: times, dist: dist };
+  return { text: text.join(" | "), cls: text.length > 1 ? "rsi" : cls, age: age, times: times };
 }
 
 /* Bozulan uyumsuzluk: önceki kontrolde görülen (ya da önceden bozuk işaretlenen) bir yönün sinyali
@@ -610,7 +552,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
   readSq();
@@ -640,17 +582,8 @@ function moveSettingsText() {
   var m = moveSettings();
   return tfName(m.tf) + " · " + m.mult + "x · " + m.len + " mum ort. · takip barajı " + m.hold + "x";
 }
-/* Senkron sayfasının üstündeki ayar özeti: Senkron'u belirleyen ayarlar Tarama ve Momentum'da; burada tek satırda görünür. */
-function syncSummary() {
-  var way = $("tdvway").value;
-  $("ysum").textContent = "⚙ Patlama " + tfName($("voltf").value) + " · " + Math.max(1, num("volMult", 3)) + "x / takip " + holdMult() + "x"
-    + " · Uyumsuzluk " + tfName($("tdvtf").value) + " · " + (way === "bull" ? "pozitif" : way === "bear" ? "negatif" : "iki yön")
-    + " · " + clamp(Math.round(num("tda", 10)), 0, 50) + " mum · " + divMaxAtr() + " ATR" + ($("tmfiOn").checked ? " · MFI" : "")
-    + " · Trend günlük (kapanmış)";
-}
 function paint() {
   hints();
-  syncSummary();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
   paintMset();
   document.querySelectorAll(".card").forEach(function(c) {
@@ -901,7 +834,7 @@ $("go").addEventListener("click", function() {
 var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
 /* Her ekranın kendi kilidi ve sayacı var: biri çalışırken diğerini etkilemez. */
-var tickers = {}, hitsBy = {}, dailyBy = {}, busy = { move: false, mom: false, sync: false }, pageSeq = { move: 0 };
+var tickers = {}, hitsBy = {}, dailyBy = {}, busy = { move: false, mom: false }, pageSeq = { move: 0 };
 var freshBy = {}, divCache = {};
 /* Son kontroldeki uyumsuzluk durumları telefonda saklanır: sayfa kapalıyken çıkan sinyal de "Yeni" sayılır.
    key: uyumsuzluk ayarları; ayar değişince geçmiş geçersiz olur. */
@@ -963,7 +896,6 @@ function paintStars() {
   document.querySelectorAll(".star").forEach(paintStar);
   $("tab_move").textContent = "Hareket (" + watch.length + ")";
   $("tab_mom").textContent = "Momentum (" + watch.length + ")";
-  paintSyncTab();
 }
 function addWatch(symbol, spike, m) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
@@ -981,7 +913,7 @@ function addWatch(symbol, spike, m) {
     if (!$("page_move").hidden && !busy.move) renderMove();
   });
 }
-/* Coini listeden çıkarır; patlama, uyumsuzluk, günlük trend ve Senkron kayıtları da silinir. */
+/* Coini listeden çıkarır; patlama, uyumsuzluk ve günlük trend kayıtları da silinir. */
 function removeWatch(symbol) {
   var i = watch.indexOf(symbol);
   if (i < 0) return;
@@ -990,8 +922,6 @@ function removeWatch(symbol) {
   clearWait(symbol);
   forgetDiv(symbol);
   delete dailyBy[symbol];
-  delete syncSince[symbol]; delete candSince[symbol];
-  store(SYNC_SINCE_KEY, syncSince); store(CAND_SINCE_KEY, candSince);
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
   paintStars();
@@ -1082,7 +1012,7 @@ function trendLine(w) {
   d.appendChild(el("span", "muted", " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
   return d;
 }
-/* bekleme satırı: süre sürüyorsa bitiş saati, dolduysa "bekleme bitti" (coin sadece Senkron adayıysa ya da uyumsuzluğuna henüz bakılmadıysa listede kalır) */
+/* bekleme satırı: süre sürüyorsa bitiş saati, dolduysa "bekleme bitti" */
 /* saat; bugün değilse önüne tarih (ör. "21 Ara 08:10") */
 function whenText(t) {
   var d = new Date(t), today = new Date().toDateString() === d.toDateString();
@@ -1090,10 +1020,9 @@ function whenText(t) {
 }
 function waitLine(prefix, until, symbol) {
   if (srvNow() < until) return el("span", "muted", prefix + " · patlama bekleniyor · " + whenText(until) + "'e kadar");
-  return el("span", "muted", prefix + " · bekleme bitti, patlama gelmedi" + (candFresh(symbol) ? " · Senkron adayı olduğu için listede" : ""));
+  return el("span", "muted", prefix + " · bekleme bitti, patlama gelmedi");
 }
 function renderMove() {
-  paintSyncTab();
   paintMset();
   $("mo").textContent = "";
   if (!watch.length) {
@@ -1116,13 +1045,11 @@ function purgeMom(fresh) {
   [hitsBy, divCache, freshBy, fresh || {}].concat(Object.keys(seenAll).map(function(k) { return seenAll[k]; })).forEach(function(o) {
     Object.keys(o).forEach(function(s) { if (watch.indexOf(s) < 0) delete o[s]; });
   });
-  /* günlük trend Senkron için Hareket coinlerinde de lazım */
   Object.keys(dailyBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete dailyBy[s]; });
 }
 
 function renderMom() {
   purgeMom();
-  paintSyncTab();
   $("to").textContent = "";
   if (!watch.length) {
     $("ts").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
@@ -1133,9 +1060,8 @@ function renderMom() {
   watch.slice().sort(function(a, b) { return grp(a) - grp(b) || watchCmp(a, b); }).forEach(function(symbol) {
     var h = hitsBy[symbol], w = dailyBy[symbol], d = el("div", "r");
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMom(); }));
-    /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
-    var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times && !divOld(symbol, "S"))
-      || (w.trend === "down" && "B" in h.times && !divOld(symbol, "B")));
+    /* günlük trendin tersine uyumsuzluk (bilgi): yükselişte negatif, düşüşte pozitif */
+    var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times) || (w.trend === "down" && "B" in h.times));
     d.appendChild(kvs(
       sec("Trend", trendLine(w), todayTag(w)),
       sec("Uyumsuzluk", freshBy[symbol] ? el("span", "rsi", "🔔 Yeni") : null, h ? divLine(symbol) : null, against ? el("span", "warn", "⚠ Günlük trende ters") : null),
@@ -1304,7 +1230,7 @@ function loadTickers() {
 
 /* Coinlerin günlük trendi + günlük RSI (trend ve uyarılar bununla) ve haftalık RSI (sadece bilgi).
    dailyBy[coin] = { rsi: günlük RSI, wrsi: haftalık RSI, trend, live: bugünün açık mumu dahil trend (bilgi), t }. 15 dakikadan yeni olanlar yeniden çekilmez. */
-/* Bugünün canlı mumu kapanmış trendden farklı yönü gösteriyorsa bilgi etiketi (Senkron'u etkilemez). */
+/* Bugünün canlı mumu kapanmış trendden farklı yönü gösteriyorsa bilgi etiketi. */
 function todayTag(w) {
   if (!w || w.err || !w.live || w.live === w.trend) return null;
   return el("span", "muted", "ⓘ Bugün canlı: " + (w.live === "up" ? "▲" : w.live === "down" ? "▼" : "↔"));
@@ -1346,9 +1272,7 @@ function loadDailyOnly(list) {
     return Promise.all([get(klinePath(symbol, "D", 200)), get(klinePath(symbol, "W", 200))]).then(function(res) {
       /* trend ve RSI'lar kapanmış mumlarla (açık gün/hafta saate göre atılır, 21 Aralık; Bybit yeni mumu geç açarsa dünkü mum kaybolmasın); live: bugünün açık mumu dahil trend, sadece bilgi */
       var raw = res[0].list || [], closed = closedOf(raw, 86400000), rsi = lastRsi(closed);
-      /* prev: bir önceki kapanmış günün trendi (Senkron saatinin trend bugün mü döndü kontrolü için) */
-      var prevC = closed.slice(1);
-      dailyBy[symbol] = { rsi: rsi, wrsi: lastRsi(closedOf(res[1].list || [], 7 * 86400000)), trend: dailyTrend(closed, rsi), prev: dailyTrend(prevC, lastRsi(prevC)), live: dailyTrend(raw, lastRsi(raw)), t: Date.now(), d: Math.floor(srvNow() / 86400000) };
+      dailyBy[symbol] = { rsi: rsi, wrsi: lastRsi(closedOf(res[1].list || [], 7 * 86400000)), trend: dailyTrend(closed, rsi), live: dailyTrend(raw, lastRsi(raw)), t: Date.now(), d: Math.floor(srvNow() / 86400000) };
     }).catch(function() {
       dailyBy[symbol] = { err: true, t: 0 };
     });
@@ -1360,7 +1284,7 @@ function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 /* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 
-var PAGES = ["scan", "move", "mom", "sync"], BTN = { scan: "go", move: "mgo", mom: "tgo", sync: "ygo" };
+var PAGES = ["scan", "move", "mom"], BTN = { scan: "go", move: "mgo", mom: "tgo" };
 function showPage(name) {
   PAGES.forEach(function(p) {
     $("page_" + p).hidden = p !== name;
@@ -1369,8 +1293,6 @@ function showPage(name) {
   });
   window.scrollTo(0, 0);
   if (name === "scan") return;
-  /* Senkron açılınca hafızadaki sonuç hemen gösterilir, ardından patlama ve uyumsuzluk yenilenir */
-  if (name === "sync") { renderSync(); syncCheck(); return; }
   /* Momentum açılınca uyumsuzluk da kendiliğinden kontrol edilir: "son mum" gibi sonuçlar yeni mum kapanınca
      eskir. Yeni mum kapanmadıysa sonuç hafızadan gelir, Bybit'e istek gitmez. Önce katman bilgisi (saatte bir). */
   if (name === "mom") {
@@ -1390,11 +1312,9 @@ function showPage(name) {
   Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() {
     if (stale()) return;
     renderMove();
-    /* günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın (15 dk önbellek) */
-    return loadSpikes().then(function(f) { return loadDaily(watch).then(function() { return f; }, function() { return f; }); }).then(function(f) {
-      if (!stale()) $("ms").textContent = "Uyumsuzluk kontrol ediliyor...";
-      return divThenPrune().then(function() { return f; });
-    }).then(function(failed) {
+    /* İlgi (sıralama için) saatte bir yenilenir; ardından bayat coinler çıkar */
+    return loadSpikes().then(function(f) { return loadInterest(watch).then(function() { return f; }, function() { return f; }); }).then(function(failed) {
+      pruneStale(); paintStars();
       if (stale()) return;
       renderMove();
       $("ms").textContent = "Fiyatlar: " + now()
@@ -1417,12 +1337,10 @@ function moveCheck() {
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
   var tickErr = false;
   loadTickers().catch(function() { tickErr = true; }).then(function() { return loadSpikes(); }).then(function(failed) {
-    /* günlük trend de yenilenir: Senkron sekmesindeki sayı güncel kalsın */
-    return loadDaily(watch).then(function() { return failed; }, function() { return failed; });
+    /* İlgi (sıralama için) saatte bir yenilenir */
+    return loadInterest(watch).then(function() { return failed; }, function() { return failed; });
   }).then(function(failed) {
-    $("ms").textContent = "Uyumsuzluk kontrol ediliyor...";
-    return divThenPrune().then(function() { return failed; });
-  }).then(function(failed) {
+    pruneStale(); paintStars();
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && failed.length >= watch.length;
@@ -1435,38 +1353,17 @@ function moveCheck() {
 }
 $("mgo").addEventListener("click", moveCheck);
 
-/* ---- Senkron ----
-   Hareket listesindeki coinlerde sinyal yönleri: "L" long, "S" short, null yok/belirsiz.
-   Trend: ▲ L, ▼ S, ↔ ya da veri az: null.
-   Patlama: sürüyor ve en az 1 takip mumu barajı geçmişse kendi yönü; bozulduysa, takip mumu yoksa, yok ya da hata: null.
-   ŞART: trend ve patlama aynı yön. Uyumsuzluk (Hareket'teki her coinde kendiliğinden) zorunlu değil, sadece sıralar ve işaretler:
-   pozitif L, negatif S; aynı yönde ve tazeyse ⭐ üstte, eskiyse gri, ters yönse ⚠ altta. */
-function trendSide(symbol) {
-  var w = dailyBy[symbol];
-  return !w || w.err ? null : w.trend === "up" ? "L" : w.trend === "down" ? "S" : null;
-}
-/* Bayatlama: patlaması bozulup 1 saattir (en az 2 mum) yeni patlama gelmeyen, ya da patlaması hiç olmayıp eklenişinden
+/* ---- Bayat temizliği ----
+   Patlaması bozulup 1 saattir (en az 2 mum) yeni patlama gelmeyen, ya da patlaması hiç olmayıp eklenişinden
    1 saat geçen coin Hareket'ten kendiliğinden çıkar. Süren patlama hiç bayatlamaz.
-   Senkron adayı olan coin çıkmaz (aday listesiyle aynı kural: trend yönünde taze uyumsuzluk, candFresh).
-   Uyumsuzluğuna bu oturumda henüz bakılmamış coin de çıkmaz (bilinmeden silinmesin).
+   Daralmadan gelen coin bekleme süresi dolunca (patlama gelmediyse) çıkar. Sadece süre kuralı (21 Aralık).
    Döngü önce yeni patlama arar, bulamazsa çıkarılır. Çıkanlar bir sonraki durum satırında yazılır. */
-function divKeeps(symbol) {
-  var h = hitsBy[symbol];
-  if (!h) return true;
-  return candFresh(symbol);
-}
 var pruned = [];
-/* Bayat temizliği her zaman uyumsuzluk yeni hesaplandıktan sonra çalışır (Hareket ve Senkron kontrolleri). */
-function divThenPrune() {
-  return runCheck().catch(function() {}).then(function() { pruneStale(); paintStars(); });
-}
 function pruneStale() {
   watch.slice().forEach(function(s) {
     var sp = spikeBy[s];
-    /* daralmadan gelen coin: patlama geldiyse bekleme kaydı biter (normal kural); gelmediyse bekleme süresince çıkmaz,
-       süre dolunca çıkar (Senkron adayı olan coin yine kalır) */
     var wt = waitOf(s);
-    /* 21 Aralık: beklemeyi sadece ölçülmüş gerçek patlama bitirir; "teyit edilemedi" (veri alınamadı) patlama bitirmez,
+    /* beklemeyi sadece ölçülmüş gerçek patlama bitirir; "teyit edilemedi" (veri alınamadı) patlama bitirmez,
        coin "patlama yok" gibi beklemeye devam eder. Henüz ölçülmemiş patlama ölçülene kadar beklemeyi bitirmez. */
     var measured = sp && !sp.none && !sp.fail && (sp.n >= 1 || sp.broke !== undefined);
     if (wt && measured) {
@@ -1474,16 +1371,15 @@ function pruneStale() {
     }
     else if (wt && sp && (sp.none || sp.fail)) {
       if (srvNow() < wt) return;
-      if (!divKeeps(s)) { pruned.push(s); removeWatch(s); }
+      pruned.push(s); removeWatch(s);
       return;
     }
     if (!sp || !spikeFinal(sp)) return;
     /* süre bitişten sayılır: bozulan patlamada bozulan mumun kapanışından, patlama yoksa eklenişten */
     var tfMs = knTfMs(sp.tf);
     var from = sp.broke !== undefined && !sp.none && !sp.fail ? sp.start + (sp.broke + 1) * tfMs : (sp.hit || sp.start);
-    if (srvNow() - from > Math.max(3600000, 2 * tfMs) && !divKeeps(s)) { pruned.push(s); removeWatch(s); }
+    if (srvNow() - from > Math.max(3600000, 2 * tfMs)) { pruned.push(s); removeWatch(s); }
   });
-  updateSyncMarks();
 }
 function prunedText() {
   if (!pruned.length) return "";
@@ -1491,186 +1387,11 @@ function prunedText() {
   pruned = [];
   return t;
 }
-function spikeSide(symbol) {
-  var sp = spikeBy[symbol];
-  /* bozulan patlama sinyal vermez; patlama mumundan sonra en az 1 kapanmış mum takip barajını geçmiş olmalı.
-     Süre sınırı yok: patlama sürdükçe sinyal sürer. */
-  if (!sp || sp.fail || sp.broke !== undefined || !(sp.n >= 1)) return null;
-  return sp.bull ? "L" : "S";
-}
-/* Senkron'a giriş kaydı (telefonda saklanır): syncSince[coin] = { t: Senkron'a ilk girdiği kontrolün saati,
-   cand: girmeden önce aday olduğu ilk saat ya da 0 }. candSince[coin] = adaylık başlangıcı. Coin Senkron'dan düşünce
-   kaydı silinir. Sadece tamamlanmış kontrollerden sonra güncellenir (yarım veriyle gidip gelmesin). */
-var SYNC_SINCE_KEY = "senkron_giris_v1", CAND_SINCE_KEY = "senkron_aday_giris_v1";
-var syncSince = restore(SYNC_SINCE_KEY, {}), candSince = restore(CAND_SINCE_KEY, {});
-if (!syncSince || typeof syncSince !== "object" || Array.isArray(syncSince)) syncSince = {};
-if (!candSince || typeof candSince !== "object" || Array.isArray(candSince)) candSince = {};
-/* Senkron'un gerçek başlangıcı (20 Aralık): patlamadan sonraki ilk takip mumunun kapanışı (patlama başlangıcı + 2 mum).
-   Günlük trend bugünkü 03:00 kapanışıyla döndüyse (önceki gün farklıysa) en erken o an. Kontrol saatine bağlı değil. */
-function signalTime(symbol) {
-  var sp = spikeBy[symbol], w = dailyBy[symbol];
-  if (!sp) return srvNow();
-  var t = sp.start + 2 * knTfMs(sp.tf);
-  if (w && w.prev !== undefined && w.prev !== w.trend) t = Math.max(t, Math.floor(srvNow() / 86400000) * 86400000);
-  return Math.min(t, srvNow());
-}
-function updateSyncMarks() {
-  var t = srvNow(), inSync = {}, nextCand = {};
-  syncList().forEach(function(x) {
-    inSync[x.symbol] = true;
-    if (!syncSince[x.symbol]) syncSince[x.symbol] = { t: signalTime(x.symbol), cand: candSince[x.symbol] || 0 };
-  });
-  Object.keys(syncSince).forEach(function(s) { if (!inSync[s]) delete syncSince[s]; });
-  candList().forEach(function(s) { nextCand[s] = candSince[s] || t; });
-  candSince = nextCand;
-  store(SYNC_SINCE_KEY, syncSince);
-  store(CAND_SINCE_KEY, candSince);
-}
-/* Şart: trend ve patlama aynı yön. Uyumsuzluk ek bilgi: div "same" (aynı yön, taze), "old" (aynı yön, eski / dibi kırık),
-   "none" (yok/bakılmadı), "against" (sadece ters yön var). İki yön birden varsa trend yönündeki sayılır;
-   ters yön de tazeyse opp: true (kartta ⚠). */
-function syncList() {
-  var out = [];
-  watch.forEach(function(symbol) {
-    var a = trendSide(symbol), b = spikeSide(symbol);
-    if (!a || a !== b) return;
-    var h = hitsBy[symbol], t = (h && h.times) || {}, d = a === "L" ? "B" : "S", o = a === "L" ? "S" : "B";
-    var div = d in t ? (divOld(symbol, d) ? "old" : "same") : o in t ? "against" : "none";
-    out.push({ symbol: symbol, side: a, div: div, opp: d in t && o in t && !divOld(symbol, o) });
-  });
-  return out;
-}
-function paintSyncTab() {
-  var n = syncList().length;
-  $("tab_sync").textContent = "Senkron (" + n + ")";
-  $("ysub_sync").textContent = "Senkron (" + n + ")";
-  $("ysub_cand").textContent = "Senkron A (" + candList().length + ")";
-}
-/* Senkron adayı: Senkron listesinde olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler
-   (Long trendde pozitif, Short trendde negatif; Max. uzaklık içinde ve dibi/tepesi kırılmamış). */
-function candFresh(symbol) {
-  var h = hitsBy[symbol], side = trendSide(symbol), d = side === "L" ? "B" : side === "S" ? "S" : null;
-  return !!(d && h && h.age !== undefined && h.times && d in h.times && !divOld(symbol, d));
-}
-function candList() {
-  var inSync = {};
-  syncList().forEach(function(x) { inSync[x.symbol] = true; });
-  return watch.filter(function(s) { return !inSync[s] && candFresh(s); });
-}
-function renderCand() {
-  $("yc").textContent = "";
-  var list = candList();
-  /* İlgi, eşitse patlama boyu */
-  list.sort(watchCmp);
-  list.forEach(function(s) {
-    var d = el("div", "r"), w = dailyBy[s], sp = spikeBy[s];
-    d.appendChild(cardTop(s, null, function() {
-      if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
-      removeWatch(s); renderSync();
-    }));
-    d.appendChild(kvs(
-      sec("Trend", trendLine(w), todayTag(w)),
-      sec("Patlama", sp ? spikeTag(sp) : null),
-      sec("Uyumsuzluk", freshBy[s] ? el("span", "rsi", "🔔 Yeni") : null, divLine(s)),
-      sec("Hacim", volSpan(s))));
-    $("yc").appendChild(d);
-  });
-  if (!list.length && watch.length) $("yc").appendChild(el("div", "sm", "Senkron adayı yok."));
-}
-/* Senkron sayfasının alt sekmeleri: Senkron | Senkron A (adayı) */
-function showSyncSub(which) {
-  $("ysub_sync").classList.toggle("sel", which === "sync");
-  $("ysub_cand").classList.toggle("sel", which === "cand");
-  $("yo").hidden = which !== "sync";
-  $("yc").hidden = which !== "cand";
-}
-$("ysub_sync").addEventListener("click", function() { showSyncSub("sync"); });
-$("ysub_cand").addEventListener("click", function() { showSyncSub("cand"); });
-function renderSync() {
-  paintSyncTab();
-  $("yo").textContent = "";
-  renderCand();
-  if (!watch.length) {
-    $("ys").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
-    return;
-  }
-  var list = syncList(), RANK = { same: 0, none: 1, old: 1, against: 2 };
-  /* uyumsuzlukla teyitli olanlar üstte, ters uyumsuzluk altta; grup içinde İlgi, eşitse patlama boyu */
-  list.sort(function(a, b) { return RANK[a.div] - RANK[b.div] || watchCmp(a.symbol, b.symbol); });
-  list.forEach(function(x) {
-    var s = x.symbol, d = el("div", "r"), long = x.side === "L";
-    d.appendChild(cardTop(s, null, function() {
-      if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
-      removeWatch(s); renderSync();
-    }));
-    var tags = el("div", "tags wrap");
-    tags.appendChild(el("span", "sync " + (long ? "up" : "down"), (x.div === "same" ? "⭐ " : "🎯 ") + (long ? "Senkron Long ▲" : "Senkron Short ▼")));
-    if (x.div === "same") tags.appendChild(el("span", "rsi", "+ uyumsuzluk teyidi"));
-    if (x.div === "old") tags.appendChild(el("span", "muted", "⇄ uyumsuzluk eski (kesinleştiğinde Max. uzaklık " + divMaxAtr() + " ATR aşılmıştı)"));
-    if (x.div === "against") tags.appendChild(el("span", "warn", "⚠ Uyumsuzluk ters yönde"));
-    if (x.opp) tags.appendChild(el("span", "warn", "⚠ Ters yönde taze uyumsuzluk da var"));
-    /* trend yönünde ama günlükte aşırıya gitmiş: trend yorulmuş olabilir */
-    var dr = dailyBy[s].rsi;
-    if (dr !== null && long && dr >= 70) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı alım"));
-    if (dr !== null && !long && dr <= 30) tags.appendChild(el("span", "warn", "⚠ Günlük aşırı satım"));
-    if (spikeAgainst(spikeBy[s])) tags.appendChild(againstTag(spikeBy[s]));
-    if (freshBy[s]) tags.appendChild(el("span", "rsi", "🔔 Yeni"));
-    var ss = syncSince[s];
-    if (ss) tags.appendChild(el("span", "muted", "🕒 Senkron oldu " + whenText(ss.t) + (ss.cand ? " · önce adaydı (" + whenText(ss.cand) + ")" : "")));
-    d.appendChild(tags);
-    var w = dailyBy[s], h = hitsBy[s];
-    d.appendChild(kvs(
-      sec("Trend", trendLine(w), todayTag(w)),
-      sec("Patlama", spikeTag(spikeBy[s])),
-      sec("Uyumsuzluk", h ? divLine(s) : el("span", "sm", "henüz kontrol edilmedi")),
-      sec("Hacim", volSpan(s))));
-    $("yo").appendChild(d);
-  });
-  if (!list.length && !busy.sync) $("ys").textContent = watch.length + " coin kontrol edildi · senkron coin yok";
-}
-/* Patlama takibini ve uyumsuzluğu (Momentum ayarlarıyla) yeniler, sonra senkronları listeler. */
-function syncCheck() {
-  if (busy.sync) return;
-  /* Hareket ya da Momentum kontrolü sürüyorsa bitince başlar (sekme hâlâ açıksa) */
-  if (busy.move || busy.mom) {
-    $("ys").textContent = "Başka bir kontrol sürüyor, bitince başlayacak...";
-    setTimeout(function() { if (!$("page_sync").hidden) syncCheck(); }, 1000);
-    return;
-  }
-  if (!watch.length) { renderSync(); return; }
-  busy.sync = true; $("ygo").disabled = true;
-  busy.move = true; lock("move", true);
-  $("ys").textContent = "Patlamalar kontrol ediliyor...";
-  var failed = [];
-  coinSet().catch(function() {}).then(function() { return loadTickers().catch(function() {}); }).then(function() {
-    return loadSpikes();
-  }).then(function(f) { failed = f || []; }).catch(function() {}).then(function() {
-    $("ys").textContent = "Günlük trend kontrol ediliyor...";
-    return loadDaily(watch);
-  }).catch(function() {}).then(function() {
-    busy.move = false; lock("move", false);
-    $("ys").textContent = "Uyumsuzluk aranıyor...";
-    return runCheck();
-  }).then(function() {
-    pruneStale();
-    busy.sync = false;
-    renderSync();
-    var n = syncList().length;
-    $("ys").textContent = watch.length + " coin kontrol edildi · " + n + " senkron · " + now()
-      + (failed.length ? " · patlama verisi alınamadı: " + failed.join(", ") : "") + prunedText();
-  }).catch(function(e) {
-    busy.sync = false;
-    $("ys").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
-  }).then(function() { busy.sync = false; $("ygo").disabled = false; });
-}
-$("ygo").addEventListener("click", syncCheck);
 
 var LOCK = { mom: ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "tclear"], move: ["mgo", "mreset", "mclear"] };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
-/* uzaklık sınırı veri çekmeden sadece yeniden çizer */
-$("tdatr").addEventListener("change", function() { if (!busy.sync) renderSync(); else paintSyncTab(); });
 ["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
   $(id).addEventListener("change", function() { hitsBy = {}; freshBy = {}; if (!busy.mom) renderMom(); });
 });
@@ -1681,8 +1402,6 @@ $("tdatr").addEventListener("change", function() { if (!busy.sync) renderSync();
    Hiç geçmiş yoksa (ilk kontrol ya da ayar değişikliği sonrası) sadece başlangıç alınır. */
 /* only: sadece bu coinlere bakılır, diğer sonuçlar ve "Yeni" etiketleri korunur
    (kontrol sürerken Momentum'a eklenen coinler için, kontrol bitince kendiliğinden çağrılır). */
-/* Sürmekte olan uyumsuzluk kontrolü: başka bir ekran (Hareket/Senkron) kontrol bitene kadar bekler, bayat temizliği ve
-   aday kayıtları yarım veriyle çalışmaz (20 Aralık). */
 var momRun = null;
 function runCheck(only) {
   if (busy.mom) return momRun || Promise.resolve();
@@ -1759,7 +1478,6 @@ function runCheck(only) {
   }).then(function() {
     busy.mom = false;
     lock("mom", false);
-    updateSyncMarks();
     /* kontrol sürerken Momentum'a eklenen coin varsa sadece onlara bakılır */
     var missed = watch.filter(function(s) { return !(s in hitsBy); });
     if (missed.length) return runCheck(missed);
@@ -1837,6 +1555,8 @@ function fixLimits() {
 }
 
 /* ---- Başlangıç ---- */
+/* 21 Aralık: Senkron kaldırıldı (sinyal yok, sadece radar); eski Senkron kayıtları silinir */
+["senkron_giris_v1", "senkron_aday_giris_v1"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
 load();
 fixLimits();
 paint();
