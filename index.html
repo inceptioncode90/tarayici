@@ -28,6 +28,9 @@ summary b{white-space:nowrap}
 .body,.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .body{padding:0 8px 8px}
 .box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px}
+.body3{grid-template-columns:1fr 1fr 1fr}
+.check3{display:flex;align-items:center;gap:5px;height:26px;font-size:13px;color:#cfd8e3}
+.check3 input{width:18px;height:18px;margin:0;accent-color:#2a8}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
@@ -88,13 +91,11 @@ summary b{white-space:nowrap}
 <body>
 <h1>Vadeli Tarayıcı</h1>
 <details class="set panel" id="settings"><summary>⚙ Ayarlar</summary>
-<h2>Ön eleme</h2>
-<div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
-<details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
-<div class="card"><input type="checkbox" class="on" id="on_sp" aria-label="Spread" checked>
-<details><summary><b>Spread</b><span class="hint" id="h_sp"></span></summary><div class="body"><label>Max. spread %<input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01"></label></div></details></div>
-<div class="card"><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
-<details><summary><b>Açık pozisyon</b><span class="hint" id="h_oi"></span></summary><div class="body"><label>Min. (M$)<input id="oi" type="number" inputmode="decimal" value="2"></label></div></details></div>
+<div class="card"><details><summary><b>Ön eleme</b><span class="hint" id="h_pre"></span></summary><div class="body body3">
+<div><label class="check3"><input type="checkbox" id="on_vol" checked> Hacim</label><input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"><div class="sm">min. M$</div></div>
+<div><label class="check3"><input type="checkbox" id="on_sp" checked> Spread</label><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><div class="sm">max. %</div></div>
+<div><label class="check3"><input type="checkbox" id="on_oi" checked> AP</label><input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"><div class="sm">min. M$</div></div>
+</div></details></div>
 <h2>Arama</h2>
 <div class="card"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
@@ -546,9 +547,7 @@ function hints() {
   readSq();
   var tf = $("voltf");
   var h = {
-    vol: ">= " + $("min").value + "M $",
-    sp: "<= %" + $("sp").value,
-    oi: ">= " + $("oi").value + "M $",
+    pre: [$("on_vol").checked ? "≥" + $("min").value + "M" : "", $("on_sp").checked ? "≤%" + $("sp").value : "", $("on_oi").checked ? "AP ≥" + $("oi").value + "M" : ""].filter(Boolean).join(" · ") || "kapalı",
     vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+ · takip " + holdMult() + "x",
     dv: tfName($("tdvtf").value) + " · " + ({ both: "iki yön", bull: "pozitif", bear: "negatif" })[$("tdvway").value] + " · " + clamp(Math.round(num("tda", 10)), 0, 50) + " mum" + ($("tmfiOn").checked ? " · MFI" : ""),
     sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum · " + SQ_WIN + " pencere" + (!$("on_vp").checked ? " · bekleme " + SQ_WAIT : "")
@@ -567,7 +566,8 @@ function paint() {
   hints();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
   document.querySelectorAll(".card").forEach(function(c) {
-    c.classList.toggle("off", !c.querySelector(".on").checked);
+    var on = c.querySelector(".on");
+    if (on) c.classList.toggle("off", !on.checked);
   });
 }
 function save() {
@@ -739,6 +739,12 @@ $("go").addEventListener("click", function() {
     $("s").textContent = log.join(" → ") + "\n🕒 " + now();
     /* bulunan patlamalar listeye kendiliğinden eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
     var added = 0;
+    /* 21 Aralık: Hacim patlaması ve Daralma ikisi de kapalıysa ön elemeden geçen tüm coinler listeye girer;
+       takipleri sonraki kontrolde son kapanmış mumdan başlar (loadSpikes). Listede olan coin değişmez. */
+    if (!$("on_vp").checked && !$("on_sq").checked) {
+      list.forEach(function(x) { if (watch.indexOf(x.symbol) < 0) { watch.push(x.symbol); added++; } });
+      store(WATCH_KEY, watch);
+    }
     list.forEach(function(x) {
       if (!x.spike && !x.sqNow) return;
       var was = watch.indexOf(x.symbol) >= 0;
