@@ -70,7 +70,6 @@ summary b{white-space:nowrap}
 .r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
 /* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
 .r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
-.kn{color:#d7dee8;font-weight:600}
 /* 20 Aralık: kart gövdesi iki sütun — solda bölüm adı, sağda bilgi */
 .kvs{margin-top:6px}
 .kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
@@ -79,11 +78,6 @@ summary b{white-space:nowrap}
 .kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
 .kv > .v > .row{width:100%}
 .dv{color:#c3ccd8}
-.revs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
-.rev{display:inline-block;padding:2px 8px;border-radius:7px;font-size:13px;font-weight:700;border:1px solid}
-.rev.r-hi{background:#1f7a52;border-color:#2a8;color:#fff}
-.rev.r-mid{color:#d7dee8;border-color:#5a6b85}
-.rev.r-lo{color:#9ab;border-color:#345;font-weight:600}
 </style>
 </head>
 <body>
@@ -115,14 +109,6 @@ summary b{white-space:nowrap}
 <label>Pencere mum (1–20)<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
 <label>Bekleme mum (1–100)<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label>
 <div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
-<div class="card"><input type="checkbox" class="on" id="on_kn" aria-label="Düşen bıçak">
-<details><summary><b>Düşen bıçak</b><span class="hint" id="h_kn"></span></summary><div class="body">
-<label>⏱ Dilim<select id="kntf"><option value="60">1 saat</option><option value="240" selected>4 saat</option><option value="D">1 gün</option></select></label>
-<label>Ölçü<select id="knmode"><option value="run" selected>Üst üste düşen kapanış</option><option value="size">Son mumun büyüklüğü</option></select></label>
-<label id="knRunL">Eşik: kapanış sayısı (2–10)<input id="knRun" data-min="2" data-max="10" data-int="1" type="number" inputmode="numeric" value="3"></label>
-<label id="knSizeL">Eşik: kat (x) (1–10)<input id="knSize" data-min="1" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
-<label>Bekleme mum (1–50)<input id="knWait" data-min="1" data-max="50" data-int="1" type="number" inputmode="numeric" value="3"></label>
-<div class="sm" id="knInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
 <h2>Uyumsuzluk</h2>
 <div class="box">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
@@ -141,7 +127,7 @@ summary b{white-space:nowrap}
 <div id="page_move" hidden>
 <div class="box">
 <div id="mset" class="sm" style="grid-column:1/-1"></div>
-<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.<br>Düşen bıçak taramasından gelen coin de aynı şekilde Düşen bıçak kartındaki bekleme süresi boyunca patlama bekler; patlama bıçağın diliminde (ör. 4 saat) aranır; patlamazsa çıkar.</div></details>
+<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar; Senkron adayı olan coin çıkmaz.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.</div></details>
 <button id="mreset" type="button">↺ Logları sıfırla</button>
 <button id="mclear" type="button">🗑 Listeyi sil</button>
 </div>
@@ -163,13 +149,12 @@ Patlama: sadece kapanmış mum sayılır (açık mum aranmaz). Patlama mumundan 
 Boy (sadece bilgi): kartta hacimle aynı mumun en yüksek–en düşük farkı, patlamadan önceki Ort. mum kadar mumun ortalama boyuna oranı (hacimle aynı mantık, patlamanın diliminde). Uyumsuzluktaki ATR uzaklığıyla ilgisi yoktur. Hacim yüksek boy düşükse fiyat yerinde saymış demektir.<br>
 <span class="up">Long</span>: Trend ▲ · patlama ▲ sürüyor.<br>
 <span class="down">Short</span>: Trend ▼ · patlama ▼ sürüyor.<br>
-Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kesinleştikten sonra kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); "erken" aşamada kırılan engel sayılmaz; başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Bıçak D: düşen bıçak taramasından gelip hâlâ izlenen coinler; en güçlü ↩ dönüş üstte. Sadece liste, Senkron'u etkilemez.<br>Senkron adayı (Senkron A): Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif). Bıçak Short engeli sürerken Short adayı olarak görünmez.<br>Kartta 🕒: Senkron'un gerçek başlangıcı, yani patlamadan sonraki ilk takip mumunun kapanışı (günlük trend bugün döndüyse en erken 03:00); Kontrol et'e ne zaman basılırsa basılsın aynıdır. Önce Senkron adayı listesindeyse adaylığın görüldüğü kontrolün saati de yazar.<br>🔪 Düşen bıçak taramasından gelen coinde, beklemeyi bitiren patlama sürdükçe Senkron Short verilmez (dipte Short olmasın); Long serbest. O patlama bozulup yenisi gelince kural kalkar. Bu ▼ patlamadan sonra takip barajını geçen ilk ▲ mum dönüş sayılır: ▼ patlama biter, o mum yeni ▲ patlama olarak takibe başlar (↩ Bıçak dönüşü); günlük trend ▲ ise Senkron Long kuralı normal işler. Normal coinlerde ters yönlü mum yine sadece ⚠.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
+Patlamadan sonraki son mum ters yönde kapanırsa sinyal düşmez, ⚠ ile işaretlenir.<br>Uyumsuzluk zorunlu değil (Hareket'teki her coine Momentum ayarlarıyla kendiliğinden bakılır): aynı yöndeyse ⭐ ile en üstte, ters yöndeyse ⚠ ile en altta. İki yön birden varsa trend yönündeki sayılır; ters yön de tazeyse ayrıca ⚠ yazar.<br>Uzaklık: uyumsuzluk kesinleştiğinde (dipten/tepeden sonraki 3. kapanmış mumda) o mumun kapanışının dipten (Short'ta tepeden) uzaklığı, uyumsuzluk dilimindeki ATR(14) cinsinden; bir kez ölçülür, sonra değişmez. "Erken" aşamada ölçülmez, taze sayılır. Kesinleştiğinde Momentum'daki Max. uzaklığı geçmiş uyumsuzluk "eski" sayılır: ⭐ vermez, gri yazılır, coin Senkron'da kalır. Açık mumdaki fiyat bakılmaz; dip/tepe kapanmış mumla kırılırsa uyumsuzluk "bozuldu" olur ("erken" aşamada da). Kesinleştikten sonra kırılan uyumsuzluk yeni dipten/tepeden aynı eski noktayla yeniden kurulmaz (dip kaydırılmaz); "erken" aşamada kırılan engel sayılmaz; başka bir eski noktayla kurulan uyumsuzluk yenidir.<br>Senkron adayı (Senkron A): Senkron'da olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler (Long trendde pozitif, Short trendde negatif).<br>Kartta 🕒: Senkron'un gerçek başlangıcı, yani patlamadan sonraki ilk takip mumunun kapanışı (günlük trend bugün döndüyse en erken 03:00); Kontrol et'e ne zaman basılırsa basılsın aynıdır. Önce Senkron adayı listesindeyse adaylığın görüldüğü kontrolün saati de yazar.<br>Günlük RSI 70+ iken Long'da, 30 ve altı iken Short'ta ⚠ aşırı alım/satım uyarısı çıkar. Haftalık RSI sadece bilgi.</div></details>
 <div id="ysum" class="sm" style="margin:6px 2px 0;font-size:12px;color:#9ab"></div>
-<div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron A (0)</button><button id="ysub_knife" type="button">Bıçak D (0)</button></div>
+<div class="tabs" style="margin-top:6px"><button id="ysub_sync" type="button" class="sel">Senkron (0)</button><button id="ysub_cand" type="button">Senkron A (0)</button></div>
 <div id="ys"></div>
 <div id="yo"></div>
 <div id="yc" hidden></div>
-<div id="yk" hidden></div>
 </div>
 
 <div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button><button id="ygo" type="button" hidden>⟳ Kontrol et</button></div>
@@ -210,8 +195,10 @@ function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : 
    Başka sekme kayıt değiştirince bu sekme eskimiş sayılır: artık yazmaz, ekrana gelince (ya da açıksa hemen) kayıtları yeniden okur. */
 var staleTab = false;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+/* 21 Aralık: Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
+var OWN_KEYS = ["ayar_v9", "katman_v1", "katman_suzgec_v1", "takip_v1", "momentum_gorulen_v2", "takip_patlama_v1", "daralma_bekleme_v1", "senkron_giris_v1", "senkron_aday_giris_v1"];
 window.addEventListener("storage", function(e) {
-  if (e.storageArea !== localStorage) return;
+  if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
   if (!document.hidden) location.reload();
 });
@@ -623,7 +610,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr", "on_kn", "kntf", "knmode", "knRun", "knSize", "knWait"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn", "tdatr"];
 
 function hints() {
   readSq();
@@ -643,39 +630,11 @@ function hints() {
       : "Hacim patlaması kapalı: " + sqTf + " mumlarda, son " + SQ_WIN + " kapanmış mum içinde bant, son " + SQ_N
         + " mumun en dar seviyesine inmiş olmalı (açık mum girmez). Geçen coinler Hareket'e eklenir ve " + SQ_WAIT + " mum (" + sqTf + ") patlama bekler; bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar. Bekleme mumu sadece patlama kapalıyken kullanılır.")
     + " Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı.";
-  /* Düşen bıçak: ölçüye göre sadece ilgili eşik kutusu görünür */
-  var knRun = $("knmode").value === "run";
-  $("knRunL").hidden = !knRun; $("knSizeL").hidden = knRun;
-  h.kn = tfName($("kntf").value) + " · " + (knRun ? knRunNeed() + " kapanış" : knSizeNeed() + "x") + " · bekleme " + knWaitN();
-  $("knInfo").textContent = "Tarama'da Ön elemeden geçen coinlerden düşen bıçağı olanları listeler; Hacim patlaması ve Daralma ile aynı anda açılamaz (birini açınca diğeri kapanır). Bulunanlar Hareket'e eklenir ve " + knWaitN() + " mum (" + tfName($("kntf").value) + ") patlama bekler; patlama da " + tfName($("kntf").value) + " mumlarda aranır (Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından); bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar (Daralma'daki bekleme ile aynı). " + tfName($("kntf").value) + " kapanmış mumlarla: "
-    + (knRun ? "son kapanıştan geriye, üst üste kaç kapanış bir öncekinin altında; " + knRunNeed() + " veya üstüyse ve serinin toplam düşüşü, seriden önceki " + KN_LEN + " mumun ortalama gövdesinin en az serideki kapanış sayısı kadar katıysa (kapanış başına en az bir normal mum)"
-      : "son kapanmış mum kırmızıysa, düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun " + knSizeNeed() + " katı veya üstüyse")
-    + " kartta 🔪 yazar. Listeye girmiş coinde eşik aranmaz: kartta serinin gerçek kapanış sayısı yazar, son kapanış bir öncekinin altında değilse “seri bozuldu”. Altındaki dönüş rozetleri, son " + KN_REF_BACK + " kapanmış " + tfName($("kntf").value) + " mum içindeki en yeni gerçek kırmızıya göre, onun açılışından bu yana (yeni mum açılınca rozet kaybolmaz; dönüş mumu yeşil kapansa da sürer): Gözlem (" + tfName(KN_LEVELS[$("kntf").value].obs) + "), Ön onay (" + tfName(KN_LEVELS[$("kntf").value].pre) + ") ve ↩ Onay (" + tfName(KN_LEVELS[$("kntf").value].on) + ") = dipten (kırmızının ve sonrasının en düşüğü) o dilimin son kapanışına yükseliş ÷ kırmızının açılışından dibe toplam düşüş; 1.0x = düşüşün tamamı geri alınmış (kırmızının açılışına dönülmüş); yeşil zemin: Gözlem 0.38x+, Ön onay 0.50x+, Onay 0.62x+ (kademeli: küçük dilim erken haber verir); çerçeveli: Gözlem 0.24x+, Ön onay ve Onay 0.38x+; altı gri (Fibonacci geri çekilme); dip bir seviyenin son kapanışından sonra yenilendiyse (küçük dilim daha düşük dip gördüyse) o seviyenin rozeti görünmez; küçük kırmızılar (gövdesi önceki 12 mumun ortalama gövdesinden küçük) referans sayılmaz (sadece bilgi). Hareket'teki coinlerde Momentum, Senkron ve Senkron adayı kartlarında 🔪 tik kapalıyken de görünür.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
 function moveSettings() {
   return { tf: $("voltf").value, mult: Math.max(1, num("volMult", 3)), len: clamp(Math.round(num("volLen", 20)), 5, 100), hold: holdMult() };
-}
-/* Bıçaktan gelen coinde patlama bıçağın diliminde aranır (20 Aralık: "düşen mumda küçük dilime bakılmaz");
-   Min. kat, Ort. mum ve takip barajı Hacim patlaması kartından. */
-function knifeMoveSettings(tf) { var m = moveSettings(); m.tf = tf || $("kntf").value; return m; }
-/* bıçaktan gelen coin: beklemede olan ya da bıçak sonrası patlama kaydı olan (Bıçak D listesiyle aynı) */
-function knOrigin(symbol) { return !!(knWaitBy[symbol] || knSpikeBy[symbol]); }
-function settingsFor(symbol) { return knOrigin(symbol) ? knifeMoveSettings(knTfOf(symbol)) : moveSettings(); }
-/* bıçak coinlerini kendi dilimlerine göre gruplayıp takibi başlatır; sonuç: { hit, errors } */
-function anchorKnife(list) {
-  var by = {};
-  list.forEach(function(s) { var t = knTfOf(s); (by[t] = by[t] || []).push(s); });
-  return Promise.all(Object.keys(by).map(function(t) { return anchorSpikes(by[t], knifeMoveSettings(t)); })).then(function(rr) {
-    return rr.reduce(function(a, r) { return { hit: a.hit + r.hit, errors: a.errors + r.errors }; }, { hit: 0, errors: 0 });
-  });
-}
-/* listedeki bıçak coinlerinin dilimleri: "4 saat, 1 saat" */
-function knTfsText(list) {
-  var seen = [];
-  list.filter(knOrigin).forEach(function(s) { var t = tfName(knTfOf(s)); if (seen.indexOf(t) < 0) seen.push(t); });
-  return seen.join(", ");
 }
 function moveSettingsText() {
   var m = moveSettings();
@@ -698,11 +657,7 @@ function paint() {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
 }
-/* Hareket üst satırı: normal ayar; listede bıçak coini varsa onların dilimi de */
-function paintMset() {
-  var kc = watch.filter(knOrigin).length;
-  $("mset").textContent = "⚙ Patlama " + moveSettingsText() + (kc ? " · bıçak coinleri (" + kc + "): " + knTfsText(watch) : "");
-}
+function paintMset() { $("mset").textContent = "⚙ Patlama " + moveSettingsText(); }
 function save() {
   var v = {};
   fields.forEach(function(f) { var e = $(f); v[f] = e.type === "checkbox" ? e.checked : e.value; });
@@ -739,8 +694,8 @@ function scan(list, title, fn) {
   });
 }
 
-var ORDER = ["vol", "sp", "oi", "vp", "sq", "kn"];
-var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", vp: "Patlama", sq: "Daralma", kn: "Bıçak" };
+var ORDER = ["vol", "sp", "oi", "vp", "sq"];
+var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", vp: "Patlama", sq: "Daralma" };
 var steps = {
   vol: function(l) {
     var m = num("min", 10) * 1e6;
@@ -812,24 +767,6 @@ var steps = {
         return true;
       });
     });
-  },
-  /* Düşen bıçak (20 Aralık): Ön elemeden geçen coinlerde, kendi dilimindeki kapanmış mumlarla. Hacim patlaması ve
-     Daralma ile aynı anda açılamaz. Bulunan coinler Hareket'e eklenir, bekleme süresince patlama bekler (knWaitBy). */
-  kn: function(l) {
-    var tf = $("kntf").value, tfMs = knTfMs(tf);
-    return scan(l, "Düşen bıçak aranıyor", function(x) {
-      return get(klinePath(x.symbol, tf, 30)).then(function(r) {
-        var closed = closedOf(r.list || [], tfMs), t = knifeCalc(closed, tf);
-        if (!t) return false;
-        /* bıçak bulunan coinde dönüş karşılaştırması için alt dilim de çekilir (alınamazsa bıçak yine yazılır) */
-        return Promise.all(KN_LV_ORDER.map(function(lv) {
-          var lt = KN_LEVELS[tf][lv];
-          return get(klinePath(x.symbol, lt, knLvLimit(tf, lt))).then(function(lr) { return closedOf(lr.list || [], knTfMs(lt)); }, function() { return null; });
-        })).then(function(ls) {
-          x.knife = t; x.knRev = knifeLevels(closed, { obs: ls[0], pre: ls[1], on: ls[2] }, tf); x.knTf = tf; return true;
-        });
-      });
-    });
   }
 };
 
@@ -853,7 +790,7 @@ function resultCard(x) {
   top.appendChild(symbolTitle(x.symbol));
   top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   /* Patlama (her zaman kapanmış mum) takibe birlikte gider. */
-  top.appendChild(starButton(x.symbol, spikeRec(x), !!x.knife));
+  top.appendChild(starButton(x.symbol, spikeRec(x)));
   d.appendChild(top);
   if (x.spike || x.squeeze) {
     var stats = el("div", "stats");
@@ -879,7 +816,6 @@ function resultCard(x) {
     }
     d.appendChild(stats);
   }
-  if (x.knife) { var kt = el("div", "tags"); kt.appendChild(knifeBox(x.knife, x.knRev, x.knTf)); d.appendChild(kt); }
   info.textContent = "📊 24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue) + interestText(x.symbol);
   d.appendChild(info);
   return d;
@@ -931,22 +867,15 @@ $("go").addEventListener("click", function() {
     /* bulunan patlamalar ☆'a basmadan Hareket'e eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
     var added = 0;
     list.forEach(function(x) {
-      if (!x.spike && !x.sqNow && !x.knife) return;
-      var was = watch.indexOf(x.symbol) >= 0, wasKn = was && knOrigin(x.symbol) ? knTfOf(x.symbol) : null;
+      if (!x.spike && !x.sqNow) return;
+      var was = watch.indexOf(x.symbol) >= 0;
       /* daralmadan gelen coin (patlama kapalı): bekleme süresi bu taramadan başlar, coin zaten listedeyse süre yenilenir */
       if (x.sqNow) setSqWait(x.symbol);
-      /* düşen bıçaktan gelen coin: bekleme bu taramadan başlar, coin zaten listedeyse süre yenilenir */
-      /* 21 Aralık: Hareket'te zaten normal coin olarak duran coin bıçak taramasında çıkarsa normal kalır (patlama takibi
-         yarıda kesilmesin); 🔪 etiketi kartta yine görünür. Bekleme sadece yeni gelen ya da zaten bıçak olan coinde. */
-      var asKnife = x.knife && (!was || wasKn);
-      if (asKnife) setKnWait(x.symbol);
       /* 20 Aralık: listedeki coinin aynı dilimde süren patlaması varsa tarama onu ezmez (yeni mum sürenin devamıdır;
          ezilirse "devam ediyor" geçmişi kaybolur). Elle güncellemek için ☆ "↻ Patlamayı güncelle" kalır. */
       var rec = spikeRec(x), cur = spikeBy[x.symbol];
       if (was && rec && cur && !spikeFinal(cur) && cur.tf === rec.tf) rec = null;
-      /* bıçak coininin patlaması kendi diliminde kalır: başka dilimdeki taramanın patlaması yazılmaz */
-      if (wasKn && rec && rec.tf !== wasKn) rec = null;
-      addWatch(x.symbol, rec, asKnife ? knifeMoveSettings($("kntf").value) : null);
+      addWatch(x.symbol, rec);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
     if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
@@ -984,6 +913,18 @@ function forgetSeen(symbol) { Object.keys(seenAll).forEach(function(k) { delete 
 /* trend kapanmış günlük mumla hesaplanır; "Bugün canlı" bilgisi ve gün dönümü için 15 dakikada bir yenilenir */
 var DAILY_TTL = 15 * 60 * 1000;
 if (!Array.isArray(watch)) watch = [];
+/* 21 Aralık: düşen bıçak ayrı uygulamaya (bicak.html) taşındı. Bıçaktan gelmiş coinler Hareket'ten silinir, eski bıçak kayıtları atılır. */
+(function() {
+  var keys = ["bicak_bekleme_v1", "bicak_patlama_v1", "bicak_dilim_v1", "bicak_olcu_v1", "bicak_bekleme_eski_v1"], gone = {};
+  ["bicak_bekleme_v1", "bicak_patlama_v1"].forEach(function(k) {
+    var o = restore(k, {});
+    if (o && typeof o === "object" && !Array.isArray(o)) Object.keys(o).forEach(function(s) { gone[s] = true; });
+  });
+  var before = watch.length;
+  watch = watch.filter(function(s) { return !gone[s]; });
+  if (watch.length !== before) store("takip_v1", watch);
+  keys.forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+})();
 
 var SPIKE_KEY = "takip_patlama_v1";
 var spikeBy = restore(SPIKE_KEY, {});
@@ -995,81 +936,10 @@ var SQ_WAIT_KEY = "daralma_bekleme_v1";
 var sqWaitBy = restore(SQ_WAIT_KEY, {});
 if (!sqWaitBy || typeof sqWaitBy !== "object" || Array.isArray(sqWaitBy)) sqWaitBy = {};
 Object.keys(sqWaitBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete sqWaitBy[s]; });
-/* Düşen bıçaktan gelen coinler: knWaitBy[coin] = bekleme bitiş saati (Daralma beklemesiyle aynı kural, kendi süresi). */
-var KN_WAIT_KEY = "bicak_bekleme_v1";
-var knWaitBy = restore(KN_WAIT_KEY, {});
-if (!knWaitBy || typeof knWaitBy !== "object" || Array.isArray(knWaitBy)) knWaitBy = {};
-Object.keys(knWaitBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knWaitBy[s]; });
-/* 20 Aralık: her bıçak coini bulunduğu dilimi saklar (patlama kayıtları gibi); ayarı değiştirmek sadece yeni taramayı etkiler.
-   knTfBy[coin] = "60" | "240" | "D". Kaydı olmayan eski bıçak coinlerinde patlamanın dilimi (bıçak dilimlerinden biriyse) kullanılır. */
-var KN_TF_KEY = "bicak_dilim_v1";
-var knTfBy = restore(KN_TF_KEY, {});
-if (!knTfBy || typeof knTfBy !== "object" || Array.isArray(knTfBy)) knTfBy = {};
-Object.keys(knTfBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knTfBy[s]; });
-/* 21 Aralık: her bıçak coini bulunduğu ölçüyü de saklar (dilim gibi); ölçü ayarını değiştirmek sadece yeni taramayı etkiler.
-   knModeBy[coin] = "run" | "size". Kaydı yoksa şimdiki ayar. */
-var KN_MODE_KEY = "bicak_olcu_v1";
-var knModeBy = restore(KN_MODE_KEY, {});
-if (!knModeBy || typeof knModeBy !== "object" || Array.isArray(knModeBy)) knModeBy = {};
-Object.keys(knModeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knModeBy[s]; });
-function knModeOf(symbol) { return knModeBy[symbol] || $("knmode").value; }
-function knTfOf(symbol) {
-  if (knTfBy[symbol]) return knTfBy[symbol];
-  var sp = spikeBy[symbol];
-  if (knOrigin(symbol) && sp && KN_LEVELS[sp.tf]) return sp.tf;
-  return $("kntf").value;
-}
-/* 21 Aralık: tekrar taramada bekleme yenilenir ama süren patlamaya dokunulmaz (tekrar Filtrele piyasada bir şey değiştirmez).
-   knWaitOld[coin] = bekleme yenilendiğinde zaten duran (bitmiş) patlamanın başlangıcı: o patlama beklemeyi bitirmez,
-   Short engeli ve dönüş kuralı sadece bundan sonra gelen yeni patlamaya bağlanır. */
-var KN_WAIT_OLD_KEY = "bicak_bekleme_eski_v1";
-var knWaitOld = restore(KN_WAIT_OLD_KEY, {});
-if (!knWaitOld || typeof knWaitOld !== "object" || Array.isArray(knWaitOld)) knWaitOld = {};
-Object.keys(knWaitOld).forEach(function(s) { if (!knWaitBy[s]) delete knWaitOld[s]; });
-/* bekleme sırasında duran patlama, bekleme yenilenmeden önceki eski patlama mı */
-function knOldSpike(symbol) { var sp = spikeBy[symbol]; return !!(knWaitBy[symbol] && sp && !sp.none && knWaitOld[symbol] === sp.start); }
-function setKnWait(symbol) {
-  /* 21 Aralık: listede zaten bıçak olarak duran coin ilk diliminde kalır; başka dilimdeki tarama sadece beklemeyi yeniler */
-  var keep = watch.indexOf(symbol) >= 0 && knOrigin(symbol) && knTfBy[symbol];
-  var sp = keep ? spikeBy[symbol] : null;
-  /* süren patlaması olan bıçak coini: bekleme açılmaz, takip ve Short durumu olduğu gibi kalır */
-  if (sp && !sp.none && !spikeFinal(sp)) return;
-  if (sp && !sp.none) { knWaitOld[symbol] = sp.start; store(KN_WAIT_OLD_KEY, knWaitOld); }
-  if (!keep) { knTfBy[symbol] = $("kntf").value; store(KN_TF_KEY, knTfBy); knModeBy[symbol] = $("knmode").value; store(KN_MODE_KEY, knModeBy); }
-  var until = srvNow() + knWaitN() * knTfMs(knTfBy[symbol]);
-  knWaitBy[symbol] = Math.max(knWaitBy[symbol] || 0, until);
-  store(KN_WAIT_KEY, knWaitBy);
-}
-/* Bıçak beklemesini bitiren patlama (20 Aralık): knSpikeBy[coin] = o patlamanın başlangıcı. Bu patlama sürdükçe Senkron Short
-   verilmez (dipteki teslimiyet hacmi genelde ▼ mumdur; trend ▼ ile birleşip tam dipte Short üretmesin). Patlama bozulup yenisi
-   gelince başlangıç değişir, kural kendiliğinden kalkar. */
-var KN_SPIKE_KEY = "bicak_patlama_v1";
-var knSpikeBy = restore(KN_SPIKE_KEY, {});
-if (!knSpikeBy || typeof knSpikeBy !== "object" || Array.isArray(knSpikeBy)) knSpikeBy = {};
-Object.keys(knSpikeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knSpikeBy[s]; });
-/* 21 Aralık onarımı: önceki sürümde başka dilimdeki tarama bıçak coininin dilimini değiştiriyordu (ONDO 4 saat → 1 saat).
-   Bıçak sonrası patlaması bıçak dilimlerinden birindeyse ve kayıtlı dilimden farklıysa, patlamanın dilimi geri yazılır. */
-(function() {
-  var fixed = false;
-  Object.keys(knTfBy).forEach(function(s) {
-    var sp = spikeBy[s];
-    if (sp && !sp.none && { "60": 1, "240": 1, "D": 1 }[sp.tf] && knSpikeBy[s] === sp.start && knTfBy[s] !== sp.tf) { knTfBy[s] = sp.tf; fixed = true; }
-  });
-  if (fixed) store(KN_TF_KEY, knTfBy);
-})();
-/* bekleme kaydı henüz dururken gelen patlama da sayılır (temizlik işareti koymadan önce de engel çalışsın) */
-function knBlocksShort(symbol) {
-  var sp = spikeBy[symbol];
-  /* 21 Aralık: sadece süren patlama engeller (bozulan patlamada engel yok; yeni patlama gelince Short mümkün, aday da görünür) */
-  if (!sp || sp.bull || spikeFinal(sp)) return false;
-  return !!((knWaitBy[symbol] && !knOldSpike(symbol)) || (knSpikeBy[symbol] && knSpikeBy[symbol] === sp.start));
-}
-/* coinin bekleme bitişi (daralma ya da bıçak, hangisi geç bitiyorsa); yoksa 0 */
-function waitOf(symbol) { return Math.max(sqWaitBy[symbol] || 0, knWaitBy[symbol] || 0); }
+/* coinin bekleme bitişi (daralmadan gelen coin); yoksa 0 */
+function waitOf(symbol) { return sqWaitBy[symbol] || 0; }
 function clearWait(symbol) {
   if (sqWaitBy[symbol]) { delete sqWaitBy[symbol]; store(SQ_WAIT_KEY, sqWaitBy); }
-  if (knWaitBy[symbol]) { delete knWaitBy[symbol]; store(KN_WAIT_KEY, knWaitBy); }
-  if (knWaitOld[symbol] !== undefined) { delete knWaitOld[symbol]; store(KN_WAIT_OLD_KEY, knWaitOld); }
 }
 function setSqWait(symbol) {
   readSq();
@@ -1102,7 +972,7 @@ function addWatch(symbol, spike, m) {
   store(SPIKE_KEY, spikeBy);
   paintStars();
   /* patlamasız eklenen coinde takip son kapanmış mumdan kendiliğinden başlar */
-  if (!fresh) anchorSpikes([symbol], m || settingsFor(symbol)).then(function() {
+  if (!fresh) anchorSpikes([symbol], m || moveSettings()).then(function() {
     store(SPIKE_KEY, spikeBy);
     paintStars();
     if (!$("page_move").hidden && !busy.move) renderMove();
@@ -1115,11 +985,8 @@ function removeWatch(symbol) {
   watch.splice(i, 1);
   delete spikeBy[symbol];
   clearWait(symbol);
-  if (knSpikeBy[symbol]) { delete knSpikeBy[symbol]; store(KN_SPIKE_KEY, knSpikeBy); }
-  if (knTfBy[symbol]) { delete knTfBy[symbol]; store(KN_TF_KEY, knTfBy); }
-  if (knModeBy[symbol]) { delete knModeBy[symbol]; store(KN_MODE_KEY, knModeBy); }
   forgetDiv(symbol);
-  delete dailyBy[symbol]; delete knifeBy[symbol];
+  delete dailyBy[symbol];
   delete syncSince[symbol]; delete candSince[symbol];
   store(SYNC_SINCE_KEY, syncSince); store(CAND_SINCE_KEY, candSince);
   store(WATCH_KEY, watch);
@@ -1132,16 +999,13 @@ function forgetDiv(symbol) {
   forgetSeen(symbol);
   storeSeen();
 }
-/* knife: bıçak taramasının kartı; ☆ ile elle eklenen coin de taramanın eklediği gibi bıçağın diliminde ve beklemeli girer */
-function starButton(symbol, spike, knife) {
+function starButton(symbol, spike) {
   var b = el("button", "star");
   b.type = "button";
   b.dataset.symbol = symbol;
   if (spike) b.dataset.start = String(spike.start);
   b.addEventListener("click", function() {
-    /* zaten normal coin olarak listedeyse bıçağa çevrilmez (tarama ile aynı kural) */
-    if (knife && (watch.indexOf(symbol) < 0 || knOrigin(symbol))) { setKnWait(symbol); addWatch(symbol, spike, knifeMoveSettings($("kntf").value)); paintStars(); }
-    else addWatch(symbol, spike);
+    addWatch(symbol, spike);
   });
   paintStar(b);
   return b;
@@ -1165,7 +1029,7 @@ function cardTop(symbol, extra, onDel) {
   return top;
 }
 
-/* 20 Aralık (okunaklılık): kartlarda sabit sıra — trend/RSI · bugün canlı · 🔪/↩ · patlama · bekleme · uyumsuzluk · hacim.
+/* 20 Aralık (okunaklılık): kartlarda sabit sıra — trend/RSI · bugün canlı · patlama · bekleme · uyumsuzluk · hacim.
    Trend satırı: trend (renkli) · günlük RSI (70+ kırmızı, 30- yeşil) · haftalık RSI (bilgi). */
 /* iki sütunlu bölüm: solda ad, sağda bilgiler (boş olanlar atlanır; hepsi boşsa null) */
 function sec(label) {
@@ -1194,8 +1058,6 @@ function volSpan(symbol) {
   if (!x) return null;
   return el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue) + interestText(symbol));
 }
-function revNote(sp) { return sp && sp.rev && !spikeFinal(sp) ? el("span", "warn", "↩ Bıçak dönüşü: ▼ patlamadan sonraki ▲ mum yeni patlama") : null; }
-function shortNote(symbol) { return knBlocksShort(symbol) ? el("span", "muted", "Bıçak sonrası patlama · sürdükçe Senkron Short verilmez") : null; }
 function trendLine(w) {
   if (!w) return null;
   if (w.err) return el("span", "down", "Günlük RSI alınamadı");
@@ -1225,14 +1087,12 @@ function renderMove() {
     $("ms").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
   }
-  /* 21 Aralık: dönüş rozeti en güçlü coin üstte; eşitse ekleme sırası */
-  watch.slice().sort(function(a, b) { return knCmp(a, b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
-    var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail || knOldSpike(symbol);
+  watch.forEach(function(symbol) {
+    var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail;
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     d.appendChild(kvs(
-      sec("Patlama", sp ? spikeTag(sp) : null, spikeAgainst(sp) ? againstTag(sp) : null, revNote(sp), shortNote(symbol)),
-      sec("Bekleme", sqWaitBy[symbol] && waiting ? waitLine("🗜 Daralmadan geldi", sqWaitBy[symbol], symbol) : null,
-        knWaitBy[symbol] && waiting ? waitLine("🔪 Düşen bıçaktan geldi", knWaitBy[symbol], symbol) : null),
+      sec("Patlama", sp ? spikeTag(sp) : null, spikeAgainst(sp) ? againstTag(sp) : null),
+      sec("Bekleme", sqWaitBy[symbol] && waiting ? waitLine("🗜 Daralmadan geldi", sqWaitBy[symbol], symbol) : null),
       sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
   });
@@ -1245,7 +1105,6 @@ function purgeMom(fresh) {
   });
   /* günlük trend Senkron için Hareket coinlerinde de lazım */
   Object.keys(dailyBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete dailyBy[s]; });
-  Object.keys(knifeBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete knifeBy[s]; });
 }
 
 function renderMom() {
@@ -1258,8 +1117,7 @@ function renderMom() {
   }
   /* uyumsuzluğu en yeni olan üstte; bulunmayanlar ekleme sırasıyla altta */
   var rank = function(s) { var h = hitsBy[s]; return freshBy[s] ? -1 : h && h.age !== undefined ? h.age : 1e6; };
-  /* 21 Aralık: önce dönüş rozeti en güçlü coin, sonra uyumsuzluğu en yeni olan */
-  watch.slice().sort(function(a, b) { return knCmp(a, b) || rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
+  watch.slice().sort(function(a, b) { return rank(a) - rank(b) || watch.indexOf(a) - watch.indexOf(b); }).forEach(function(symbol) {
     var h = hitsBy[symbol], w = dailyBy[symbol], d = el("div", "r");
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMom(); }));
     /* günlük trendin tersine taze uyumsuzluk (Senkron'daki ⚠ ile aynı kural): yükselişte negatif, düşüşte pozitif */
@@ -1267,7 +1125,6 @@ function renderMom() {
       || (w.trend === "down" && "B" in h.times && !divOld(symbol, "B")));
     d.appendChild(kvs(
       sec("Trend", trendLine(w), todayTag(w)),
-      sec("Bıçak", knifeTag(symbol)),
       sec("Uyumsuzluk", freshBy[symbol] ? el("span", "rsi", "🔔 Yeni") : null, h ? divLine(symbol) : null, against ? el("span", "warn", "⚠ Günlük trende ters") : null),
       sec("Hacim", volSpan(symbol))));
     $("to").appendChild(d);
@@ -1318,8 +1175,7 @@ function dir(sp) { return sp.lastBull === undefined ? "" : sp.lastBull ? " ▲" 
 function loadSpikes() {
   var failed = [];
   var missing = watch.filter(function(s) { return !spikeBy[s]; });
-  var kmiss = missing.filter(knOrigin), nmiss = missing.filter(function(s) { return !knOrigin(s); });
-  var pre = !missing.length ? Promise.resolve() : Promise.all([anchorSpikes(nmiss, moveSettings()), anchorKnife(kmiss)]).then(function() {
+  var pre = !missing.length ? Promise.resolve() : anchorSpikes(missing, moveSettings()).then(function() {
     missing.forEach(function(s) { if (watch.indexOf(s) >= 0 && !spikeBy[s]) failed.push(s); });
     store(SPIKE_KEY, spikeBy);
   });
@@ -1396,11 +1252,9 @@ function checkSpikes(failed) {
       if (spikeBy[symbol] !== sp) return;
       var raw = r.list || [], idx = -1;
       for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) === sp.start) { idx = i; break; }
-      /* 21 Aralık: dönüş patlamasında boy ortalaması yoksa (eski ▼ kayıt) yeniden hesaplanmaz: çöküş mumları girer, boy yanlış küçük
-         görünür; boy hiç yazılmaz */
-      if ((!sp.base || (!sp.rbase && !sp.rev)) && idx >= 0) {
+      if ((!sp.base || !sp.rbase) && idx >= 0) {
         var a = spikeAt(raw, idx, len);
-        if (a) { if (!sp.base) sp.base = a.avg; if (!sp.rbase && !sp.rev) sp.rbase = a.ravg; }
+        if (a) { if (!sp.base) sp.base = a.avg; if (!sp.rbase) sp.rbase = a.ravg; }
       }
       if (idx < 0 || !sp.base) {
         /* veri gelmedi ya da yetersiz: 3 denemeden sonra vazgeç */
@@ -1410,31 +1264,19 @@ function checkSpikes(failed) {
         return;
       }
       /* idx: patlama mumu, idx-1, idx-2 ...: sonraki mumlar. Sadece kapanmışlar. */
-      var n = 0, revAt = -1;
-      /* 20 Aralık: bıçaktan gelen coinin ▼ patlamasından sonra takip barajını geçen ilk ▲ mum dönüştür: ▼ patlama biter,
-         o mum yeni ▲ patlama olarak takibe başlar (normal coinlerde ters yönlü mum yine sadece ⚠). */
-      var knDrop = !sp.bull && (knWaitBy[symbol] || knSpikeBy[symbol] === sp.start);
+      var n = 0;
       for (var k = 0; idx - k >= 0; k++) {
         var c = raw[idx - k];
         if (Number(c[0]) + tfMs > srvNow()) break;
         var ratio = Number(c[6]) / sp.base;
-        if (k > 0 && knDrop && Number(c[4]) >= Number(c[1]) && ratio >= hold) { revAt = idx - k; break; }
         /* boy, hacim gibi patlamadan önceki sabit ortalamaya göre (sadece bilgi, bozulma kararına girmez) */
         var boy = sp.rbase ? (Number(c[2]) - Number(c[3])) / sp.rbase : null;
         if (k === 0) { sp.ratio = ratio; sp.bull = Number(c[4]) >= Number(c[1]); sp.boy = boy; }
         sp.last = ratio; sp.lastBull = Number(c[4]) >= Number(c[1]); sp.lastBoy = boy;
-        /* bıçak dönüşü patlamasının kendi mumu takip barajıyla kabul edildi: o mum da takip barajıyla ölçülür */
-        if (!(ratio >= (k === 0 && !sp.rev ? mult : hold))) { sp.broke = k; break; }
+        if (!(ratio >= (k === 0 ? mult : hold))) { sp.broke = k; break; }
         if (k > 0) n = k;
       }
       sp.n = n;
-      if (revAt >= 0) {
-        /* 21 Aralık: dönüş patlaması ▼ patlamanın sakin ortalamasını (base, rbase) devralır: dönüş mumu o ortalamayla kabul edildi,
-           aynı cetvelle takip edilir. Yeniden hesaplanırsa ortalamaya çöküşün dev hacimli mumları girer ve dönüş hemen "bozuldu" olur. */
-        var rc = raw[revAt], rr = Number(rc[6]) / sp.base, rb = sp.rbase ? (Number(rc[2]) - Number(rc[3])) / sp.rbase : null;
-        spikeBy[symbol] = { tf: sp.tf, start: Number(rc[0]), ratio: rr, bull: true, base: sp.base, rbase: sp.rbase || null, boy: rb,
-          mult: mult, len: len, hold: hold, n: 0, last: rr, hit: Number(rc[0]), rev: true };
-      }
       store(SPIKE_KEY, spikeBy);
     }).catch(function() { failed.push(symbol); });
   }).then(function() { return failed; });
@@ -1500,194 +1342,10 @@ function loadDailyOnly(list) {
   });
 }
 
-/* ---- Düşen bıçak (sadece bilgi) ----
-   Ayarlar > Düşen bıçak kartından: dilim (1 saat / 4 saat / 1 gün), ölçü ve eşik. Sadece kapanmış mumlar.
-   knifeBy[coin] = { tf, candle, closed (en yeniden eskiye kapanmış mumlar) }. Yeni mum kapanana ya da dilim değişene kadar
-   yeniden çekilmez. Eşik ve ölçü veri çekmeden kartta hesaplanır. Hareket coinleri için yeni mum başına bir istek. */
-var KN_LEN = 12; /* büyüklük ölçüsünde ortalama mum boyu için mum sayısı (trenddeki 12 ile aynı) */
-var knifeBy = {};
-function knRunNeed() { return clamp(Math.round(num("knRun", 3)), 2, 10); }
-function knSizeNeed() { return clamp(num("knSize", 2), 1, 10); }
-function knWaitN() { return clamp(Math.round(num("knWait", 3)), 1, 50); }
+/* mum süresi (ms); "D" = 1 gün */
 function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
-/* 🔪 etiketi tikten bağımsız: tik sadece Tarama adımını açıp kapatır, Hareket coinlerinde etiket her zaman hesaplanır */
-/* Dönüş karşılaştırması için bir alt dilim (20 Aralık): 4 saat → 1 saat, 1 gün → 4 saat, 1 saat → 15 dk */
-/* 20 Aralık: dönüş üç seviyede. Üçü de dipten yükseliş (21 Aralık); fark sadece dilim.
-   4 saat: 30 dk / 15 dk / 5 dk (21 Aralık: onay 1 saatten 30 dk ya) · 1 gün: 4 saat / 1 saat / 15 dk · 1 saat: 15 dk / 5 dk / 3 dk (21 Aralık: 1 dk çok gürültülüydü) */
-var KN_LEVELS = { "D": { on: "240", pre: "60", obs: "15" }, "240": { on: "30", pre: "15", obs: "5" }, "60": { on: "15", pre: "5", obs: "3" } };
-/* 21 Aralık: tek tablo; bıçak dilimi mi kontrolü de buradan */
-var KN_LV_ORDER = ["obs", "pre", "on"], KN_LV_NAME = { obs: "Gözlem", pre: "Ön onay", on: "Onay" };
-/* 21 Aralık: kademeli eşik — erken haber için küçük dilim daha erken yeşile döner, onay sıkı kalır.
-   hi: yeşil zemin, mid: çerçeveli (altı gri). Gözlem 0.38 / 0.236 · Ön onay 0.50 / 0.382 · Onay 0.618 / 0.382 */
-var KN_LV_TH = { obs: { hi: 0.382, mid: 0.236 }, pre: { hi: 0.5, mid: 0.382 }, on: { hi: 0.618, mid: 0.382 } };
-/* rozet rengi kademesi: 3 yeşil, 2 çerçeveli, 1 gri, 0 yazılmaz (0.05x altı) */
-function knTier(lv, v) { return !(v >= 0.05) ? 0 : v >= KN_LV_TH[lv].hi ? 3 : v >= KN_LV_TH[lv].mid ? 2 : 1; }
-/* açık bıçak mumunu dolduracak kadar alt dilim mumu (+2) */
-/* 20 Aralık: referans kırmızı en fazla KN_REF_BACK mum geride olabilir; pencere onun kapanışından bugüne (+ açık mum) */
-var KN_REF_BACK = 6;
-function knLvLimit(tf, lt) { return Math.min(1000, Math.ceil((KN_REF_BACK + 1) * knTfMs(tf) / knTfMs(lt)) + 2); }
+/* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
-function loadKnife(list) {
-  /* her coin kendi bıçak diliminde (knTfOf) */
-  /* her seviye kendi mumu kapandıkça yenilenir (5 dk her 5 dakikada, 1 saat saatte bir) */
-  var cur = function(tf) { var ms = knTfMs(tf); return Math.floor(srvNow() / ms) * ms; };
-  var needLv = function(k, tf) { return KN_LV_ORDER.filter(function(lv) { return !k || k.tf !== tf || !k.lc || k.lc[lv] !== cur(KN_LEVELS[tf][lv]); }); };
-  var due = (Array.isArray(list) ? list : watch).filter(function(s) { var k = knifeBy[s], tf = knTfOf(s); return !k || k.tf !== tf || k.candle !== cur(tf) || needLv(k, tf).length; });
-  return pool(due, PAR, function(symbol) {
-    var tf = knTfOf(symbol), tfMs = knTfMs(tf), candle = cur(tf), old = knifeBy[symbol];
-    var keep = old && old.tf === tf ? old : null, lvs = needLv(keep, tf);
-    var main = keep && keep.candle === candle ? Promise.resolve(null) : get(klinePath(symbol, tf, 30));
-    return Promise.all([main].concat(lvs.map(function(lv) { var lt = KN_LEVELS[tf][lv]; return get(klinePath(symbol, lt, knLvLimit(tf, lt))).catch(function() { return null; }); }))).then(function(res) {
-      var k = { tf: tf, candle: keep ? keep.candle : 0, closed: keep ? keep.closed : [], lc: keep && keep.lc ? JSON.parse(JSON.stringify(keep.lc)) : {}, lows: keep && keep.lows ? keep.lows : {} };
-      if (res[0]) {
-        var raw = res[0].list || [];
-        /* Bybit yeni mumu henüz açmadıysa önbelleğe alınmaz, sonraki kontrolde yeniden çekilir */
-        k.candle = raw.length && Number(raw[0][0]) === candle ? candle : 0; k.closed = closedOf(raw, tfMs);
-      }
-      lvs.forEach(function(lv, i) {
-        var r = res[i + 1], lt = KN_LEVELS[tf][lv], c = cur(lt);
-        if (!r) { k.lc[lv] = 0; return; }
-        var lraw = r.list || [];
-        k.lc[lv] = lraw.length && Number(lraw[0][0]) === c ? c : 0;
-        k.lows[lv] = closedOf(lraw, knTfMs(lt));
-      });
-      knifeBy[symbol] = k;
-    }).catch(function() {});
-  });
-}
-/* ↩ Dönüş (21 Aralık): üç seviye (gözlem / ön onay / onay) aynı ölçü: referans kırmızının açılışından bu yana alt dilimin
-   kapanmış mumlarında dipten son kapanışa yükseliş ÷ (referans kırmızının açılışı − dip). 1.0x = düşüşün tamamı geri alınmış. */
-/* 20 Aralık: referans = son KN_REF_BACK kapanmış mum içinde en yeni GERÇEK kırmızı (dönüş mumu yeşil kapanınca ya da arada
-   küçük bir kırmızı gelince referans kaybolmasın). Sonuç: { i, red } ya da null. */
-function knRef(c) {
-  if (!c) return null;
-  for (var i = 0; i < Math.min(KN_REF_BACK, c.length - 1); i++) { var r = knRed(c.slice(i)); if (r) return { i: i, red: r }; }
-  return null;
-}
-/* c[0] mumunun kırmızı gövdesi; gerçek bir düşüş mumu değilse 0 */
-function knRed(c) {
-  if (!c || !c.length) return 0;
-  var o = Number(c[0][1]), cl = Number(c[0][4]), red = o - cl;
-  if (!(red > 0)) return 0;
-  /* 20 Aralık: son kırmızı gerçek bir düşüş mumu olmalı: gövdesi önceki KN_LEN (12) mumun ortalama gövdesinden büyük.
-     Dipte yatay giderken minik bir kırmızıya göre oran şişmesin (JELLY örneği). */
-  var n = Math.min(KN_LEN, c.length - 1), sb = 0;
-  if (n < 1) return 0;
-  for (var j = 1; j <= n; j++) sb += Math.abs(Number(c[j][4]) - Number(c[j][1]));
-  return red > sb / n ? red : 0;
-}
-/* Ön onay / gözlem: açık bıçak mumunun içinde kapanmış alt dilim mumlarının en düşük noktasından son kapanışa yükseliş ÷ kırmızı gövde */
-/* bir seviyenin ham ölçüsü: { last: son kapanış, minL: dip, top: kırmızının açılışı } ya da null */
-function knifeRiseRaw(c, low) {
-  var ref = knRef(c);
-  if (!ref || !low) return null;
-  /* 21 Aralık: payda = referans kırmızının açılışından dibe toplam düşüş (XRP: çöküş referanstan sonra derinleşince fitil tepkisi
-     küçük bir kırmızı gövdeye bölünüp 1.17x görünüyordu). Dip = kırmızının kendi dibi ve sonrasındaki alt dilim dipleri.
-     Oran = dipten son kapanışa yükseliş ÷ (açılış − dip): düşüşün ne kadarı geri alındı; 1x = düşüşün tepesine dönüldü. */
-  /* 21 Aralık (kör nokta): pencere kırmızının açılışından başlar; kapanışından başlayınca yeni bıçak mumu açıldığında her seviye
-     ilk alt dilim mumu kapanana kadar boş kalıyordu (4 saatte onay 30 dk). Şimdi rozet kaybolmaz, en fazla bir alt dilim mumu geriden gelir. */
-  var top = Number(c[ref.i][1]), from = Number(c[ref.i][0]), minL = Number(c[ref.i][3]), last = null;
-  low.forEach(function(x) {
-    if (Number(x[0]) < from) return;
-    if (last === null) last = Number(x[4]); /* en yeniden eskiye: ilk = son kapanış */
-    minL = Math.min(minL, Number(x[3]));
-  });
-  return last === null ? null : { last: last, minL: minL, top: top };
-}
-function knifeRiseOf(r) { return r && r.last > r.minL && r.top > r.minL ? (r.last - r.minL) / (r.top - r.minL) : 0; }
-/* üç seviyenin değerleri: { obs, pre, on } */
-function knifeLevels(c, lows, tf) {
-  lows = lows || {};
-  /* 21 Aralık: onay da dipten yükseliş (üç seviye aynı ölçü, fark sadece dilim) */
-  var raw = {}, dip = Infinity, out = {};
-  KN_LV_ORDER.forEach(function(lv) { raw[lv] = knifeRiseRaw(c, lows[lv]); if (raw[lv]) dip = Math.min(dip, raw[lv].minL); });
-  /* 21 Aralık (LTC örneği): bir seviyenin son kapanışından sonra dip yenilendiyse (daha küçük dilim daha düşük dip gördüyse)
-     o seviyenin rozeti sıfırlanır: eski, artık geçersiz toparlanmayı "dönüş" diye göstermesin. Aynı aralıkta büyük mumun dibi
-     küçük mumların diplerinin en düşüğüdür; daha düşük dip ancak o seviyenin son kapanışından sonra gelmiş olabilir. */
-  KN_LV_ORDER.forEach(function(lv) { out[lv] = raw[lv] && raw[lv].minL > dip ? 0 : knifeRiseOf(raw[lv]); });
-  return out;
-}
-/* closed: kapanmış mumlar (en yeniden eskiye). Bıçak varsa kart yazısı, yoksa null. Tarama ve kartlar aynı hesabı kullanır. */
-function knifeCalc(c, tf, mode) {
-  if ((mode || $("knmode").value) === "run") {
-    var n = 0;
-    for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
-    if (n < knRunNeed()) return null;
-    /* 20 Aralık: dipte yatayda minik kapanışlar ve normal geri çekilmeler bıçak sayılmasın. Serinin toplam düşüşü (düşüş
-       başlamadan önceki kapanış − son kapanış), seriden önceki KN_LEN (12) mumun ortalama gövdesinin en az serideki kapanış
-       sayısı kadar katı olmalı: kapanış başına en az bir normal mum kadar düşüş (normalden hızlı). */
-    var m = Math.min(KN_LEN, c.length - 1 - n), sb = 0;
-    for (var k = 1; k <= m; k++) sb += Math.abs(Number(c[n + k][4]) - Number(c[n + k][1]));
-    var drop = Number(c[n][4]) - Number(c[0][4]);
-    if (m > 0 && !(drop >= n * sb / m)) return null;
-    return "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş";
-  }
-  if (c.length < KN_LEN + 1) return null;
-  var o = Number(c[0][1]), cl = Number(c[0][4]);
-  if (!(cl < o)) return null;
-  var sum = 0;
-  for (var j = 1; j <= KN_LEN; j++) sum += Number(c[j][2]) - Number(c[j][3]);
-  var x = sum > 0 ? (o - cl) / (sum / KN_LEN) : 0;
-  return x >= knSizeNeed() ? "🔪 " + tfName(tf) + " ▼ " + x.toFixed(1) + "x ort. mum" : null;
-}
-/* ↩ dönüş rozeti: renk eşikleri seviyeye göre kademeli (KN_LV_TH) */
-/* 20 Aralık: üç küçük rozet yan yana (Gözlem · Ön onay · Onay), her biri kendi değerinin renginde; değeri olmayan yazılmaz */
-function knifeRevBadge(lv, tf) {
-  if (!lv) return null;
-  var w = el("div", "revs");
-  KN_LV_ORDER.forEach(function(k) {
-    var v = lv[k];
-    /* dipten yükseliş çok küçükse (0.05x altı) yazılmaz: henüz dönüş yok */
-    if (!(v > 0) || v < 0.05) return;
-    /* 21 Aralık: Fibonacci geri çekilme eşikleri: %61.8+ yeşil, %38.2–61.8 çerçeveli, altı gri */
-    var tr = knTier(k, v), cls = tr === 3 ? "r-hi" : tr === 2 ? "r-mid" : "r-lo";
-    w.appendChild(el("span", "rev " + cls, (k === "on" ? "↩ " : "") + KN_LV_NAME[k] + " " + tfName(KN_LEVELS[tf][k]) + " " + v.toFixed(2) + "x"));
-  });
-  return w.childNodes.length ? w : null;
-}
-/* 🔪 satırı + altında rozet; satırlı (flex) kartlarda kendi satırını kaplar */
-function knifeBox(text, v, tf) {
-  var d = el("div", "row");
-  d.appendChild(el("span", "kn", text));
-  var b = knifeRevBadge(v, tf);
-  if (b) d.appendChild(b);
-  return d;
-}
-/* 21 Aralık: listeye girmiş bıçak coininde eşik aranmaz (eşik sadece taramada listeye girişi belirler): seri sürdükçe gerçek
-   kapanış sayısı (büyüklük ölçüsünde son kırmızının oranı) yazılır; son kapanış bir öncekinden düşük değilse seri bozulmuştur. */
-function knifeCalcLoose(c, tf, mode) {
-  if (!c || c.length < 2) return null;
-  if ((mode || $("knmode").value) === "run") {
-    var n = 0;
-    for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
-    return n ? "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş" : null;
-  }
-  if (c.length < KN_LEN + 1 || !(Number(c[0][4]) < Number(c[0][1]))) return null;
-  var sum = 0;
-  for (var j = 1; j <= KN_LEN; j++) sum += Number(c[j][2]) - Number(c[j][3]);
-  return sum > 0 ? "🔪 " + tfName(tf) + " ▼ " + ((Number(c[0][1]) - Number(c[0][4])) / (sum / KN_LEN)).toFixed(1) + "x ort. mum" : null;
-}
-/* 21 Aralık: "etiket kazanan üstte": coinin dönüş gücü. Önce en iyi rozetin rengi (yeşil > çerçeveli > gri > yok),
-   eşitse onay, sonra ön onay, sonra gözlem değeri. Rozeti görünmeyen (bıçak değil ya da referans yok) coin 0. */
-function knRank(symbol) {
-  var k = knifeBy[symbol];
-  if (!k || k.tf !== knTfOf(symbol) || !knifeTag(symbol)) return [0, 0, 0, 0];
-  var v = knifeLevels(k.closed, k.lows, k.tf), show = function(x) { return x >= 0.05 ? x : 0; };
-  var on = show(v.on), pre = show(v.pre), obs = show(v.obs);
-  return [Math.max(knTier("on", v.on), knTier("pre", v.pre), knTier("obs", v.obs)), on, pre, obs];
-}
-function knCmp(a, b) { var x = knRank(a), y = knRank(b); for (var i = 0; i < 4; i++) if (y[i] !== x[i]) return y[i] - x[i]; return 0; }
-function knifeTag(symbol) {
-  var kc = knifeBy[symbol];
-  if (!kc || kc.tf !== knTfOf(symbol)) return null;
-  var t = knOrigin(symbol) ? knifeCalcLoose(kc.closed, kc.tf, knModeOf(symbol)) : knifeCalc(kc.closed, kc.tf), ref = knRef(kc.closed), lv = knifeLevels(kc.closed, kc.lows, kc.tf);
-  /* referans son kapanmış mum değilse (dönüş mumu kapandı) hangi kırmızıya göre ölçüldüğü yazılır */
-  var refTxt = ref && ref.i > 0 ? " · ↩ " + whenText(Number(kc.closed[ref.i][0])) + " kırmızısına göre" : "";
-  if (t) return knifeBox(t + refTxt, lv, kc.tf);
-  /* seri bozuldu: bıçaktan gelen coinde referans kırmızı duruyorsa dönüş izlenmeye devam eder */
-  if (knOrigin(symbol) && ref && knifeRevBadge(lv, kc.tf)) return knifeBox("🔪 " + tfName(kc.tf) + " · seri bozuldu" + refTxt, lv, kc.tf);
-  return null;
-}
 
 var PAGES = ["scan", "move", "mom", "sync"], BTN = { scan: "go", move: "mgo", mom: "tgo", sync: "ygo" };
 function showPage(name) {
@@ -1795,16 +1453,13 @@ function pruneStale() {
     /* daralmadan gelen coin: patlama geldiyse bekleme kaydı biter (normal kural); gelmediyse bekleme süresince çıkmaz,
        süre dolunca çıkar (Senkron adayı olan coin yine kalır) */
     var wt = waitOf(s);
-    /* bekleme yenilendiğinde zaten duran eski patlama beklemeyi bitirmez: patlama yokmuş gibi beklenir */
-    var oldSp = knOldSpike(s);
     /* 21 Aralık: beklemeyi sadece ölçülmüş gerçek patlama bitirir; "teyit edilemedi" (veri alınamadı) patlama bitirmez,
        coin "patlama yok" gibi beklemeye devam eder. Henüz ölçülmemiş patlama ölçülene kadar beklemeyi bitirmez. */
-    var measured = sp && !sp.none && !sp.fail && !oldSp && (sp.n >= 1 || sp.broke !== undefined);
+    var measured = sp && !sp.none && !sp.fail && (sp.n >= 1 || sp.broke !== undefined);
     if (wt && measured) {
-      if (knWaitBy[s]) { knSpikeBy[s] = sp.start; store(KN_SPIKE_KEY, knSpikeBy); }
       clearWait(s);
     }
-    else if (wt && sp && (sp.none || oldSp || sp.fail)) {
+    else if (wt && sp && (sp.none || sp.fail)) {
       if (srvNow() < wt) return;
       if (!divKeeps(s)) { pruned.push(s); removeWatch(s); }
       return;
@@ -1866,7 +1521,6 @@ function syncList() {
   watch.forEach(function(symbol) {
     var a = trendSide(symbol), b = spikeSide(symbol);
     if (!a || a !== b) return;
-    if (a === "S" && knBlocksShort(symbol)) return;
     var h = hitsBy[symbol], t = (h && h.times) || {}, d = a === "L" ? "B" : "S", o = a === "L" ? "S" : "B";
     var div = d in t ? (divOld(symbol, d) ? "old" : "same") : o in t ? "against" : "none";
     out.push({ symbol: symbol, side: a, div: div, opp: d in t && o in t && !divOld(symbol, o) });
@@ -1878,7 +1532,6 @@ function paintSyncTab() {
   $("tab_sync").textContent = "Senkron (" + n + ")";
   $("ysub_sync").textContent = "Senkron (" + n + ")";
   $("ysub_cand").textContent = "Senkron A (" + candList().length + ")";
-  $("ysub_knife").textContent = "Bıçak D (" + knList().length + ")";
 }
 /* Senkron adayı: Senkron listesinde olmayan ve günlük trend yönünde taze uyumsuzluğu olan coinler
    (Long trendde pozitif, Short trendde negatif; Max. uzaklık içinde ve dibi/tepesi kırılmamış). */
@@ -1889,8 +1542,7 @@ function candFresh(symbol) {
 function candList() {
   var inSync = {};
   syncList().forEach(function(x) { inSync[x.symbol] = true; });
-  /* 21 Aralık: bıçak Short engeli sürerken Short adayı gösterilmez (Senkron Short'a geçemeyecek aday çelişki yaratıyordu); coin Bıçak D'de görünür */
-  return watch.filter(function(s) { return !inSync[s] && candFresh(s) && !(trendSide(s) === "S" && knBlocksShort(s)); });
+  return watch.filter(function(s) { return !inSync[s] && candFresh(s); });
 }
 function renderCand() {
   $("yc").textContent = "";
@@ -1905,7 +1557,6 @@ function renderCand() {
     }));
     d.appendChild(kvs(
       sec("Trend", trendLine(w), todayTag(w)),
-      sec("Bıçak", knifeTag(s)),
       sec("Patlama", sp ? spikeTag(sp) : null),
       sec("Uyumsuzluk", freshBy[s] ? el("span", "rsi", "🔔 Yeni") : null, divLine(s)),
       sec("Hacim", volSpan(s))));
@@ -1913,46 +1564,19 @@ function renderCand() {
   });
   if (!list.length && watch.length) $("yc").appendChild(el("div", "sm", "Senkron adayı yok."));
 }
-/* Senkron sayfasının alt sekmeleri: Senkron | Senkron A (adayı) | Bıçak D (düşen bıçaktan gelenler) */
+/* Senkron sayfasının alt sekmeleri: Senkron | Senkron A (adayı) */
 function showSyncSub(which) {
   $("ysub_sync").classList.toggle("sel", which === "sync");
   $("ysub_cand").classList.toggle("sel", which === "cand");
-  $("ysub_knife").classList.toggle("sel", which === "knife");
   $("yo").hidden = which !== "sync";
   $("yc").hidden = which !== "cand";
-  $("yk").hidden = which !== "knife";
 }
 $("ysub_sync").addEventListener("click", function() { showSyncSub("sync"); });
 $("ysub_cand").addEventListener("click", function() { showSyncSub("cand"); });
-$("ysub_knife").addEventListener("click", function() { showSyncSub("knife"); });
-/* Bıçak D: düşen bıçak taramasından gelip hâlâ izlenen coinler (beklemede olanlar ya da bıçak sonrası patlaması kaydı olanlar).
-   Sıra: en güçlü dönüş rozeti üstte (knCmp). Sadece liste; Senkron kurallarını değiştirmez. */
-function knList() { return watch.filter(knOrigin); }
-function renderKnifeList() {
-  $("yk").textContent = "";
-  var list = knList().sort(function(a, b) { return knCmp(a, b) || watch.indexOf(a) - watch.indexOf(b); });
-  list.forEach(function(s) {
-    var d = el("div", "r"), w = dailyBy[s], sp = spikeBy[s];
-    d.appendChild(cardTop(s, null, function() {
-      if (!confirm(s + " Hareket ve Momentum listelerinden çıkarılsın mı?")) return;
-      removeWatch(s); renderSync();
-    }));
-    d.appendChild(kvs(
-      sec("Trend", trendLine(w), todayTag(w)),
-      sec("Bıçak", knifeTag(s) || el("span", "muted", "şu an bıçak yok (seri bozuldu)")),
-      sec("Patlama", sp ? spikeTag(sp) : null, revNote(sp), shortNote(s)),
-      sec("Bekleme", knWaitBy[s] && (!sp || sp.none || sp.fail || knOldSpike(s)) ? waitLine("Bıçak", knWaitBy[s], s) : null),
-      sec("Uyumsuzluk", hitsBy[s] ? divLine(s) : null),
-      sec("Hacim", volSpan(s))));
-    $("yk").appendChild(d);
-  });
-  if (!list.length) $("yk").appendChild(el("div", "sm", "Düşen bıçaktan gelen coin yok. (Tarama > Ayarlar > Düşen bıçak açıkken Filtrele)"));
-}
 function renderSync() {
   paintSyncTab();
   $("yo").textContent = "";
   renderCand();
-  renderKnifeList();
   if (!watch.length) {
     $("ys").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
     return;
@@ -1984,7 +1608,6 @@ function renderSync() {
     var w = dailyBy[s], h = hitsBy[s];
     d.appendChild(kvs(
       sec("Trend", trendLine(w), todayTag(w)),
-      sec("Bıçak", knifeTag(s)),
       sec("Patlama", spikeTag(spikeBy[s])),
       sec("Uyumsuzluk", h ? divLine(s) : el("span", "sm", "henüz kontrol edilmedi")),
       sec("Hacim", volSpan(s))));
@@ -2063,7 +1686,7 @@ function runCheck(only) {
   lock("mom", true);
   $("ts").textContent = "Uyumsuzluk aranıyor...";
   var tickErr = false;
-  return momRun = loadTickers().catch(function() { tickErr = true; }).then(function() { return loadDaily(); }).then(function() { return loadKnife(); }).then(function() {
+  return momRun = loadTickers().catch(function() { tickErr = true; }).then(function() { return loadDaily(); }).then(function() {
     return pool(list, PAR, function(symbol) {
       /* Uyumsuzluk sadece kapanmış mumlarla hesaplanır: yeni mum kapanmadıysa sonuç aynıdır, istek atılmaz. */
       var c = divCache[symbol];
@@ -2154,21 +1777,15 @@ function anchorSpikes(list, m) {
 function resetLogs() {
   if (busy.move || !watch.length) return;
   var m = moveSettings(), list = watch.slice();
-  /* bekleyen bıçak coinleri bıçağın diliminde sıfırlanır: mesajda ikisi de yazılır */
-  var kcount = list.filter(knOrigin).length;
-  var knNote = kcount ? " · " + kcount + " bıçak coini: " + knTfsText(list) : "";
-  if (!confirm("Hareket listesindeki tüm coinlerin patlama takibi şu ayarlarla sıfırlansın mı?\n" + moveSettingsText() + knNote)) return;
+  if (!confirm("Hareket listesindeki tüm coinlerin patlama takibi şu ayarlarla sıfırlansın mı?\n" + moveSettingsText())) return;
   busy.move = true; pageSeq.move++; lock("move", true);
   spikeBy = {};
   $("ms").textContent = "Sıfırlanıyor...";
-  /* bıçaktan gelen coinler (Bıçak D) bıçağın diliminde sıfırlanır */
-  var klist = list.filter(knOrigin), nlist = list.filter(function(s) { return !knOrigin(s); });
-  Promise.all([anchorSpikes(nlist, m), anchorKnife(klist)]).then(function(rr) {
-    var res = { hit: rr[0].hit + rr[1].hit, errors: rr[0].errors + rr[1].errors };
+  anchorSpikes(list, m).then(function(res) {
     store(SPIKE_KEY, spikeBy);
     paintStars();
     renderMove();
-    $("ms").textContent = "Sıfırlandı · " + res.hit + "/" + list.length + " coinde patlama (" + tfName(m.tf) + ", " + m.mult + "x+" + knNote + ")"
+    $("ms").textContent = "Sıfırlandı · " + res.hit + "/" + list.length + " coinde patlama (" + tfName(m.tf) + ", " + m.mult + "x+)"
       + (res.errors ? " · " + res.errors + " coinde veri alınamadı" : "") + " · " + now();
   }).then(function() { busy.move = false; lock("move", false); }, function() { busy.move = false; lock("move", false); });
 }
@@ -2206,23 +1823,8 @@ function fixLimits() {
   });
 }
 
-/* Düşen bıçak, Hacim patlaması ve Daralma ile aynı anda açık olamaz: biri açılınca diğer taraf kapanır. */
-function knExclusive(changed) {
-  if (changed === "on_kn" && $("on_kn").checked) { $("on_vp").checked = false; $("on_sq").checked = false; }
-  else if ((changed === "on_vp" || changed === "on_sq") && $(changed).checked) $("on_kn").checked = false;
-}
-["on_kn", "on_vp", "on_sq"].forEach(function(id) { $(id).addEventListener("change", function() { knExclusive(id); }); });
-
 /* ---- Başlangıç ---- */
 load();
-/* eski kayıtta ikisi birden açık kalmışsa bıçak kapanır */
-if ($("on_kn").checked && ($("on_vp").checked || $("on_sq").checked)) $("on_kn").checked = false;
-/* ölçüsü kaydedilmemiş eski bıçak coinleri şimdiki ölçüde sabitlenir (bundan sonra ayar değişince kartları değişmez) */
-(function() {
-  var fixed = false;
-  watch.forEach(function(s) { if (knOrigin(s) && !knModeBy[s]) { knModeBy[s] = $("knmode").value; fixed = true; } });
-  if (fixed) store(KN_MODE_KEY, knModeBy);
-})();
 fixLimits();
 paint();
 paintStars();
