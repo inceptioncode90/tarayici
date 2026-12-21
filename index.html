@@ -97,13 +97,6 @@ summary b{white-space:nowrap}
 <details><summary><b>İlgi</b><span class="hint" id="h_il"></span></summary><div class="body">
 <label>Min. kat (x)<input id="ilMult" data-min="1" type="number" inputmode="decimal" value="4" step="0.5"></label>
 </div></details></div>
-<div class="card"><input type="checkbox" class="on" id="on_sq" aria-label="Daralma">
-<details><summary><b>Daralma</b><span class="hint" id="h_sq"></span></summary><div class="body"><label>⏱ Daralma dilimi<select id="sqtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
-<label>Bollinger mum<input id="sqLen" data-min="5" data-max="50" data-int="1" type="number" inputmode="numeric" value="12"></label>
-<label>Sapma<input id="sqK" data-min="1" data-max="4" type="number" inputmode="decimal" value="2" step="0.1"></label>
-<label>Geriye bakış mum<input id="sqN" data-min="20" data-max="200" data-int="1" type="number" inputmode="numeric" value="60"></label>
-<label>Pencere mum<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
-<label>Bekleme mum<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label></div></details></div>
 <h2>Liste</h2>
 <div class="card"><input type="checkbox" class="on" id="on_dv" aria-label="Uyumsuzluk" checked>
 <details><summary><b>Uyumsuzluk</b><span class="hint" id="h_dv"></span></summary><div class="body">
@@ -307,55 +300,6 @@ function spread(x) {
   return bid > 0 && ask >= bid ? (ask - bid) / ((ask + bid) / 2) * 100 : null;
 }
 
-/* Son kapanmış mum saate göre bulunur (Bybit yeni mumu geç açarsa ilk mum zaten kapanmış olabilir). raw en yeniden eskiye. Yoksa -1. */
-function lastClosedIdx(raw, tf) {
-  var tfMs = knTfMs(tf);
-  for (var i = 0; i < raw.length; i++) if (Number(raw[i][0]) + tfMs <= srvNow()) return i;
-  return -1;
-}
-
-/* ---- Daralma (Bollinger) ----
-   Ayarlar Daralma kartındaki kutulardan (readSq). Dilim: Daralma kartındaki kendi dilimi.
-   Bant genişliği = (üst - alt) / orta. İlgi mumundan önceki SQ_WIN mum içinde bant,
-   o mumdan önceki son SQ_N mumun en dar seviyesine inmişse "daralmadan çıktı". */
-var BB_LEN = 12, BB_K = 2, SQ_N = 60, SQ_WIN = 7, SQ_WAIT = 16;
-/* Daralma kartındaki kutulardan okunur (19 Aralık: elle ayarlanabilir). Pencere en fazla 20, geriye bakış en az 20: pencere hiçbir zaman geriye bakıştan büyük olmaz. */
-function readSq() {
-  BB_LEN = clamp(Math.round(num("sqLen", 12)), 5, 50);
-  BB_K = clamp(num("sqK", 2), 1, 4);
-  SQ_N = clamp(Math.round(num("sqN", 60)), 20, 200);
-  SQ_WIN = Math.min(SQ_N, clamp(Math.round(num("sqWin", 7)), 1, 20));
-  /* İlgi kapalıyken daralmadan listeye giren coinin İlgi için bekleme süresi (daralma diliminde mum) */
-  SQ_WAIT = clamp(Math.round(num("sqWait", 16)), 1, 100);
-}
-/* Sıkışma süresi: en dar mumun iki yanında bant, en dar genişliğin en fazla %20 üstünde kaldığı ardışık mum sayısı. */
-var SQ_NEAR = 1.2;
-function bandWidth(raw, i) {
-  if (raw.length < i + BB_LEN) return null;
-  var s = 0, q = 0;
-  for (var j = i; j < i + BB_LEN; j++) { var c = Number(raw[j][4]); s += c; q += c * c; }
-  var mean = s / BB_LEN, sd = Math.sqrt(Math.max(0, q / BB_LEN - mean * mean));
-  return mean > 0 ? 2 * BB_K * sd / mean : null;
-}
-/* raw en yeniden eskiye; off = İlgi mumunun düştüğü mum. Hesap off+1'den başlar: sadece ondan önce
-   kapanmış mumlar girer, açık mum ve o mum hiç girmez. Sonuç: null (veri yok), false, ya da { ago } (en dar mum kaç mum önce). */
-/* Sadece gösterim için (filtreyi değiştirmez): width = en dar genişlik (oran), ratio = en dar / SQ_N (60) mum ortalaması,
-   len = sıkışma süresi (mum). */
-function squeezeAt(raw, off) {
-  var minAll = Infinity, minAt = -1, ws = [], sum = 0;
-  for (var k = 1; k <= SQ_N; k++) {
-    var w = bandWidth(raw, off + k);
-    if (w === null) return null;
-    ws[k] = w; sum += w;
-    if (w < minAll) { minAll = w; minAt = k; }
-  }
-  if (minAt > SQ_WIN) return false;
-  var lim = minAll * SQ_NEAR, a = minAt, b = minAt;
-  while (a > 1 && ws[a - 1] <= lim) a--;
-  while (b < SQ_N && ws[b + 1] <= lim) b++;
-  return { ago: minAt, width: minAll, ratio: minAll / (sum / SQ_N), len: b - a + 1 };
-}
-
 /* ---- Uyumsuzluk (RSI / MFI) ---- */
 function rsiSeries(c, n) {
   var out = c.map(function() { return null; }), g = 0, l = 0;
@@ -400,7 +344,7 @@ function divergence(k, bull, maxAge, useMfi) {
     }
     if (ok) piv.push(i);
   }
-  /* RSI ve MFI periyodu 12: Bybit grafiğindeki RSI12 ile aynı (günlük RSI ve daralmayla tutarlı) */
+  /* RSI ve MFI periyodu 12: Bybit grafiğindeki RSI12 ile aynı (günlük RSI ile tutarlı) */
   var r = rsiSeries(k.map(function(x) { return x.c; }), DIV_LEN);
   var m = useMfi ? mfiSeries(k, DIV_LEN) : null;
   /* (a, b) çifti, b mumu kapandığı anda geçerli bir uyumsuzluk mu (sadece b'ye kadarki mumlarla; RSI/MFI geçmişe bakar) */
@@ -521,15 +465,13 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "sp", "oi", "ilMult", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "sp", "oi", "ilMult", "on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
-  readSq();
   var h = {
     pre: [$("on_vol").checked ? "≥" + $("min").value + "M" : "", $("on_sp").checked ? "≤%" + $("sp").value : "", $("on_oi").checked ? "AP ≥" + $("oi").value + "M" : ""].filter(Boolean).join(" · ") || "kapalı",
     il: "1 saat · " + $("ilMult").value + "x+",
     dv: tfName($("tdvtf").value) + " · " + ({ both: "iki yön", bull: "pozitif", bear: "negatif" })[$("tdvway").value] + " · " + clamp(Math.round(num("tda", 10)), 0, 50) + " mum" + ($("tmfiOn").checked ? " · MFI" : ""),
-    sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum · " + SQ_WIN + " pencere" + (!$("on_il").checked ? " · bekleme " + SQ_WAIT : "")
   };
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
@@ -576,8 +518,8 @@ function scan(list, title, fn) {
   });
 }
 
-var ORDER = ["vol", "sp", "oi", "il", "sq"];
-var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", il: "İlgi", sq: "Daralma" };
+var ORDER = ["vol", "sp", "oi", "il"];
+var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", il: "İlgi" };
 var steps = {
   vol: function(l) {
     var m = num("min", 10) * 1e6;
@@ -603,48 +545,6 @@ var steps = {
         return true;
       });
     }).then(function(got) { return got.sort(function(a, b) { return b.il.ratio - a.il.ratio; }); });
-  },
-  /* İlgi açıksa sadece İlgi'si yüksek coinlere, o mumdan önceki mumlarda bakar.
-     İlgi kapalıysa şimdiye bakar: son SQ_WIN kapanmış mum içinde bant son SQ_N mumun en darına inmiş mi
-     (açık mum girmez). Geçen coin x.sqNow ile işaretlenir; listeye girip SQ_WAIT mum İlgi bekler. */
-  sq: function(l) {
-    readSq();
-    var sqtf = $("sqtf").value, sqMs = Number(sqtf) * 60000;
-    if (!$("on_il").checked) {
-      return scan(l, "Daralma kontrol ediliyor", function(x) {
-        return get(klinePath(x.symbol, sqtf, SQ_N + BB_LEN + 5)).then(function(r) {
-          var raw = r.list || [], lc = lastClosedIdx(raw, sqtf);
-          /* squeezeAt hesaba off+1'den başlar: off = lc-1 ile ilk bakılan mum son kapanmış mumdur */
-          var sq = lc < 0 ? null : squeezeAt(raw, lc - 1);
-          if (sq === null) { noData++; return false; }
-          if (!sq) return false;
-          sq.tf = sqtf;
-          x.squeeze = sq;
-          x.sqNow = true;
-          return true;
-        });
-      });
-    }
-    return scan(l, "Daralma kontrol ediliyor", function(x) {
-      if (!x.il) return false;
-      /* İlgi mumu daralma diliminde geride kalabilir (ör. 5 dk daralma): o kadar fazla mum çekilir */
-      var back = Math.max(0, Math.ceil((srvNow() - x.il.start) / sqMs)) + 1;
-      return get(klinePath(x.symbol, sqtf, Math.min(1000, SQ_N + BB_LEN + 5 + back))).then(function(r) {
-        var raw = r.list || [];
-        /* daralma diliminde İlgi mumunun içine düştüğü mumu bul (dilimler farklı olabilir) */
-        var idx = -1;
-        for (var i = 0; i < raw.length; i++) {
-          var o = Number(raw[i][0]);
-          if (o <= x.il.start && x.il.start < o + sqMs) { idx = i; break; }
-        }
-        var sq = idx < 0 ? null : squeezeAt(raw, idx);
-        if (sq === null) { noData++; return false; }
-        if (!sq) return false;
-        sq.tf = sqtf;
-        x.squeeze = sq;
-        return true;
-      });
-    });
   }
 };
 
@@ -715,23 +615,22 @@ $("go").addEventListener("click", function() {
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("s").textContent = log.join(" → ") + "\n🕒 " + now();
     /* İlgi açık taramada listede duran, son STAY_H saatte İlgi'si yükselmemiş coinler çıkar.
-       Daralmadan gelip bekleme süresi dolmamış coinler ve verisi alınamayanlar kalır. */
+       Verisi alınamayanlar kalır. */
     if (ids.indexOf("il") >= 0) {
       var hits = {}, dropped = 0;
       list.forEach(function(x) { hits[x.symbol] = true; });
       watch.slice().forEach(function(s) {
-        if (hits[s] || failBy[s] || hotOf(s) || sqWaiting(s)) return;
+        if (hits[s] || failBy[s] || hotOf(s)) return;
         removeWatch(s); dropped++;
       });
       if (dropped) $("s").textContent += " · " + dropped + " ilgisiz coin çıkarıldı";
     }
-    /* bulunan coinler listeye kendiliğinden girer. İlgi ve Daralma ikisi de kapalıysa ön elemeden geçen tüm coinler girer. */
-    var added = 0, all = ids.indexOf("il") < 0 && ids.indexOf("sq") < 0;
+    /* bulunan coinler listeye kendiliğinden girer. İlgi kapalıysa ön elemeden geçen tüm coinler girer. */
+    var added = 0, all = ids.indexOf("il") < 0;
     list.forEach(function(x) {
       if (watch.indexOf(x.symbol) < 0) { watch.push(x.symbol); added++; }
       else if (all) return;
-      if (x.sqNow) setSqWait(x.symbol);
-      else setStay(x.symbol, (x.il ? x.il.start + HOUR : srvNow()) + STAY_H * HOUR);
+      setStay(x.symbol, (x.il ? x.il.start + HOUR : srvNow()) + STAY_H * HOUR);
     });
     store(WATCH_KEY, watch); store(STAY_KEY, stayBy);
     if (added) $("s").textContent += " · " + added + " coin listeye eklendi";
@@ -779,23 +678,16 @@ if (!Array.isArray(watch)) watch = [];
   keys.forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
 })();
 
-/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati, sq: daralmadan geldi, İlgi bekliyor }.
+/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati }.
    İlgi Min. kat'ı geçen saatin kapanışından sonra STAY_H saat (testin ölçtüğü süre); yenisi gelirse uzar.
-   İlgi'siz girende eklenişten STAY_H saat, daralmadan gelende bekleme süresi. */
+   İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
-watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
+watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0) || stayBy[s].sq) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
 function setStay(symbol, t) { stayBy[symbol] = { t: t }; }
-function setSqWait(symbol) {
-  readSq();
-  if (hotOf(symbol)) return; /* ilgisi zaten yüksek: beklemeye gerek yok */
-  var old = stayBy[symbol], until = srvNow() + SQ_WAIT * Number($("sqtf").value) * 60000;
-  stayBy[symbol] = { t: Math.max(old && old.sq ? old.t : 0, until), sq: true };
-}
-function sqWaiting(symbol) { var w = stayBy[symbol]; return !!w && !!w.sq && srvNow() < w.t; }
 
 /* Coini listeden çıkarır; süre, uyumsuzluk ve günlük trend kayıtları da silinir. */
 function removeWatch(symbol) {
@@ -833,7 +725,7 @@ function cardTop(symbol, extra, onDel) {
   return top;
 }
 
-/* 20 Aralık (okunaklılık): kartlarda sabit sıra — trend/RSI · bugün canlı · ilgi · bekleme · uyumsuzluk · hacim.
+/* 20 Aralık (okunaklılık): kartlarda sabit sıra — trend/RSI · bugün canlı · ilgi · uyumsuzluk · hacim.
    Trend satırı: trend (renkli) · günlük RSI (70+ kırmızı, 30- yeşil) · haftalık RSI (bilgi). */
 /* iki sütunlu bölüm: solda ad, sağda bilgiler (boş olanlar atlanır; hepsi boşsa null) */
 function sec(label) {
@@ -898,17 +790,8 @@ function trendLine(w) {
   d.appendChild(el("span", "muted", " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
   return d;
 }
-/* saat; bugün değilse önüne tarih (ör. "21 Ara 08:10") */
-function whenText(t) {
-  var d = new Date(t), today = new Date().toDateString() === d.toDateString();
-  return (today ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + hhmm(t);
-}
-function waitLine(prefix, until) {
-  if (srvNow() < until) return el("span", "muted", prefix + " · ilgi bekleniyor · bitiş " + whenText(until));
-  return el("span", "muted", prefix + " · bekleme bitti");
-}
 function dvOn() { return $("on_dv").checked; }
-/* Kontrol kartı (20 Aralık sırası): Trend · İlgi · Bekleme · Uyumsuzluk · Hacim. Hepsi bilgi, karar yok. */
+/* Kontrol kartı (20 Aralık sırası): Trend · İlgi · Uyumsuzluk · Hacim. Hepsi bilgi, karar yok. */
 function renderMove() {
   purgeMom();
   $("mo").textContent = "";
@@ -926,7 +809,6 @@ function renderMove() {
     d.appendChild(kvs(
       sec("Trend", trendLine(w), todayTag(w)),
       sec("İlgi", ilgiLine(symbol)),
-      sec("Bekleme", stayBy[symbol] && stayBy[symbol].sq && !hotOf(symbol) ? waitLine("🗜 Daralmadan geldi", stayBy[symbol].t) : null),
       dv ? sec("Uyumsuzluk", freshBy[symbol] ? el("span", "rsi", "🔔 Yeni") : null, h ? divLine(symbol) : null, against ? el("span", "warn", "⚠ Günlük trende ters") : null) : null,
       sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
@@ -1018,8 +900,6 @@ function loadDailyOnly(list) {
   });
 }
 
-/* mum süresi (ms); "D" = 1 gün */
-function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 /* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 
