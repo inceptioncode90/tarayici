@@ -53,7 +53,7 @@ summary b{white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .rsi{font-weight:bold}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
-.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#e96}.t-inov{color:#b8f}
+.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-inov{color:#b8f}
 .r.off{display:none}
 .up{color:#3c8}
 .down{color:#e66}
@@ -258,16 +258,21 @@ function get(path, attempt) {
 /* Coin listesi sayfa açıkken saatte bir yenilenir (yeni listelenenler için). */
 var coinCache = null, coinTime = 0;
 /* ---- Katman etiketi (sadece bilgi, filtrelemez) ----
-   Amiral: BTC, ETH · Elit: 75x+ · Orta: 50x · Sığ: 50x'ten küçük (Bybit maks. kaldıracı). İnovasyon Bölgesi ayrıca işaretlenir.
+   Amiral: BTC, ETH · Elit: 75x+ · Orta: 50x–75x arası (Bybit maks. kaldıracı). İnovasyon Bölgesi ayrıca işaretlenir.
    Coin listesi her yüklendiğinde telefonda saklanır; Kontrol de bunu kullanır. */
 var TIER_KEY = "katman_v1", tiers = restore(TIER_KEY, {});
 if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
+/* 21 Aralık: maks. kaldıracı 50x'ten küçük coinler sistemde yok (kullanıcı kararı): taramaya girmez, listedeyse çıkar.
+   Kaldıraç bilgisi gelmeyen coin de girmez: sadece 50x ve üzeri. */
+var MIN_LEV = 50;
+function shallow(t) { return !!t && !(t.lev >= MIN_LEV); }
+function dropShallow() { watch.slice().forEach(function(s) { if (shallow(tiers[s])) removeWatch(s); }); }
 function tierOf(symbol) {
   var t = tiers[symbol];
   if (!t) return null;
   if (symbol === "BTCUSDT" || symbol === "ETHUSDT") return ["Amiral", "amiral"];
   if (!(t.lev > 0)) return null; /* kaldıraç bilgisi gelmediyse etiket yok */
-  return t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
+  return t.lev >= 75 ? ["Elit", "elit"] : ["Orta", "orta"];
 }
 function tierBadges(symbol) {
   var t = tiers[symbol], out = document.createDocumentFragment(), name = tierOf(symbol);
@@ -290,8 +295,8 @@ function loadCoinSet() {
     return get("/v5/market/instruments-info?category=linear&limit=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")).then(function(r) {
       (r.list || []).forEach(function(x) {
         if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) {
-          set[x.symbol] = true;
           nt[x.symbol] = { lev: Number(x.leverageFilter && x.leverageFilter.maxLeverage) || 0, inov: String(x.symbolType || "").toLowerCase() === "innovation" };
+          if (!shallow(nt[x.symbol])) set[x.symbol] = true;
         }
       });
       return r.nextPageCursor ? page(r.nextPageCursor) : set;
@@ -582,14 +587,14 @@ function load() {
 }
 
 /* ---- Tarama ---- */
-var failed = 0, failList = [], noData = 0;
+var failed = 0, failList = [], failBy = {}, noData = 0;
 
 /* list'teki her coine fn uygular, true dönenleri tutar; hata alanları sayar. */
 function scan(list, title, fn) {
   var done = 0;
   return pool(list, PAR, function(x) {
     return Promise.resolve().then(function() { return fn(x); }).catch(function(e) {
-      failed++;
+      failed++; failBy[x.symbol] = true;
       if (failList.length < 3) failList.push(x.symbol + ": " + (e && e.message ? e.message : e));
       return false;
     }).then(function(ok) {
@@ -692,9 +697,9 @@ function spikeRec(x) {
 }
 /* ---- Sıralama (21 Aralık, sabit): İlgi + Oynaklık + AP ortak puanı; coin gizlenmez.
    İlgi · Oynaklık = 24s aralık % ((tepe − dip) ÷ dip) · AP = 24s açık pozisyon değişiminin büyüklüğü (artış/düşüş aynı).
-   Her ölçüde listedeki sırası (1 = en büyük, eşitler aynı sıra, değeri olmayan en son); ortalaması küçük olan üstte.
+   Her ölçüde listedeki sırası (1 = en büyük, eşitler aynı sıra, değeri olmayan en son); ağırlıklı ortalaması (İlgi 2 kat) küçük olan üstte.
    Eşitse İlgi, sonra patlama boyu. Katman süzgeci ve seçilebilir sıralama kaldırıldı (eski kayıtları silinir). */
-var SORT_SEL = ["ilgi", "oyn", "ap"];
+var SORT_SEL = ["ilgi", "oyn", "ap"], SORT_W = { ilgi: 2, oyn: 1, ap: 1 }, SORT_WSUM = 4; /* İlgi 2 kat ağırlıklı */
 ["katman_suzgec_v1", "siralama_v1", "siralama_v2"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
 function rangePct(symbol) {
   var x = tickers[symbol], h = x && Number(x.highPrice24h), l = x && Number(x.lowPrice24h);
@@ -716,29 +721,51 @@ function sortList(list) {
       var v = vals[i], rank = 1;
       if (v < 0) rank = list.length;
       else vals.forEach(function(w) { if (w > v) rank++; });
-      sc[s] += rank / SORT_SEL.length;
+      sc[s] += rank * SORT_W[k] / SORT_WSUM;
     });
   });
-  return list.slice().sort(function(a, b) { return sc[a] - sc[b] || watchCmp(a, b); });
+  /* 21 Aralık: patlaması süren (⏳) coinler üstte; iki grup da kendi içinde puanla sıralanır */
+  function live(s) { var sp = spikeBy[s]; return sp && !spikeFinal(sp) ? 1 : 0; }
+  return list.slice().sort(function(a, b) { return live(b) - live(a) || sc[a] - sc[b] || watchCmp(a, b); });
 }
 
 $("go").addEventListener("click", function() {
   save();
-  failed = 0; failList = []; noData = 0;
   if (busy.move || busy.mom) return;
-  $("go").disabled = true; $("mgo").disabled = true;
+  failed = 0; failList = []; failBy = {}; noData = 0;
+  /* tarama sürerken ayar, sıfırlama ve silme kilitli: yarıda değişen tik sonucu bozmasın */
+  lock("scan", true);
   $("s").textContent = "Yükleniyor...";
   var log = [], ids = ORDER.filter(function(id) { return $("on_" + id).checked; });
   Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
     var coins = res[0];
+    dropShallow();
     var list = (res[1].list || []).filter(function(x) { return coins[x.symbol] && /USDT$/.test(x.symbol); });
     list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
     log.push(String(list.length));
     return runSteps(ids, list, log);
   }).then(function(list) {
+    /* Hacim patlaması açık taramada "yok" coinler çıkmadan önce son kontrolden beri kapanan mumlarına bakılır
+       (arada patlamış olabilir). */
+    if (ids.indexOf("vp") < 0) return list;
+    $("s").textContent = "Liste kontrol ediliyor...";
+    return loadSpikes().then(function(bad) { bad.forEach(function(s) { failBy[s] = true; }); return list; });
+  }).then(function(list) {
     if (noData) log.push(noData + " coinde yeterli mum yok");
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("s").textContent = log.join(" → ") + "\n🕒 " + now();
+    /* 21 Aralık: Hacim patlaması açık taramada listede duran, hiç patlamamış ("yok") coinler çıkar. Süren ve bozulan patlamalar,
+       daralmadan gelip bekleme süresi dolmamış coinler ve verisi alınamayanlar kalır. */
+    if (ids.indexOf("vp") >= 0) {
+      var hits = {}, dropped = 0;
+      list.forEach(function(x) { hits[x.symbol] = true; });
+      watch.slice().forEach(function(s) {
+        var sp = spikeBy[s];
+        if (hits[s] || failBy[s] || (sp && !sp.none) || srvNow() < waitOf(s)) return;
+        removeWatch(s); dropped++;
+      });
+      if (dropped) $("s").textContent += " · " + dropped + " patlamasız coin çıkarıldı";
+    }
     /* bulunan patlamalar listeye kendiliğinden eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
     var added = 0;
     /* 21 Aralık: Hacim patlaması ve Daralma ikisi de kapalıysa ön elemeden geçen tüm coinler listeye girer;
@@ -764,7 +791,7 @@ $("go").addEventListener("click", function() {
   }).catch(function(e) {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
   }).then(function(ok) {
-    $("go").disabled = false; $("mgo").disabled = false;
+    lock("scan", false);
     /* 21 Aralık (tek sayfa): taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin trend, İlgi, uyumsuzluğu) */
     renderMove();
     if (ok) moveCheck();
@@ -829,8 +856,14 @@ function setSqWait(symbol) {
 function addWatch(symbol, spike, m) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
   if (watch.indexOf(symbol) < 0) watch.push(symbol);
-  /* sadece takiptekinden daha yeni bir patlama eskisinin yerine yazılır; eskisi takibi geri götürmez */
-  else if (!fresh || (spikeBy[symbol] && fresh.start <= spikeBy[symbol].start)) return;
+  /* sadece takiptekinden daha yeni bir patlama eskisinin yerine yazılır; eskisi takibi geri götürmez.
+     21 Aralık: "yok" / "teyit edilemedi" kaydı ya da başka dilimde bozulmuş patlama yeni bulunanı engellemez
+     (büyük dilimin mumu daha erken başladığı için "eski" sanılıp atılıyordu). */
+  else {
+    var cur = spikeBy[symbol];
+    var open = !cur || cur.none || cur.fail || (spikeFinal(cur) && fresh && cur.tf !== fresh.tf);
+    if (!fresh || (!open && fresh.start <= cur.start)) return;
+  }
   if (fresh) spikeBy[symbol] = fresh; else delete spikeBy[symbol];
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
@@ -947,8 +980,7 @@ function renderMove() {
     $("ms").textContent = "";
     return;
   }
-  /* uyumsuzluk açıksa 🔔 Yeni olanlar üstte; grup içinde İlgi, eşitse patlama boyu */
-  /* sıra: İlgi + Oynaklık + AP ortak puanı (sabit); 🔔 Yeni kartta yazı olarak kalır, sırayı etkilemez */
+  /* sıra: süren patlamalar üstte, sonra İlgi + Oynaklık + AP ortak puanı (sabit); 🔔 Yeni kartta yazı olarak kalır, sırayı etkilemez */
   var dv = dvOn();
   sortList(watch).forEach(function(symbol) {
     var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail, h = dv ? hitsBy[symbol] : null, w = dailyBy[symbol];
@@ -1015,61 +1047,61 @@ function dir(sp) { return sp.lastBull === undefined ? "" : sp.lastBull ? " ▲" 
    Takibi hiç başlatılamamış coinler (veri gelmediği için boş kalanlar) önce yeniden başlatılır;
    yine gelmezse adı "veri alınamadı" listesine yazılır. */
 function loadSpikes() {
-  var failed = [];
+  var failed = [], m = moveSettings();
   var missing = watch.filter(function(s) { return !spikeBy[s]; });
-  var pre = !missing.length ? Promise.resolve() : anchorSpikes(missing, moveSettings()).then(function() {
+  var pre = !missing.length ? Promise.resolve() : anchorSpikes(missing, m).then(function() {
     missing.forEach(function(s) { if (watch.indexOf(s) >= 0 && !spikeBy[s]) failed.push(s); });
     store(SPIKE_KEY, spikeBy);
   });
   /* iki tur: bu kontrolde bozulan/biten patlamadan sonraki yeni patlama da aynı kontrolde yakalanır */
-  var round = function() { return rearmSpikes(failed).then(function() { return checkSpikes(failed); }); };
+  var round = function() { return rearmSpikes(failed, m).then(function() { return checkSpikes(failed); }); };
   /* bitince Tarama'daki ☆ düğme yazıları güncel takibe göre yenilenir (aynı patlama yakalandıysa "↻" kalkar) */
   return pre.then(round).then(round).then(function() { return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
 }
 /* Döngü: coin Hareket'ten çıkarılana ya da loglar/liste sıfırlanana kadar patlama aranır.
    "Patlama yok", "bozuldu" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
-   son bakılan mumdan sonra kapanan TÜM mumlar coinin kendi ayarlarıyla (dilim, Min. kat, Ort. mum, takip, baraj)
-   ölçülür; barajı geçen EN YENİ mumdan yeni takip başlar (sonraki mumları checkSpikes hemen değerlendirir).
+   son bakılan mumdan sonra kapanan TÜM mumlar şimdiki Tarama ayarlarıyla (dilim, Min. kat, Ort. mum, takip barajı)
+   ölçülür (21 Aralık; süren patlama kendi ayarıyla biter); barajı geçen EN YENİ mumdan yeni takip başlar (sonraki mumları checkSpikes hemen değerlendirir).
    Bulunamazsa: "Patlama yok" son kapanmış mumun saatiyle güncellenir; bozulan/biten patlamanın yazısı
-   yeni patlama gelene kadar kalır (scanned: en son bakılan mumun açılışı, aynı mumlara tekrar bakılmaz). */
-function rearmFrom(sp) {
-  if (sp.scanned) return sp.scanned;
+   yeni patlama gelene kadar kalır (seen: en son bakılan mumun kapanışı, dilim değişse de aynı mumlara tekrar bakılmaz). */
+function rearmEnd(sp) {
   var tfMs = knTfMs(sp.tf);
-  if (sp.none || sp.fail) return sp.start;
-  return sp.start + sp.broke * tfMs;
+  if (sp.seen) return sp.seen;
+  if (sp.scanned) return sp.scanned + tfMs; /* eski kayıt */
+  return sp.start + (sp.none || sp.fail ? 1 : sp.broke + 1) * tfMs;
 }
-function rearmSpikes(failed) {
+function rearmSpikes(failed, m) {
+  var tfMs = knTfMs(m.tf), len = m.len, mult = m.mult, hold = m.hold;
+  var lastEnd = Math.floor((srvNow() - 3000) / tfMs) * tfMs; /* son kapanmış mumun kapanışı */
+  /* "yok" kartı eski ayarla ölçülmüşse son kapanmış mum yeni ayarla yeniden ölçülür */
+  function fromEnd(sp) {
+    var old = sp.none && (sp.tf !== m.tf || sp.mult !== mult || sp.len !== len || sp.hold !== hold);
+    return old ? Math.min(rearmEnd(sp), lastEnd - tfMs) : rearmEnd(sp);
+  }
   var due = watch.filter(function(s) {
     var sp = spikeBy[s];
-    if (!sp || !spikeFinal(sp)) return false;
-    var tfMs = knTfMs(sp.tf), lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
-    return lastClosed > rearmFrom(sp);
+    return sp && spikeFinal(sp) && lastEnd > fromEnd(sp);
   });
   return pool(due, PAR, function(s) {
-    var sp = spikeBy[s], tfMs = knTfMs(sp.tf), from = rearmFrom(sp);
-    /* eski kayıtta Ort. mum / Min. kat yoksa şimdiki ayarlar kullanılır (mum mum takipteki gibi) */
-    var len = sp.len || clamp(Math.round(num("volLen", 20)), 5, 100), mult = sp.mult || Math.max(1, num("volMult", 3));
-    var hold = sp.hold || mult;
-    var lastClosed = Math.floor((srvNow() - 3000) / tfMs) * tfMs - tfMs;
-    var since = Math.round((lastClosed - from) / tfMs);
-    return get(klinePath(s, sp.tf, Math.min(1000, since + len + 3))).then(function(r) {
+    var sp = spikeBy[s], from = fromEnd(sp), since = Math.ceil((lastEnd - from) / tfMs);
+    return get(klinePath(s, m.tf, Math.min(1000, since + len + 3))).then(function(r) {
       if (spikeBy[s] !== sp || watch.indexOf(s) < 0) return;
       var raw = r.list || [], found = null, latest = null;
       for (var i = 0; i < raw.length; i++) {
         var o = Number(raw[i][0]);
         if (o + tfMs > srvNow()) continue; /* açık mum sayılmaz */
-        if (o <= from) break;              /* buraya kadar zaten bakıldı */
+        if (o + tfMs <= from) break;       /* buraya kadar zaten bakıldı */
         var a = spikeAt(raw, i, len);
         if (!a) continue;
         if (!latest) latest = a;
         if (a.ratio >= mult) { found = a; break; } /* en yeniden eskiye: ilk bulunan en yeni patlama */
       }
       if (found) {
-        spikeBy[s] = { tf: sp.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, rbase: found.ravg, boy: found.boy, mult: mult, len: len, hold: hold, n: 0, last: found.ratio, hit: found.start };
+        spikeBy[s] = { tf: m.tf, start: found.start, ratio: found.ratio, bull: found.bull, base: found.avg, rbase: found.ravg, boy: found.boy, mult: mult, len: len, hold: hold, n: 0, last: found.ratio, hit: found.start };
       } else if (latest && sp.none) {
-        spikeBy[s] = { tf: sp.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, rbase: latest.ravg, boy: latest.boy, mult: mult, len: len, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
+        spikeBy[s] = { tf: m.tf, start: latest.start, ratio: latest.ratio, bull: latest.bull, base: latest.avg, rbase: latest.ravg, boy: latest.boy, mult: mult, len: len, hold: hold, n: 0, last: latest.ratio, none: true, hit: sp.hit || srvNow() };
       } else if (latest) {
-        sp.scanned = latest.start;
+        sp.seen = latest.start + tfMs;
       } else {
         failed.push(s);
       }
@@ -1199,6 +1231,7 @@ function moveCheck() {
   var tickErr = false;
   divSummary = "";
   Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
+    dropShallow();
     renderMove();
     return loadSpikes();
   }).then(function(failed) {
@@ -1257,7 +1290,7 @@ function prunedText() {
   return t;
 }
 
-var LOCK = { mom: ["on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"], move: ["go", "mgo", "mreset", "mclear"] };
+var LOCK = { mom: ["on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"], move: ["go", "mgo", "mreset", "mclear"], scan: ["go", "mgo", "mreset", "mclear"].concat(fields) };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
@@ -1430,6 +1463,7 @@ load();
 fixLimits();
 paint();
 /* 21 Aralık (tek sayfa): açılışta liste çizilir ve kendiliğinden kontrol edilir */
+dropShallow();
 renderMove();
 if (watch.length) moveCheck();
 document.addEventListener("change", function() { fixLimits(); paint(); save(); });
