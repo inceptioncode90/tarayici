@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spike İncelemesi</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.4 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:12px 8px 40px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 8px}
+.row{display:flex;gap:6px}
+select,button{height:44px;font-size:16px;border-radius:7px;border:1px solid #345;background:#1b2638;color:#eee;padding:4px 10px;flex:1}
+#go{background:#2a8;border:0;color:#fff;font-weight:600}
+button:disabled,select:disabled{opacity:.6}
+#s{margin:10px 2px;color:#9ab;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.card{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:10px;margin-top:8px}
+.card h2{font-size:14px;margin:0 0 6px}
+.big{font-size:16px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 3px;border-top:1px solid #1f2c42;text-align:right;white-space:nowrap}
+th{color:#9ab;font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left;color:#9ab}
+tr.t td{font-weight:600;color:#eee}
+[hidden]{display:none!important}
+input{height:44px;font-size:16px;border-radius:7px;border:1px solid #345;background:#1b2638;color:#eee;padding:4px 10px;flex:1;min-width:0;width:100%}
+.row+.row{margin-top:6px}tr.t td{background:#1c2a40}td.l{white-space:normal!important}</style></head><body>
+<h1>Spike İncelemesi</h1>
+<div class="row"><input id="sym" value="HOMEUSDT" aria-label="Coin" autocapitalize="characters"><input id="when" type="datetime-local" value="2026-12-21T12:52" aria-label="Tarih ve saat"></div>
+<div class="row"><button id="go" type="button">İncele</button></div>
+<div id="s" role="status"></div><div id="out"></div>
+<button id="copy" type="button" style="width:100%;margin-top:8px" hidden>Sonucu kopyala</button>
+<script>
+/* Tek coinin tek spike'ı: verilen saatin ±30 dakikasında fiyatı en çok oynatan 1 dk mum bulunur ve çevresi dökülür. Telefona kayıt yazmaz. */
+var HOSTS=["api.bybit.com","api.bytick.com"],HR=3600000,M1=60000;
+var $=function(i){return document.getElementById(i)},clock=0,good=HOSTS[0];
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function one(h,path){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
+  try{
+    var r=await fetch("https://"+h+path,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    var j=await r.json();
+    if(j.retCode!==0)throw new Error(j.retMsg||"API "+j.retCode);
+    if(Number(j.time)>0)clock=Number(j.time)-Date.now();
+    return j.result;
+  }finally{clearTimeout(t)}
+}
+async function get(path){
+  var err;
+  for(var a=0;a<4;a++){
+    var hs=[good].concat(HOSTS.filter(function(h){return h!==good}));
+    for(var i=0;i<hs.length;i++)try{var r=await one(hs[i],path);good=hs[i];return r}catch(e){err=e}
+    await sleep(1500*(a+1));
+  }
+  throw err;
+}
+
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function pg(v,d){return v===null||!isFinite(v)?"—":(v>=0?"+":"-")+"%"+Math.abs(v*100).toFixed(d===undefined?2:d).replace(".",",")}
+function usd(v){return v===null?"—":v>=1e6?(v/1e6).toFixed(2).replace(".",",")+"M$":v>=1e3?(v/1e3).toFixed(0)+"K$":v.toFixed(0)+"$"}
+function hm(t){return new Date(t).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}
+function kat(v){return v===null||!isFinite(v)?"—":(v>=100?v.toFixed(0):v.toFixed(1).replace(".",","))+"x"}
+function median(a){a=a.slice().sort(function(x,y){return x-y});var m=a.length>>1;return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):null}
+async function kl(kind,cat,s,iv,a,b){ /* eskiden yeniye; [saat, açılış, yüksek, düşük, kapanış, ciro] */
+  var r=await get("/v5/market/"+kind+"?category="+cat+"&symbol="+encodeURIComponent(s)+"&interval="+iv+"&start="+a+"&end="+b+"&limit=1000");
+  return(r.list||[]).map(function(c){return[+c[0],+c[1],+c[2],+c[3],+c[4],+(c[6]||0)]}).sort(function(x,y){return x[0]-y[0]});
+}
+function soft(p){return p.catch(function(){return null})}
+/* saf hesap: ham veriden kartlar */
+function build(d){
+  var m=d.m,t0=d.when,near=m.filter(function(c){return Math.abs(c[0]-t0)<=30*M1});
+  if(!near.length)throw new Error("bu saatte veri yok");
+  var pk=near.reduce(function(a,c){return Math.abs(c[4]/c[1]-1)>Math.abs(a[4]/a[1]-1)?c:a}),i=m.indexOf(pk);
+  if(i<61)throw new Error("öncesinde yeterli veri yok");
+  var dir=pk[4]>=pk[1]?1:-1,pre=m.slice(i-60,i),nm=pre.reduce(function(s,c){return s+c[5]},0)/60,out=[];
+  var at=function(x,t){if(!x)return null;for(var j=x.length-1;j>=0;j--)if(x[j][0]<=t)return x[j];return null};
+  var same=function(x,t){var c=at(x,t);return c&&c[0]===t?c:null};
+  /* saat içi biriken İlgi: önceki 168 kapanmış saatin ortancası */
+  function ilgi(j){var hs=Math.floor(m[j][0]/HR)*HR,h=d.h.filter(function(c){return c[0]<hs}).slice(-168),md=median(h.map(function(c){return c[5]})),s=0;
+    for(var q=j;q>=0&&m[q][0]>=hs;q--)s+=m[q][5];return md>0?s/md:null}
+  var cross=-1;for(var j=Math.max(0,i-10);j<m.length&&j<i+60;j++){var v=ilgi(j);if(v!==null&&v>=4){cross=j;break}}
+  var end=Math.min(m.length-1,i+240),top=i;for(j=i;j<=end;j++)if((dir>0?m[j][2]-m[top][2]:m[top][3]-m[j][3])>0)top=j;
+  var ex=dir>0?m[top][2]:m[top][3];
+  var A=[["Spike dakikası",hm(pk[0])],["Açılış → kapanış",pk[1]+" → "+pk[4]+" ("+pg(pk[4]/pk[1]-1)+")"],["Mumun tepesi / dibi",pk[2]+" / "+pk[3]],["O dakikanın hacmi",usd(pk[5])],
+    ["Önceki 1 saatte dakika ortalaması",usd(nm)],["Kaç kat",kat(nm>0?pk[5]/nm:null)],["Önceki 1 saatte fiyat aralığı",pg((Math.max.apply(null,pre.map(function(c){return c[2]}))/Math.min.apply(null,pre.map(function(c){return c[3]}))-1))]];
+  out.push({name:"O dakika",rows:A});
+  if(cross>=0){var c=m[cross],b=pk[1];out.push({name:"Sistem ne zaman görürdü (İlgi 4x)",rows:[["İlgi 4x'i geçtiği dakika",hm(c[0])+" ("+(cross-i>=0?"+":"")+(cross-i)+" dk)"],["O andaki fiyat",String(c[4])],["O ana kadar kaçan hareket",pg(c[4]/b-1)],
+    ["Sonraki 4 saatte uç nokta",ex+" · "+hm(m[top][0])],["Haberden sonra kalan hareket",top>=cross?pg(ex/c[4]-1):"kalmamış"]]})}
+  else out.push({name:"Sistem ne zaman görürdü (İlgi 4x)",rows:[["1 saat içinde","4x'i geçmedi"]]});
+  /* açık pozisyon */
+  if(d.oi&&d.oi.length){
+    var o0=at(d.oi,pk[0]),R=[];
+    if(o0){[5,15,30,60].forEach(function(x){var o=at(d.oi,pk[0]+x*M1+5*M1-1);if(o&&o[0]>o0[0])R.push(["AP, "+x+" dk sonra",pg(o[1]/o0[1]-1,1)])});
+      var o1=at(d.oi,pk[0]+20*M1),ch=o1&&o1[0]>o0[0]?o1[1]/o0[1]-1:null;
+      if(ch!==null)R.push(["Okuması",Math.abs(ch)<.03?"AP pek değişmemiş":ch>0?"yeni pozisyon açılmış":dir>0?"pozisyon kapanmış (Short sıkışması olabilir)":"pozisyon kapanmış (Long tasfiyesi olabilir)"]);
+      if(R.length)out.push({name:"Açık pozisyon (adet)",rows:R})}
+  }
+  /* kim önce: vadeli, endekse göre primli mi; spot aynı anda oynamış mı */
+  var S=[],p0=same(d.pr,pk[0]),pb=same(d.pr,pk[0]-M1),sp=same(d.sp,pk[0]);
+  if(pb)S.push(["Vadeli primi, 1 dk önce",pg(pb[4])]);
+  if(p0){S.push(["Vadeli primi, o dakikada en uç",pg(dir>0?p0[2]:p0[3])]);S.push(["Vadeli primi, mum kapanınca",pg(p0[4])])}
+  if(d.sp&&d.sp.length){var sb=d.sp.filter(function(c){return c[0]>=pk[0]-60*M1&&c[0]<pk[0]}),sm=sb.reduce(function(s,c){return s+c[5]},0)/60;
+    S.push(["Bybit spot, o dakika",sp?pg(sp[4]/sp[1]-1)+" · "+usd(sp[5]):"işlem yok"]);S.push(["Spot önceki 1 saat dakika ort.",usd(sm)]);S.push(["Vadeli / spot hacmi",sp&&sp[5]>0?kat(pk[5]/sp[5]):"—"])}
+  else S.push(["Bybit spot","bu coin yok ya da veri gelmedi"]);
+  out.push({name:"Vadeli mi spot mu",rows:S});
+  var B=[],bt=same(d.btc,pk[0]);if(bt)B.push(["BTC, aynı dakika",pg(bt[4]/bt[1]-1)]);
+  if(d.fr&&d.fr.length){var fb=d.fr.filter(function(f){return f[0]<=pk[0]}).pop(),fa=d.fr.filter(function(f){return f[0]>pk[0]})[0];if(fb)B.push(["Funding, önceki",pg(fb[1],4)]);if(fa)B.push(["Funding, sonraki",pg(fa[1],4)])}
+  if(d.ls&&d.ls.length){var l0=at(d.ls,pk[0]),l1=at(d.ls,pk[0]+30*M1);if(l0)B.push(["Long hesap oranı, önce",pg(l0[1],1).slice(1)]);if(l1&&l1!==l0)B.push(["Long hesap oranı, 30 dk sonra",pg(l1[1],1).slice(1)])}
+  if(B.length)out.push({name:"Çevre",rows:B});
+  var T=[];for(j=Math.max(1,i-5);j<=Math.min(m.length-1,i+20);j++){var x=m[j],q=same(d.sp,x[0]);T.push([hm(x[0]),String(x[4]),pg(x[4]/m[j-1][4]-1),usd(x[5]),kat(ilgi(j)),j===i])}
+  out.push({name:"Dakika dakika",head:["","Fiyat","Değişim","Hacim","İlgi"],rows:T});
+  return out;
+}
+var text="";
+function show(A,s){
+  var o=$("out");o.textContent="";text="Spike incelemesi · "+s;
+  A.forEach(function(b){
+    var d=el("div","card");d.appendChild(el("h2","",b.name));text+="\n\n"+b.name;var t=el("table");
+    if(b.head){var h=el("tr");b.head.forEach(function(x){h.appendChild(el("th","",x))});t.appendChild(h)}
+    b.rows.forEach(function(r){var hot=r[5]===true,c=r.filter(function(x){return typeof x==="string"}),tr=el("tr",hot?"t":"");c.forEach(function(x){tr.appendChild(el("td",b.head?"":"l",x))});t.appendChild(tr);text+="\n  "+(b.head?c.join(" | ")+(hot?"  <<":""):c.join(": "))});
+    d.appendChild(t);o.appendChild(d);
+  });
+  $("copy").hidden=false;$("copy").textContent="Sonucu kopyala";
+}
+async function run(){
+  $("go").disabled=true;$("copy").hidden=true;$("out").textContent="";$("s").textContent="Yükleniyor...";
+  try{
+    var s=$("sym").value.trim().toUpperCase(),w=new Date($("when").value).getTime();if(!s||!isFinite(w))throw new Error("coin ya da saat boş");
+    var a=w-150*M1,b=w+300*M1,q="&symbol="+encodeURIComponent(s),r=await Promise.all([
+      kl("kline","linear",s,"1",a,b),kl("kline","linear",s,"60",w-175*HR,w),
+      soft(get("/v5/market/open-interest?category=linear&intervalTime=5min&limit=200"+q+"&startTime="+(w-60*M1)+"&endTime="+(w+120*M1))),
+      soft(kl("premium-index-price-kline","linear",s,"1",a,b)),soft(kl("kline","spot",s,"1",a,b)),soft(kl("kline","linear","BTCUSDT","1",a,b)),
+      soft(get("/v5/market/funding/history?category=linear&limit=10"+q+"&startTime="+(w-24*HR)+"&endTime="+(w+12*HR))),
+      soft(get("/v5/market/account-ratio?category=linear&period=5min&limit=100"+q+"&startTime="+(w-60*M1)+"&endTime="+(w+90*M1)))]);
+    var two=function(x,t,v){return x?(x.list||[]).map(function(o){return[+o[t],+o[v]]}).sort(function(m,n){return m[0]-n[0]}):null};
+    show(build({when:w,m:r[0],h:r[1],oi:two(r[2],"timestamp","openInterest"),pr:r[3],sp:r[4],btc:r[5],fr:two(r[6],"fundingRateTimestamp","fundingRate"),ls:two(r[7],"timestamp","buyRatio")}),s+" · "+new Date(w).toLocaleDateString("tr-TR"));
+    $("s").textContent="Bitti · "+new Date().toLocaleTimeString("tr-TR");
+  }catch(e){$("s").textContent="Yapılamadı. "+(e&&e.message?e.message:e)}
+  $("go").disabled=false;
+}
+$("go").addEventListener("click",run);
+$("copy").addEventListener("click",function(){
+  function ok(){$("copy").textContent="Kopyalandı"}
+  function old(){var t=el("textarea");t.value=text;document.body.appendChild(t);t.select();try{if(document.execCommand("copy"))ok()}catch(e){}t.remove()}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(ok,old);else old();
+});
+</script></body></html>
