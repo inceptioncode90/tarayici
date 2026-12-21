@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tutarlılık Testi</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.4 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:12px 8px 40px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 8px}
+.row{display:flex;gap:6px}
+select,button{height:44px;font-size:16px;border-radius:7px;border:1px solid #345;background:#1b2638;color:#eee;padding:4px 10px;flex:1}
+#go{background:#2a8;border:0;color:#fff;font-weight:600}
+button:disabled,select:disabled{opacity:.6}
+#s{margin:10px 2px;color:#9ab;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.card{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:10px;margin-top:8px}
+.card h2{font-size:14px;margin:0 0 6px}
+.big{font-size:16px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 4px;border-top:1px solid #1f2c42;text-align:right;white-space:nowrap}
+th{color:#9ab;font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left;color:#9ab;white-space:normal}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>Tutarlılık Testi</h1>
+<div class="row"><select id="days" aria-label="Süre"><option value="7">Son 7 gün</option><option value="14">Son 14 gün</option><option value="30">Son 30 gün</option></select><button id="go" type="button">Başlat</button></div>
+<div id="s" role="status"></div>
+<div id="out"></div>
+<button id="copy" type="button" style="width:100%;margin-top:8px" hidden>Sonucu kopyala</button>
+<script>
+/* Tarayıcıdan bağımsız, tek seferlik ölçüm. Telefona hiçbir kayıt yazmaz.
+   Patlama: kapanmış 5 dk mumun cirosu ÷ önceki 20 mumun ortalaması ≥ kat (tarayıcıyla aynı).
+   Hacim şartı o andaki son 24 saatle ölçülür (bugünün hacmiyle değil). Geçmiş spread ve AP bilinmediği için kullanılmaz.
+   Aynı coinde bir patlamadan sonraki 1 saat içinde gelen patlama sayılmaz (aynı hareket iki kez sayılmasın). */
+var HOSTS=["api.bybit.com","api.bytick.com"],PAR=6,TF=300000,LEN=20,DAY=288,H=12,MINVOL=10e6,LEV=50,ATRK=2;
+var NOT_COIN=["stock","commodity","forex","etf","xstocks","mstocks"];
+var EXCLUDE=["XAUTUSDT","PAXGUSDT","XAUUSDT","XAGUSDT","USDCUSDT","USDEUSDT","FDUSDUSDT","DAIUSDT","TUSDUSDT","PYUSDUSDT","USD1USDT","RLUSDUSDT","USDDUSDT","USDTBUSDT"];
+var $=function(i){return document.getElementById(i)},clock=0,good=HOSTS[0];
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function one(h,path){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
+  try{
+    var r=await fetch("https://"+h+path,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    var j=await r.json();
+    if(j.retCode!==0)throw new Error(j.retMsg||"API "+j.retCode);
+    if(Number(j.time)>0)clock=Number(j.time)-Date.now();
+    return j.result;
+  }finally{clearTimeout(t)}
+}
+async function get(path){
+  var err;
+  for(var a=0;a<4;a++){
+    var hs=[good].concat(HOSTS.filter(function(h){return h!==good}));
+    for(var i=0;i<hs.length;i++)try{var r=await one(hs[i],path);good=hs[i];return r}catch(e){err=e}
+    await sleep(1500*(a+1));
+  }
+  throw err;
+}
+async function pool(list,fn){
+  var n=0;
+  async function w(){while(n<list.length){var i=n++;await fn(list[i],i)}}
+  await Promise.all(Array.from({length:Math.min(PAR,list.length)},w));
+}
+async function coins(){
+  var out=[],cur="",seen={};
+  do{
+    seen[cur]=1;
+    var r=await get("/v5/market/instruments-info?category=linear&limit=1000"+(cur?"&cursor="+encodeURIComponent(cur):""));
+    (r.list||[]).forEach(function(x){
+      var lev=Number(x.leverageFilter&&x.leverageFilter.maxLeverage);
+      if(x.contractType==="LinearPerpetual"&&x.status==="Trading"&&/USDT$/.test(x.symbol)&&NOT_COIN.indexOf(String(x.symbolType||"").toLowerCase())<0&&EXCLUDE.indexOf(x.symbol)<0&&lev>0)out.push({s:x.symbol,hi:lev>=LEV});
+    });
+    cur=r.nextPageCursor||"";
+  }while(cur&&!seen[cur]);
+  return out;
+}
+function kpath(s,iv,start,end,lim){return "/v5/market/kline?category=linear&symbol="+encodeURIComponent(s)+"&interval="+iv+"&start="+start+"&end="+end+"&limit="+lim}
+/* eskiden yeniye [açılış saati, açılış, yüksek, düşük, kapanış, ciro]; sadece kapanmış mumlar */
+async function klines(s,iv,ms,start,end){
+  var m=new Map();
+  for(var a=start;a<end;a+=1000*ms){
+    var r=await get(kpath(s,iv,a,Math.min(end,a+1000*ms)-1,1000));
+    (r.list||[]).forEach(function(c){var t=Number(c[0]);if(t>=start&&t+ms<=end)m.set(t,[t,+c[1],+c[2],+c[3],+c[4],+c[6]])});
+  }
+  return Array.from(m.values()).sort(function(x,y){return x[0]-y[0]});
+}
+/* Bir coinin olayları. mult=null: karşılaştırma için sıradan mumlar (saatte bir). from: ölçüm döneminin başı. */
+function events(k,mult,from){
+  var ev=[],next=0,v20=0,r20=0,v24=0;
+  for(var i=0;i<k.length;i++){
+    v24+=k[i][5]-(i>=DAY?k[i-DAY][5]:0);
+    if(i>=DAY&&i+H<k.length&&i>=next&&k[i][0]>=from&&k[i+H][0]-k[i-DAY][0]===(H+DAY)*TF&&v24>=MINVOL&&v20>0&&r20>0){
+      var ok=mult===null?(k[i][0]/TF)%H===0:k[i][5]/(v20/LEN)>=mult;
+      if(ok){
+        var d=k[i][4]>=k[i][1]?1:-1,e=k[i][4],step=ATRK*r20/LEN,race=0;
+        for(var j=i+1;j<=i+H&&!race;j++){
+          var f=d>0?k[j][2]>=e+step:k[j][3]<=e-step,g=d>0?k[j][3]<=e-step:k[j][2]>=e+step;
+          if(f&&g)break;               /* aynı mumda iki taraf: sıra bilinemez, sayılmaz */
+          race=f?1:g?-1:0;
+        }
+        ev.push({t:k[i][0],dir:Math.sign((k[i+H][4]-e)*d),race:race});
+        next=i+H;
+      }
+    }
+    v20+=k[i][5]-(i>=LEN?k[i-LEN][5]:0);
+    r20+=(k[i][2]-k[i][3])-(i>=LEN?k[i-LEN][2]-k[i-LEN][3]:0);
+  }
+  return ev;
+}
+function corr(k,b,from){
+  var x=[],y=[];
+  for(var i=1;i<k.length;i++){
+    if(k[i][0]<from||k[i][0]-k[i-1][0]!==TF)continue;
+    var p=b.get(k[i][0]),q=b.get(k[i][0]-TF);
+    if(p&&q){x.push(Math.log(k[i][4]/k[i-1][4]));y.push(Math.log(p/q))}
+  }
+  var n=x.length;if(n<200)return null;
+  var mx=0,my=0,a=0,c=0,d=0;for(i=0;i<n;i++){mx+=x[i]/n;my+=y[i]/n}
+  for(i=0;i<n;i++){a+=(x[i]-mx)*(y[i]-my);c+=(x[i]-mx)*(x[i]-mx);d+=(y[i]-my)*(y[i]-my)}
+  return c>0&&d>0?a/Math.sqrt(c*d):null;
+}
+function median(a){a=a.slice().sort(function(x,y){return x-y});var m=a.length>>1;return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):null}
+/* hata oranı: key değeri -1 olanlar ÷ (-1 ve 1 olanlar) */
+function err(ev,key){var b=0,n=0;ev.forEach(function(e){if(e[key]){n++;if(e[key]<0)b++}});return{n:n,p:n?b/n:null}}
+/* Fark (altı − üstü) için %95 aralık. Aynı saatteki patlamalar birbirine bağlı olduğu için olaylar değil saatler yeniden çekilir. */
+function range(lo,hi,key){
+  var by={};
+  [[lo,0],[hi,2]].forEach(function(g){g[0].forEach(function(e){if(!e[key])return;var h=Math.floor(e.t/3600000),c=by[h]=by[h]||[0,0,0,0];c[g[1]+1]++;if(e[key]<0)c[g[1]]++})});
+  var hs=Object.values(by),out=[];
+  for(var r=0;r<2000&&hs.length;r++){
+    var a=0,b=0,c=0,d=0;
+    for(var i=0;i<hs.length;i++){var x=hs[Math.floor(Math.random()*hs.length)];a+=x[0];b+=x[1];c+=x[2];d+=x[3]}
+    if(b&&d)out.push(a/b-c/d);
+  }
+  out.sort(function(x,y){return x-y});
+  return out.length?[out[Math.floor(out.length*.025)],out[Math.floor(out.length*.975)]]:null;
+}
+function pc(v){return v===null?"—":"%"+(v*100).toFixed(1).replace(".",",")}
+function verdict(a,b,ci){
+  if(a.n<100||b.n<100||!ci)return"Örnek az, karar verilemez.";
+  var rel=Math.abs(a.p-b.p)/a.p;
+  if(ci[0]>0)return"50x+ daha az yanıldı. Hata payı "+pc(rel)+" azaldı.";
+  if(ci[1]<0)return"50x+ daha çok yanıldı. Hata payı "+pc(rel)+" arttı.";
+  return"Belirgin fark yok.";
+}
+function analyze(data,days){
+  function pick(hi,k){return data.filter(function(c){return c.hi===hi}).reduce(function(a,c){return a.concat(c[k])},[])}
+  var R={days:days,coins:[0,0],cor:[null,null],sets:[]};
+  [false,true].forEach(function(hi,i){
+    var g=data.filter(function(c){return c.hi===hi&&c.base.length});R.coins[i]=g.length;
+    R.cor[i]=median(g.map(function(c){return c.cor}).filter(function(v){return v!==null}));
+  });
+  [["3x patlama","e3"],["2x patlama","e2"],["Sıradan mum","base"]].forEach(function(s){
+    var lo=pick(false,s[1]),hi=pick(true,s[1]);
+    R.sets.push({name:s[0],n:[lo.length,hi.length],dir:[err(lo,"dir"),err(hi,"dir")],race:[err(lo,"race"),err(hi,"race")],ci:range(lo,hi,"dir")});
+  });
+  R.verdict=verdict(R.sets[0].dir[0],R.sets[0].dir[1],R.sets[0].ci);
+  return R;
+}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function rows(R){
+  var f=function(v){return v===null?"—":v.toFixed(2).replace(".",",")};
+  return [["Genel",[["Coin",R.coins[0],R.coins[1]],["BTC uyumu (0–1)",f(R.cor[0]),f(R.cor[1])]]]].concat(R.sets.map(function(s){
+    return [s.name,[["Örnek",s.n[0],s.n[1]],["1 saat sonra ters",pc(s.dir[0].p),pc(s.dir[1].p)],["Önce ters gitti (2 ATR)",pc(s.race[0].p),pc(s.race[1].p)]]];
+  }));
+}
+var text="";
+function show(R,note){
+  var o=$("out");o.textContent="";
+  var c=el("div","card");c.appendChild(el("div","big",R.verdict));
+  var ci=R.sets[0].ci,cs=ci?"Fark (altı − üstü): "+((R.sets[0].dir[0].p-R.sets[0].dir[1].p)*100).toFixed(1).replace(".",",")+" puan · %95 aralık "+(ci[0]*100).toFixed(1).replace(".",",")+" ile "+(ci[1]*100).toFixed(1).replace(".",","):"";
+  c.appendChild(el("div","",cs));o.appendChild(c);
+  text="Tutarlılık testi · "+R.days+" gün\n"+R.verdict+"\n"+cs;
+  rows(R).forEach(function(b){
+    var d=el("div","card");d.appendChild(el("h2","",b[0]));var t=el("table"),h=el("tr");
+    ["","50x altı","50x+"].forEach(function(x){h.appendChild(el("th","",x))});t.appendChild(h);text+="\n"+b[0]+" (50x altı | 50x+)";
+    b[1].forEach(function(r){var tr=el("tr");r.forEach(function(x){tr.appendChild(el("td","",String(x)))});t.appendChild(tr);text+="\n  "+r[0]+": "+r[1]+" | "+r[2]});
+    d.appendChild(t);o.appendChild(d);
+  });
+  if(note)text+="\n"+note;
+  $("copy").hidden=false;$("copy").textContent="Sonucu kopyala";
+}
+async function run(){
+  $("go").disabled=$("days").disabled=true;$("copy").hidden=true;$("out").textContent="";
+  var days=Number($("days").value),lock=null,fail=[];
+  try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+  try{
+    $("s").textContent="Coinler yükleniyor...";
+    var list=await coins(),end=Math.floor((Date.now()+clock)/TF)*TF,from=end-days*86400000,start=from-86400000-TF*LEN;
+    /* önce saatlik mumla hacim: dönem içinde hiç 10M$/24s görmemiş coinin 5 dk verisi indirilmez */
+    var done=0,use=[],hs=Math.floor(start/3600000)*3600000-3600000,he=Math.ceil(end/3600000)*3600000;
+    await pool(list,async function(c){
+      try{
+        var r=await klines(c.s,"60",3600000,hs,he+3600000),sum=0,max=0;
+        r.forEach(function(x,i){sum+=x[5]-(i>=26?r[i-26][5]:0);max=Math.max(max,sum)});
+        if(max>=MINVOL||c.s==="BTCUSDT")use.push(c);
+      }catch(e){fail.push(c.s)}
+      $("s").textContent="Hacim eleniyor "+(++done)+"/"+list.length;
+    });
+    done=0;
+    var btc=await klines("BTCUSDT","5",TF,start,end),bm=new Map(btc.map(function(x){return[x[0],x[4]]})),data=[];
+    if(btc.length<DAY)throw new Error("BTC verisi eksik");
+    await pool(use,async function(c){
+      try{
+        var k=c.s==="BTCUSDT"?btc:await klines(c.s,"5",TF,start,end);
+        data.push({s:c.s,hi:c.hi,e3:events(k,3,from),e2:events(k,2,from),base:events(k,null,from),cor:c.s==="BTCUSDT"?null:corr(k,bm,from)});
+      }catch(e){fail.push(c.s)}
+      $("s").textContent="Patlamalar ölçülüyor "+(++done)+"/"+use.length;
+    });
+    var note=fail.length?fail.length+" coinde veri alınamadı":"";
+    show(analyze(data,days),note);
+    $("s").textContent="Bitti · "+new Date().toLocaleTimeString("tr-TR")+(note?" · "+note:"");
+  }catch(e){$("s").textContent="Test yapılamadı. "+(e&&e.message?e.message:e)}
+  try{if(lock)await lock.release()}catch(e){}
+  $("go").disabled=$("days").disabled=false;
+}
+$("go").addEventListener("click",run);
+$("copy").addEventListener("click",function(){
+  function ok(){$("copy").textContent="Kopyalandı"}
+  function old(){var t=el("textarea");t.value=text;document.body.appendChild(t);t.select();try{if(document.execCommand("copy"))ok()}catch(e){}t.remove()}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(ok,old);else old();
+});
+</script></body></html>
