@@ -31,7 +31,8 @@ summary b{white-space:nowrap}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-#go,#mgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+.bar .btns{display:flex;gap:4px;max-width:544px;margin:0 auto}
+#go,#mgo{background:#2a8;color:#fff;border:0}
 #go:disabled,#mgo:disabled{opacity:.6}
 #s,#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
 
@@ -41,7 +42,6 @@ summary b{white-space:nowrap}
 .line span{align-self:center;white-space:nowrap}
 .line .sm{align-self:center;margin-right:auto}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
-.star.sel,.send.sel{border-color:#fc3;color:#fc3}
 .tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
 .stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
@@ -66,6 +66,12 @@ summary b{white-space:nowrap}
 .set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
 .set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
 .set[open] > summary{margin-bottom:4px}
+/* 21 Aralık: dört düğme alt çubukta tek satırda; Ayarlar ve Sıfırla/Sil panelleri sayfanın başında açılır */
+.bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:44px;padding:0 1px;font-size:13px;font-weight:600;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#b_set,#b_tools{color:#cfd8e3}
+#b_set.sel,#b_tools.sel{background:#22304a;border-color:#2a8;color:#fff}
+.set.panel > summary{display:none}
+.set.panel:not([open]){display:none}
 .r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
 /* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
 .r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
@@ -81,10 +87,7 @@ summary b{white-space:nowrap}
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
-<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Kontrol (0)</button></div>
-
-<div id="page_scan">
-<details class="set" id="settings"><summary>⚙ Ayarlar</summary>
+<details class="set panel" id="settings"><summary>⚙ Ayarlar</summary>
 <h2>Ön eleme</h2>
 <div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
 <details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
@@ -107,7 +110,7 @@ summary b{white-space:nowrap}
 <label>Geriye bakış mum<input id="sqN" data-min="20" data-max="200" data-int="1" type="number" inputmode="numeric" value="60"></label>
 <label>Pencere mum<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
 <label>Bekleme mum<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label></div></details></div>
-<h2>Kontrol sayfası</h2>
+<h2>Liste</h2>
 <div class="card"><input type="checkbox" class="on" id="on_dv" aria-label="Uyumsuzluk" checked>
 <details><summary><b>Uyumsuzluk</b><span class="hint" id="h_dv"></span></summary><div class="body">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
@@ -116,23 +119,17 @@ summary b{white-space:nowrap}
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
 </div></details></div>
 </details>
-<div id="s"></div>
-<div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
-<div id="o"></div>
-</div>
-
-<div id="page_move" hidden>
-<div id="mset" class="sm" style="margin:2px 2px 6px"></div>
-<details class="set" id="mtools"><summary>↺ Sıfırla / Sil</summary>
+<details class="set panel" id="mtools"><summary>↺ Sıfırla / Sil</summary>
 <div class="body" style="padding:0">
 <button id="mreset" type="button">↺ Logları sıfırla</button>
 <button id="mclear" type="button">🗑 Listeyi sil</button>
 </div></details>
+<div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
+<div id="s"></div>
 <div id="ms"></div>
 <div id="mo"></div>
-</div>
 
-<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button></div>
+<div class="bar"><div class="btns"><button id="b_set" type="button">⚙ Ayarlar</button><button id="b_tools" type="button">↺ Sıfırla/Sil</button><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button">⟳ Kontrol</button></div></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -147,7 +144,7 @@ var $ = function(id) { return document.getElementById(id); };
 /* ---- Yardımcılar ---- */
 /* Hata yazısı sadece o an açık olan ekranın durum satırına yazılır. */
 function showError(msg) {
-  var id = !$("page_move").hidden ? "ms" : "s";
+  var id = "ms";
   $(id).textContent = msg;
 }
 window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
@@ -569,12 +566,10 @@ function moveSettingsText() {
 function paint() {
   hints();
   /* taramadan eklenen patlamalar eklendikleri andaki kendi ayarlarıyla takip edilir */
-  paintMset();
   document.querySelectorAll(".card").forEach(function(c) {
     c.classList.toggle("off", !c.querySelector(".on").checked);
   });
 }
-function paintMset() { $("mset").textContent = "⚙ Patlama " + moveSettingsText(); }
 function save() {
   var v = {};
   fields.forEach(function(f) { var e = $(f); v[f] = e.type === "checkbox" ? e.checked : e.value; });
@@ -700,45 +695,7 @@ function spikeRec(x) {
   var p = x.spike;
   return p ? { tf: p.tf, start: p.start, ratio: p.ratio, bull: p.bull, base: p.avg, rbase: p.ravg, boy: p.boy, mult: p.mult, len: p.len, hold: p.hold, n: 0, hit: p.start } : null;
 }
-function resultCard(x) {
-  var p = Number(x.price24hPcnt) * 100, v = spread(x);
-  var d = el("div", "r"), top = el("div", "line"), info = el("div", "sm"), tn = tierOf(x.symbol);
-  d.dataset.tier = tn ? tn[1] : "";
-  top.appendChild(symbolTitle(x.symbol));
-  top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
-  /* Patlama (her zaman kapanmış mum) takibe birlikte gider. */
-  top.appendChild(starButton(x.symbol, spikeRec(x)));
-  d.appendChild(top);
-  if (x.spike || x.squeeze) {
-    var stats = el("div", "stats");
-    if (x.spike) {
-      var box = el("div", "stat");
-      /* patlama mumunun açılış saati: hangi mumda yakalandığı görünsün */
-      box.appendChild(el("small", "", "Patlama " + hhmm(x.spike.start)));
-      box.appendChild(el("b", x.spike.bull ? "up" : "down", x.spike.ratio.toFixed(1) + "x"));
-      stats.appendChild(box);
-    }
-    if (x.squeeze) {
-      var sbox = el("div", "stat");
-      /* patlama kapalı taramada (sqNow) ago=1 son kapanmış mum demek */
-      sbox.appendChild(el("small", "", x.sqNow ? "🗜 Sıkışık · patlama bekleniyor" : "🗜 Daralmadan çıktı"));
-      sbox.appendChild(el("b", "", tfName(x.squeeze.tf) + " · " + (x.sqNow
-        ? (x.squeeze.ago === 1 ? "en dar son mumda" : "en dar " + (x.squeeze.ago - 1) + " mum önce")
-        : x.squeeze.ago + " mum önce")));
-      if (x.squeeze.width !== undefined) {
-        sbox.appendChild(el("small", "", "Genişlik %" + (x.squeeze.width * 100).toFixed(2) + " (ort. %" + Math.round(x.squeeze.ratio * 100) + ")"));
-        sbox.appendChild(el("small", "", x.squeeze.len + " mum sıkışık"));
-      }
-      stats.appendChild(sbox);
-    }
-    d.appendChild(stats);
-  }
-  info.textContent = "📊 24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue) + interestText(x.symbol);
-  d.appendChild(info);
-  return d;
-}
-
-/* ---- Katman süzgeci (sadece görünümü süzer, taramayı değiştirmez) ----
+/* ---- Katman süzgeci (Kontrol listesinin görünümünü süzer; 21 Aralık: Tarama'dan Kontrol'e taşındı) ----
    Tümü: hepsi. Bir ya da birkaç katman seçilebilir; hepsi kapanınca Tümü'ye döner. Seçim telefonda saklanır. */
 var TIERF_KEY = "katman_suzgec_v1", tierSel = restore(TIERF_KEY, []);
 if (!Array.isArray(tierSel)) tierSel = [];
@@ -746,7 +703,7 @@ function applyTierFilter() {
   document.querySelectorAll("#tierf button").forEach(function(b) {
     b.classList.toggle("sel", b.dataset.t ? tierSel.indexOf(b.dataset.t) >= 0 : !tierSel.length);
   });
-  var cards = $("o").querySelectorAll(".r"), shown = 0;
+  var cards = $("mo").querySelectorAll(".r"), shown = 0;
   cards.forEach(function(c) {
     var off = tierSel.length > 0 && tierSel.indexOf(c.dataset.tier) < 0;
     c.classList.toggle("off", off);
@@ -766,9 +723,9 @@ applyTierFilter();
 $("go").addEventListener("click", function() {
   save();
   failed = 0; failList = []; noData = 0;
-  $("go").disabled = true;
+  if (busy.move || busy.mom) return;
+  $("go").disabled = true; $("mgo").disabled = true;
   $("s").textContent = "Yükleniyor...";
-  $("o").textContent = "";
   var log = [], ids = ORDER.filter(function(id) { return $("on_" + id).checked; });
   Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
     var coins = res[0];
@@ -780,7 +737,7 @@ $("go").addEventListener("click", function() {
     if (noData) log.push(noData + " coinde yeterli mum yok");
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("s").textContent = log.join(" → ") + "\n🕒 " + now();
-    /* bulunan patlamalar ☆'a basmadan Hareket'e eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
+    /* bulunan patlamalar listeye kendiliğinden eklenir; coin zaten oradaysa sadece daha yeni ve teyitli patlama yazılır */
     var added = 0;
     list.forEach(function(x) {
       if (!x.spike && !x.sqNow) return;
@@ -788,25 +745,21 @@ $("go").addEventListener("click", function() {
       /* daralmadan gelen coin (patlama kapalı): bekleme süresi bu taramadan başlar, coin zaten listedeyse süre yenilenir */
       if (x.sqNow) setSqWait(x.symbol);
       /* 20 Aralık: listedeki coinin aynı dilimde süren patlaması varsa tarama onu ezmez (yeni mum sürenin devamıdır;
-         ezilirse "devam ediyor" geçmişi kaybolur). Elle güncellemek için ☆ "↻ Patlamayı güncelle" kalır. */
+         ezilirse "devam ediyor" geçmişi kaybolur). */
       var rec = spikeRec(x), cur = spikeBy[x.symbol];
       if (was && rec && cur && !spikeFinal(cur) && cur.tf === rec.tf) rec = null;
       addWatch(x.symbol, rec);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
-    if (added) $("s").textContent += " · " + added + " coin Kontrol'e eklendi";
-    /* 21 Aralık: sonuç coinlerinde İlgi ve AP değişimi de (Hacim satırı); alınamazsa kartlar yine çizilir */
-    return loadInterest(list.map(function(x) { return x.symbol; })).catch(function() {}).then(function() {
-      /* sonuçlar: İlgi, eşitse patlama mumunun boyu (eşitse patlama katı sırası korunur) */
-      list.map(function(x, i) { return [x, i]; }).sort(function(a, b) {
-        return ilgiBoyCmp(a[0].symbol, b[0].symbol, boyKey(a[0].spike), boyKey(b[0].spike)) || a[1] - b[1];
-      }).forEach(function(p) { $("o").appendChild(resultCard(p[0])); });
-      applyTierFilter();
-    });
+    if (added) $("s").textContent += " · " + added + " coin listeye eklendi";
+    return true;
   }).catch(function(e) {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
-  }).then(function() {
-    $("go").disabled = false;
+  }).then(function(ok) {
+    $("go").disabled = false; $("mgo").disabled = false;
+    /* 21 Aralık (tek sayfa): taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin trend, İlgi, uyumsuzluğu) */
+    renderMove();
+    if (ok) moveCheck();
   });
 });
 
@@ -865,18 +818,6 @@ function setSqWait(symbol) {
   store(SQ_WAIT_KEY, sqWaitBy);
 }
 
-/* Yıldız coini listeden çıkarmaz. Coin Hareket'teyse ve bu sonuçtaki patlama takiptekinden daha yeniyse
-   "↻ Patlamayı güncelle" olur; basınca yeni patlama eskisinin yerine yazılır. Çıkarmak: Hareket'te ✕. */
-function paintStar(b) {
-  var s = b.dataset.symbol, on = watch.indexOf(s) >= 0;
-  var newer = on && b.dataset.start && (!spikeBy[s] || Number(b.dataset.start) > spikeBy[s].start);
-  b.textContent = !on ? "☆ Kontrol" : newer ? "↻ Patlamayı güncelle" : "★ Kontrolde";
-  b.classList.toggle("sel", on && !newer);
-}
-function paintStars() {
-  document.querySelectorAll(".star").forEach(paintStar);
-  $("tab_move").textContent = "Kontrol (" + watch.length + ")";
-}
 function addWatch(symbol, spike, m) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
   if (watch.indexOf(symbol) < 0) watch.push(symbol);
@@ -885,12 +826,10 @@ function addWatch(symbol, spike, m) {
   if (fresh) spikeBy[symbol] = fresh; else delete spikeBy[symbol];
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
-  paintStars();
   /* patlamasız eklenen coinde takip son kapanmış mumdan kendiliğinden başlar */
   if (!fresh) anchorSpikes([symbol], m || moveSettings()).then(function() {
     store(SPIKE_KEY, spikeBy);
-    paintStars();
-    if (!$("page_move").hidden && !busy.move) renderMove();
+    if (!busy.move) renderMove();
   });
 }
 /* Coini listeden çıkarır; patlama, uyumsuzluk ve günlük trend kayıtları da silinir. */
@@ -904,24 +843,12 @@ function removeWatch(symbol) {
   delete dailyBy[symbol];
   store(WATCH_KEY, watch);
   store(SPIKE_KEY, spikeBy);
-  paintStars();
 }
 /* Hareket'ten çıkan coinin uyumsuzluk kayıtları atılır. */
 function forgetDiv(symbol) {
   delete hitsBy[symbol]; delete freshBy[symbol]; delete divCache[symbol];
   forgetSeen(symbol);
   storeSeen();
-}
-function starButton(symbol, spike) {
-  var b = el("button", "star");
-  b.type = "button";
-  b.dataset.symbol = symbol;
-  if (spike) b.dataset.start = String(spike.start);
-  b.addEventListener("click", function() {
-    addWatch(symbol, spike);
-  });
-  paintStar(b);
-  return b;
 }
 
 /* kart başı: sembol, fiyat, 24s %, ek butonlar, ✕ */
@@ -1006,7 +933,6 @@ function dvOn() { return $("on_dv").checked; }
 /* Kontrol kartı (20 Aralık sırası): Trend · Patlama · Bekleme · Uyumsuzluk · Hacim. Hepsi bilgi, karar yok. */
 function renderMove() {
   purgeMom();
-  paintMset();
   $("mo").textContent = "";
   if (!watch.length) {
     $("ms").textContent = "";
@@ -1015,7 +941,8 @@ function renderMove() {
   /* uyumsuzluk açıksa 🔔 Yeni olanlar üstte; grup içinde İlgi, eşitse patlama boyu */
   var dv = dvOn(), grp = function(s) { return dv && freshBy[s] ? 0 : 1; };
   watch.slice().sort(function(a, b) { return grp(a) - grp(b) || watchCmp(a, b); }).forEach(function(symbol) {
-    var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail, h = dv ? hitsBy[symbol] : null, w = dailyBy[symbol];
+    var tn = tierOf(symbol), d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail, h = dv ? hitsBy[symbol] : null, w = dailyBy[symbol];
+    d.dataset.tier = tn ? tn[1] : "";
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     /* günlük trendin tersine uyumsuzluk (bilgi): yükselişte negatif, düşüşte pozitif */
     var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times) || (w.trend === "down" && "B" in h.times));
@@ -1027,6 +954,7 @@ function renderMove() {
       sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
   });
+  applyTierFilter();
 }
 
 /* Hareket listesinden çıkmış coinlerin, sürmekte olan kontrolün geri yazdığı kayıtlarını atar. */
@@ -1088,7 +1016,7 @@ function loadSpikes() {
   /* iki tur: bu kontrolde bozulan/biten patlamadan sonraki yeni patlama da aynı kontrolde yakalanır */
   var round = function() { return rearmSpikes(failed).then(function() { return checkSpikes(failed); }); };
   /* bitince Tarama'daki ☆ düğme yazıları güncel takibe göre yenilenir (aynı patlama yakalandıysa "↻" kalkar) */
-  return pre.then(round).then(round).then(function() { paintStars(); return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
+  return pre.then(round).then(round).then(function() { return failed.filter(function(s, i) { return failed.indexOf(s) === i; }); });
 }
 /* Döngü: coin Hareket'ten çıkarılana ya da loglar/liste sıfırlanana kadar patlama aranır.
    "Patlama yok", "bozuldu" ve "teyit edilemedi" durumlarında coin bitmiş sayılmaz:
@@ -1251,20 +1179,6 @@ function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 /* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 
-var PAGES = ["scan", "move"], BTN = { scan: "go", move: "mgo" };
-function showPage(name) {
-  PAGES.forEach(function(p) {
-    $("page_" + p).hidden = p !== name;
-    $(BTN[p]).hidden = p !== name;
-    $("tab_" + p).classList.toggle("sel", p === name);
-  });
-  window.scrollTo(0, 0);
-  if (name === "scan") return;
-  /* Kontrol: hafızadaki liste hemen çizilir, ardından fiyat, patlama, trend ve (tik açıksa) uyumsuzluk yenilenir */
-  renderMove();
-  moveCheck();
-}
-PAGES.forEach(function(p) { $("tab_" + p).addEventListener("click", function() { showPage(p); }); });
 
 /* Kontrol: fiyatları, patlama takibini, günlük trendi + İlgi'yi ve (tik açıksa) uyumsuzluğu yeniler. */
 var divSummary = "";
@@ -1286,7 +1200,7 @@ function moveCheck() {
     if (!dvOn()) return failed;
     return runCheck().catch(function() {}).then(function() { return failed; });
   }).then(function(failed) {
-    pruneStale(); paintStars();
+    pruneStale();
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && failed.length >= watch.length;
@@ -1335,7 +1249,7 @@ function prunedText() {
   return t;
 }
 
-var LOCK = { mom: ["on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"], move: ["mgo", "mreset", "mclear"] };
+var LOCK = { mom: ["on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"], move: ["go", "mgo", "mreset", "mclear"] };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
@@ -1462,7 +1376,6 @@ function resetLogs() {
   $("ms").textContent = "Sıfırlanıyor...";
   anchorSpikes(list, m).then(function(res) {
     store(SPIKE_KEY, spikeBy);
-    paintStars();
     renderMove();
     $("ms").textContent = "Sıfırlandı · " + res.hit + "/" + list.length + " coinde patlama (" + tfName(m.tf) + ", " + m.mult + "x+)"
       + (res.errors ? " · " + res.errors + " coinde veri alınamadı" : "") + " · " + now();
@@ -1493,13 +1406,26 @@ function fixLimits() {
   });
 }
 
+/* Üst satırdaki iki düğme panelleri açar/kapatır; biri açılınca diğeri kapanır */
+function togglePanel(id, other) {
+  var p = $(id), o = $(other);
+  p.open = !p.open;
+  if (p.open) { o.open = false; window.scrollTo(0, 0); }
+  $("b_set").classList.toggle("sel", $("settings").open);
+  $("b_tools").classList.toggle("sel", $("mtools").open);
+}
+$("b_set").addEventListener("click", function() { togglePanel("settings", "mtools"); });
+$("b_tools").addEventListener("click", function() { togglePanel("mtools", "settings"); });
+
 /* ---- Başlangıç ---- */
 /* 21 Aralık: Senkron kaldırıldı (sinyal yok, sadece radar); eski Senkron kayıtları silinir */
 ["senkron_giris_v1", "senkron_aday_giris_v1"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
 load();
 fixLimits();
 paint();
-paintStars();
+/* 21 Aralık (tek sayfa): açılışta liste çizilir ve kendiliğinden kontrol edilir */
+renderMove();
+if (watch.length) moveCheck();
 document.addEventListener("change", function() { fixLimits(); paint(); save(); });
 </script>
 </body>
