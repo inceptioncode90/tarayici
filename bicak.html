@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Düşen Bıçak</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 6px}
+h2{font-size:13px;margin:10px 2px 0;color:#eee}h2 small{font-weight:normal;color:#789}
+input,select,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
+label{display:block;font-size:12px;color:#9ab}
+[hidden]{display:none!important}
+
+.tabs{display:flex;gap:4px;margin-bottom:6px}
+.tabs button{flex:1 1 auto;width:auto;min-width:0;padding:4px 3px;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+.tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
+
+.card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
+.card.off{opacity:.5}
+.on{position:absolute;right:10px;top:10px;z-index:1}
+summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padding:0 40px 0 10px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary b{white-space:nowrap}
+.hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.body,.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.body{padding:0 8px 8px}
+.box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px}
+.check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
+#go,#lgo,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled,#lgo:disabled,#tgo:disabled{opacity:.6}
+#s,#ls,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+
+.r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
+.line{display:flex;justify-content:space-between;gap:8px}
+.line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
+.line span{align-self:center;white-space:nowrap}
+.line .sm{align-self:center;margin-right:auto}
+.line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
+.star.sel,.send.sel{border-color:#fc3;color:#fc3}
+.tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
+.stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
+.stat small{display:block;font-size:11px;color:#789}
+.stat b{font-size:15px;white-space:nowrap}
+.sm{font-size:11px;color:#789;overflow-wrap:anywhere}
+.rsi{font-weight:bold}
+.tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
+.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#e96}.t-inov{color:#b8f}
+.chips{display:flex;gap:6px;margin:4px 0 2px}
+.chips button{flex:1;min-width:0;height:32px;padding:0 2px;font-size:13px;white-space:nowrap;color:#9ab}
+.chips button.sel{background:#22304a;border-color:currentColor;font-weight:600}
+.chips .c-all.sel{color:#fff;background:#2a8;border-color:#2a8}
+.chips .c-amiral.sel{color:#fc3}.chips .c-elit.sel{color:#3c8}.chips .c-orta.sel{color:#5af}.chips .c-sig.sel{color:#e96}
+.r.off{display:none}
+.up{color:#3c8}
+.down{color:#e66}
+.muted{color:#9ab}
+.warn{color:#fc3;font-weight:bold}
+.sync{font-size:15px;font-weight:bold}
+.rules{display:block}
+.rules > summary{height:auto;padding:0;font-size:13px;color:#9ab}
+.set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
+.set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
+.set[open] > summary{margin-bottom:4px}
+.r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
+/* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
+.r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
+.kn{color:#d7dee8;font-weight:600}
+/* 20 Aralık: kart gövdesi iki sütun — solda bölüm adı, sağda bilgi */
+.kvs{margin-top:6px}
+.kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
+.kv + .kv{border-top:1px solid #1f2c42}
+.kv > .k{color:#7f8ea3;font-size:12px;line-height:1.55}
+.kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
+.kv > .v > .row{width:100%}
+.dv{color:#c3ccd8}
+.revs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.rev{display:inline-block;padding:2px 8px;border-radius:7px;font-size:13px;font-weight:700;border:1px solid}
+.rev.r-hi{background:#1f7a52;border-color:#2a8;color:#fff}
+.rev.r-mid{color:#d7dee8;border-color:#5a6b85}
+.rev.r-lo{color:#9ab;border-color:#345;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Düşen Bıçak</h1>
+<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_list" type="button">Liste (0)</button><button id="tab_test" type="button">Test</button></div>
+
+<div id="page_scan">
+<details class="set" id="settings"><summary>⚙ Ayarlar (dokun: aç / kapat)</summary>
+<h2>Ön eleme</h2>
+<div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
+<details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
+<div class="card"><input type="checkbox" class="on" id="on_sp" aria-label="Spread" checked>
+<details><summary><b>Spread</b><span class="hint" id="h_sp"></span></summary><div class="body"><label>Max. spread %<input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01"></label></div></details></div>
+<div class="card"><input type="checkbox" class="on" id="on_oi" aria-label="Açık pozisyon" checked>
+<details><summary><b>Açık pozisyon</b><span class="hint" id="h_oi"></span></summary><div class="body"><label>Min. (M$)<input id="oi" type="number" inputmode="decimal" value="2"></label></div></details></div>
+<h2>Düşen bıçak</h2>
+<div class="box">
+<label>⏱ Dilim<select id="kntf"><option value="60">1 saat</option><option value="240" selected>4 saat</option><option value="D">1 gün</option></select></label>
+<label>Ölçü<select id="knmode"><option value="run" selected>Üst üste düşen kapanış</option><option value="size">Son mumun büyüklüğü</option></select></label>
+<label id="knRunL">Eşik: kapanış sayısı (2–10)<input id="knRun" data-min="2" data-max="10" data-int="1" type="number" inputmode="numeric" value="3"></label>
+<label id="knSizeL">Eşik: kat (x) (1–10)<input id="knSize" data-min="1" data-max="10" type="number" inputmode="decimal" value="2" step="0.1"></label>
+<div class="sm" style="grid-column:1/-1;font-size:12px;color:#9ab">Seçili: <span id="h_kn"></span></div>
+<div class="sm" id="knInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div>
+</div>
+</details>
+<div id="s">JS yükleniyor...</div>
+<div id="o"></div>
+</div>
+
+<div id="page_test" hidden>
+<div id="ts"></div>
+<div id="to"></div>
+</div>
+
+<div id="page_list" hidden>
+<div id="ls"></div>
+<div id="lo"></div>
+</div>
+
+<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="lgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>▶ Testi başlat</button></div>
+
+<script>
+var HOSTS = ["api.bybit.com", "api.bytick.com"];
+var PAR = 8; /* aynı anda en fazla istek */
+var NOT_COIN = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
+var EXCLUDE = ["XAUTUSDT", "PAXGUSDT", "XAUUSDT", "XAGUSDT",
+  "USDCUSDT", "USDEUSDT", "FDUSDUSDT", "DAIUSDT", "TUSDUSDT", "PYUSDUSDT", "USD1USDT", "RLUSDUSDT", "USDDUSDT", "USDTBUSDT"];
+var $ = function(id) { return document.getElementById(id); };
+function num(id, def) {
+  var raw = String($(id).value).replace(",", ".");
+  var v = Number(raw);
+  return raw === "" || !isFinite(v) ? def : v;
+}
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+function now() { return new Date().toLocaleTimeString("tr-TR"); }
+function mil(v) { return (Number(v) / 1e6).toFixed(1) + "M"; }
+function tfName(tf) { return tf === "60" ? "1 saat" : tf === "240" ? "4 saat" : tf === "D" ? "1 gün" : tf + " dk"; }
+/* 21 Aralık: Bıçak uygulaması ayrı kayıtlar tutar (bk_*); tarayıcıyla aynı adreste olsa da birbirinin kaydına dokunmaz.
+   Başka sekme bu uygulamanın kaydını değiştirirse bu sekme yazmayı bırakır ve yeniden açılır. */
+var OWN_KEYS = ["bk_ayar_v1", "bk_liste_v1", "bk_katman_v1", "bk_test_v1"];
+var staleTab = false;
+function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+window.addEventListener("storage", function(e) {
+  if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
+  staleTab = true;
+  if (!document.hidden) location.reload();
+});
+document.addEventListener("visibilitychange", function() { if (!document.hidden && staleTab) location.reload(); });
+function restore(key, def) {
+  try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
+}
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function klinePath(symbol, interval, limit) {
+  return "/v5/market/kline?category=linear&interval=" + interval + "&limit=" + limit + "&symbol=" + encodeURIComponent(symbol);
+}
+function pool(list, limit, fn) {
+  var out = new Array(list.length), next = 0;
+  function worker() {
+    if (next >= list.length) return Promise.resolve();
+    var i = next++;
+    return Promise.resolve(fn(list[i], i)).then(function(r) { out[i] = r; }).then(worker);
+  }
+  var workers = [];
+  for (var w = 0; w < Math.min(limit, list.length); w++) workers.push(worker());
+  return Promise.all(workers).then(function() { return out; });
+}
+var clockOff = 0;
+function srvNow() { return Date.now() + clockOff; }
+function fetchJson(url) {
+  return new Promise(function(resolve, reject) {
+    /* zaman aşımında istek gerçekten kapatılır (arka planda açık kalmaz) */
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var done = false, timer = setTimeout(function() {
+      fail(new Error("zaman aşımı"));
+      if (ctrl) try { ctrl.abort(); } catch (e) {}
+    }, 15000);
+    function fail(e) {
+      if (done) return;
+      done = true; clearTimeout(timer); reject(e);
+    }
+    fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(res) {
+      if (!res.ok) {
+        var e = new Error("HTTP " + res.status);
+        e.rate = res.status === 429;
+        throw e;
+      }
+      return res.json();
+    }).then(function(j) {
+      if (done) return;
+      if (j.retCode !== 0) {
+        var e = new Error(j.retMsg || "API hatası");
+        e.rate = j.retCode === 10006;
+        throw e;
+      }
+      /* Bybit her yanıtta kendi saatini gönderir: telefon saati kaymışsa mum açık/kapalı kararları şaşmasın */
+      var st = Number(j.time);
+      if (st > 0) clockOff = st - Date.now();
+      done = true; clearTimeout(timer); resolve(j.result);
+    }).catch(fail);
+  });
+}
+var goodHost = HOSTS[0];
+function get(path, attempt) {
+  attempt = attempt || 0;
+  var order = [goodHost].concat(HOSTS.filter(function(h) { return h !== goodHost; }));
+  var i = 0, errs = [], limited = false;
+  function next() {
+    if (i >= order.length) {
+      if (limited && attempt < 3) return sleep(1000 * (attempt + 1)).then(function() { return get(path, attempt + 1); });
+      return Promise.reject(new Error(errs.join(" | ")));
+    }
+    var h = order[i++];
+    return fetchJson("https://" + h + path).then(function(r) { goodHost = h; return r; }, function(e) {
+      errs.push(h + ": " + (e && e.message ? e.message : e));
+      if (e && e.rate) limited = true;
+      return next();
+    });
+  }
+  return next();
+}
+var coinCache = null, coinTime = 0;
+var TIER_KEY = "bk_katman_v1", tiers = restore(TIER_KEY, {});
+if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
+function tierOf(symbol) {
+  var t = tiers[symbol];
+  if (!t) return null;
+  if (symbol === "BTCUSDT" || symbol === "ETHUSDT") return ["Amiral", "amiral"];
+  if (!(t.lev > 0)) return null; /* kaldıraç bilgisi gelmediyse etiket yok */
+  return t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
+}
+function tierBadges(symbol) {
+  var t = tiers[symbol], out = document.createDocumentFragment(), name = tierOf(symbol);
+  if (!name) return out;
+  out.appendChild(el("span", "tier t-" + name[1], name[0]));
+  /* kısa etiket: uzun "İnovasyon" yazısı sembolü alt satıra itiyordu */
+  if (t.inov) { var iv = el("span", "tier t-inov", "İ"); iv.title = "İnovasyon Bölgesi"; out.appendChild(iv); }
+  return out;
+}
+function symbolTitle(symbol) { var b = el("b", "", symbol); b.appendChild(tierBadges(symbol)); return b; }
+function coinSet() {
+  if (coinCache && Date.now() - coinTime < 60 * 60 * 1000) return Promise.resolve(coinCache);
+  return loadCoinSet().then(function(set) { coinCache = set; coinTime = Date.now(); return set; });
+}
+function loadCoinSet() {
+  var set = {}, seen = {}, nt = {};
+  function page(cursor) {
+    if (seen[cursor]) return Promise.resolve(set);
+    seen[cursor] = true;
+    return get("/v5/market/instruments-info?category=linear&limit=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")).then(function(r) {
+      (r.list || []).forEach(function(x) {
+        if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) {
+          set[x.symbol] = true;
+          nt[x.symbol] = { lev: Number(x.leverageFilter && x.leverageFilter.maxLeverage) || 0, inov: String(x.symbolType || "").toLowerCase() === "innovation" };
+        }
+      });
+      return r.nextPageCursor ? page(r.nextPageCursor) : set;
+    });
+  }
+  return page("").then(function(s) { tiers = nt; store(TIER_KEY, tiers); return s; });
+}
+function spread(x) {
+  var bid = Number(x.bid1Price), ask = Number(x.ask1Price);
+  return bid > 0 && ask >= bid ? (ask - bid) / ((ask + bid) / 2) * 100 : null;
+}
+function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
+function whenText(t) {
+  var d = new Date(t), today = new Date().toDateString() === d.toDateString();
+  return (today ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + hhmm(t);
+}
+function sec(label) {
+  var v = el("div", "v"), n = 0;
+  Array.prototype.slice.call(arguments, 1).forEach(function(x) { if (x) { v.appendChild(x); n++; } });
+  if (!n) return null;
+  var d = el("div", "kv");
+  d.appendChild(el("div", "k", label));
+  d.appendChild(v);
+  return d;
+}
+function kvs() {
+  var b = el("div", "kvs");
+  Array.prototype.forEach.call(arguments, function(x) { if (x) b.appendChild(x); });
+  return b;
+}
+function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
+function interestText(symbol) {
+  var i = interestBy[symbol], t = "";
+  if (i && i.oi !== null) t += " " + (i.oi >= 0 ? "▲" : "▼") + "%" + Math.abs(i.oi * 100).toFixed(0) + " (24s)";
+  if (i && i.ratio !== null) t += " · İlgi " + (i.ratio < 0.1 ? i.ratio.toFixed(2) : i.ratio.toFixed(1)) + "x";
+  return t;
+}
+var interestBy = {};
+function loadInterest(list) {
+  var hour = Math.floor(srvNow() / 3600000) * 3600000;
+  var due = (Array.isArray(list) ? list : watch).filter(function(s) { return !interestBy[s] || interestBy[s].h !== hour; });
+  return pool(due, PAR, function(symbol) {
+    var oiPath = "/v5/market/open-interest?category=linear&intervalTime=1h&limit=25&symbol=" + encodeURIComponent(symbol);
+    return Promise.all([get(klinePath(symbol, "60", 170)).catch(function() { return null; }), get(oiPath).catch(function() { return null; })]).then(function(res) {
+      var rec = { h: hour, ratio: null, oi: null };
+      if (res[0]) {
+        var c = closedOf(res[0].list || [], 3600000).slice(0, 168), med = median(c.map(function(x) { return Number(x[6]); }));
+        if (c.length >= 24 && med > 0) rec.ratio = Number(c[0][6]) / med;
+      }
+      if (res[1]) {
+        var o = res[1].list || [];
+        if (o.length >= 25 && Number(o[24].openInterest) > 0) rec.oi = Number(o[0].openInterest) / Number(o[24].openInterest) - 1;
+      }
+      /* veri hiç gelmediyse saat işaretlenmez, sonraki kontrolde yeniden denenir */
+      if (rec.ratio !== null || rec.oi !== null) interestBy[symbol] = rec;
+    });
+  });
+}
+/* ---- Düşen bıçak ---- */
+var KN_LEN = 12;
+function knRunNeed() { return clamp(Math.round(num("knRun", 3)), 2, 10); }
+function knSizeNeed() { return clamp(num("knSize", 2), 1, 10); }
+function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
+var KN_LEVELS = { "D": { on: "240", pre: "60", obs: "15" }, "240": { on: "30", pre: "15", obs: "5" }, "60": { on: "15", pre: "5", obs: "3" } };
+/* 21 Aralık: tek tablo; bıçak dilimi mi kontrolü de buradan */
+var KN_LV_ORDER = ["obs", "pre", "on"], KN_LV_NAME = { obs: "Gözlem", pre: "Ön onay", on: "Onay" };
+/* 21 Aralık: kademeli eşik — erken haber için küçük dilim daha erken yeşile döner, onay sıkı kalır.
+   hi: yeşil zemin, mid: çerçeveli (altı gri). Gözlem 0.38 / 0.236 · Ön onay 0.50 / 0.382 · Onay 0.618 / 0.382 */
+var KN_LV_TH = { obs: { hi: 0.382, mid: 0.236 }, pre: { hi: 0.5, mid: 0.382 }, on: { hi: 0.618, mid: 0.382 } };
+/* rozet rengi kademesi: 3 yeşil, 2 çerçeveli, 1 gri, 0 yazılmaz (0.05x altı) */
+function knTier(lv, v) { return !(v >= 0.05) ? 0 : v >= KN_LV_TH[lv].hi ? 3 : v >= KN_LV_TH[lv].mid ? 2 : 1; }
+/* açık bıçak mumunu dolduracak kadar alt dilim mumu (+2) */
+/* 20 Aralık: referans kırmızı en fazla KN_REF_BACK mum geride olabilir; pencere onun kapanışından bugüne (+ açık mum) */
+var KN_REF_BACK = 6;
+function knLvLimit(tf, lt) { return Math.min(1000, Math.ceil((KN_REF_BACK + 1) * knTfMs(tf) / knTfMs(lt)) + 2); }
+function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
+function knRef(c) {
+  if (!c) return null;
+  for (var i = 0; i < Math.min(KN_REF_BACK, c.length - 1); i++) { var r = knRed(c.slice(i)); if (r) return { i: i, red: r }; }
+  return null;
+}
+function knRed(c) {
+  if (!c || !c.length) return 0;
+  var o = Number(c[0][1]), cl = Number(c[0][4]), red = o - cl;
+  if (!(red > 0)) return 0;
+  /* 20 Aralık: son kırmızı gerçek bir düşüş mumu olmalı: gövdesi önceki KN_LEN (12) mumun ortalama gövdesinden büyük.
+     Dipte yatay giderken minik bir kırmızıya göre oran şişmesin (JELLY örneği). */
+  var n = Math.min(KN_LEN, c.length - 1), sb = 0;
+  if (n < 1) return 0;
+  for (var j = 1; j <= n; j++) sb += Math.abs(Number(c[j][4]) - Number(c[j][1]));
+  return red > sb / n ? red : 0;
+}
+function knifeRiseRaw(c, low) {
+  var ref = knRef(c);
+  if (!ref || !low) return null;
+  /* 21 Aralık: payda = referans kırmızının açılışından dibe toplam düşüş (XRP: çöküş referanstan sonra derinleşince fitil tepkisi
+     küçük bir kırmızı gövdeye bölünüp 1.17x görünüyordu). Dip = kırmızının kendi dibi ve sonrasındaki alt dilim dipleri.
+     Oran = dipten son kapanışa yükseliş ÷ (açılış − dip): düşüşün ne kadarı geri alındı; 1x = düşüşün tepesine dönüldü. */
+  /* 21 Aralık (kör nokta): pencere kırmızının açılışından başlar; kapanışından başlayınca yeni bıçak mumu açıldığında her seviye
+     ilk alt dilim mumu kapanana kadar boş kalıyordu (4 saatte onay 30 dk). Şimdi rozet kaybolmaz, en fazla bir alt dilim mumu geriden gelir. */
+  var top = Number(c[ref.i][1]), from = Number(c[ref.i][0]), minL = Number(c[ref.i][3]), last = null;
+  low.forEach(function(x) {
+    if (Number(x[0]) < from) return;
+    if (last === null) last = Number(x[4]); /* en yeniden eskiye: ilk = son kapanış */
+    minL = Math.min(minL, Number(x[3]));
+  });
+  return last === null ? null : { last: last, minL: minL, top: top };
+}
+function knifeRiseOf(r) { return r && r.last > r.minL && r.top > r.minL ? (r.last - r.minL) / (r.top - r.minL) : 0; }
+function knifeLevels(c, lows, tf) {
+  lows = lows || {};
+  /* 21 Aralık: onay da dipten yükseliş (üç seviye aynı ölçü, fark sadece dilim) */
+  var raw = {}, dip = Infinity, out = {};
+  KN_LV_ORDER.forEach(function(lv) { raw[lv] = knifeRiseRaw(c, lows[lv]); if (raw[lv]) dip = Math.min(dip, raw[lv].minL); });
+  /* 21 Aralık (LTC örneği): bir seviyenin son kapanışından sonra dip yenilendiyse (daha küçük dilim daha düşük dip gördüyse)
+     o seviyenin rozeti sıfırlanır: eski, artık geçersiz toparlanmayı "dönüş" diye göstermesin. Aynı aralıkta büyük mumun dibi
+     küçük mumların diplerinin en düşüğüdür; daha düşük dip ancak o seviyenin son kapanışından sonra gelmiş olabilir. */
+  KN_LV_ORDER.forEach(function(lv) { out[lv] = raw[lv] && raw[lv].minL > dip ? 0 : knifeRiseOf(raw[lv]); });
+  return out;
+}
+function knifeCalc(c, tf, mode) {
+  if ((mode || $("knmode").value) === "run") {
+    var n = 0;
+    for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
+    if (n < knRunNeed()) return null;
+    /* 20 Aralık: dipte yatayda minik kapanışlar ve normal geri çekilmeler bıçak sayılmasın. Serinin toplam düşüşü (düşüş
+       başlamadan önceki kapanış − son kapanış), seriden önceki KN_LEN (12) mumun ortalama gövdesinin en az serideki kapanış
+       sayısı kadar katı olmalı: kapanış başına en az bir normal mum kadar düşüş (normalden hızlı). */
+    var m = Math.min(KN_LEN, c.length - 1 - n), sb = 0;
+    for (var k = 1; k <= m; k++) sb += Math.abs(Number(c[n + k][4]) - Number(c[n + k][1]));
+    var drop = Number(c[n][4]) - Number(c[0][4]);
+    if (m > 0 && !(drop >= n * sb / m)) return null;
+    return "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş";
+  }
+  if (c.length < KN_LEN + 1) return null;
+  var o = Number(c[0][1]), cl = Number(c[0][4]);
+  if (!(cl < o)) return null;
+  var sum = 0;
+  for (var j = 1; j <= KN_LEN; j++) sum += Number(c[j][2]) - Number(c[j][3]);
+  var x = sum > 0 ? (o - cl) / (sum / KN_LEN) : 0;
+  return x >= knSizeNeed() ? "🔪 " + tfName(tf) + " ▼ " + x.toFixed(1) + "x ort. mum" : null;
+}
+function knifeRevBadge(lv, tf) {
+  if (!lv) return null;
+  var w = el("div", "revs");
+  KN_LV_ORDER.forEach(function(k) {
+    var v = lv[k];
+    /* dipten yükseliş çok küçükse (0.05x altı) yazılmaz: henüz dönüş yok */
+    if (!(v > 0) || v < 0.05) return;
+    /* 21 Aralık: Fibonacci geri çekilme eşikleri: %61.8+ yeşil, %38.2–61.8 çerçeveli, altı gri */
+    var tr = knTier(k, v), cls = tr === 3 ? "r-hi" : tr === 2 ? "r-mid" : "r-lo";
+    w.appendChild(el("span", "rev " + cls, (k === "on" ? "↩ " : "") + KN_LV_NAME[k] + " " + tfName(KN_LEVELS[tf][k]) + " " + v.toFixed(2) + "x"));
+  });
+  return w.childNodes.length ? w : null;
+}
+function knifeBox(text, v, tf) {
+  var d = el("div", "row");
+  d.appendChild(el("span", "kn", text));
+  var b = knifeRevBadge(v, tf);
+  if (b) d.appendChild(b);
+  return d;
+}
+function knifeCalcLoose(c, tf, mode) {
+  if (!c || c.length < 2) return null;
+  if ((mode || $("knmode").value) === "run") {
+    var n = 0;
+    for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; }
+    return n ? "🔪 " + tfName(tf) + " · " + n + " kapanış üst üste düşüş" : null;
+  }
+  if (c.length < KN_LEN + 1 || !(Number(c[0][4]) < Number(c[0][1]))) return null;
+  var sum = 0;
+  for (var j = 1; j <= KN_LEN; j++) sum += Number(c[j][2]) - Number(c[j][3]);
+  return sum > 0 ? "🔪 " + tfName(tf) + " ▼ " + ((Number(c[0][1]) - Number(c[0][4])) / (sum / KN_LEN)).toFixed(1) + "x ort. mum" : null;
+}
+function fixLimits() {
+  document.querySelectorAll("input[data-min],input[data-max]").forEach(function(e) {
+    var raw = String(e.value).replace(",", ".");
+    if (raw === "" || !isFinite(Number(raw))) return;
+    var v = Number(raw);
+    if (e.dataset.int) v = Math.round(v);
+    if (e.dataset.min !== undefined) v = Math.max(Number(e.dataset.min), v);
+    if (e.dataset.max !== undefined) v = Math.min(Number(e.dataset.max), v);
+    if (v !== Number(raw)) e.value = v;
+  });
+}
+
+/* ---- Günlük trend (tarayıcıyla aynı tanım) ---- */
+var TREND_LEN = 12, TREND_RSI = 12;
+function rsiSeries(c, n) {
+  var out = c.map(function() { return null; }), g = 0, l = 0;
+  for (var i = 1; i < c.length; i++) {
+    var d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
+    if (i >= n) out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
+  }
+  return out;
+}
+function dailyTrend(raw, rsi) {
+  if (raw.length < 15 || rsi === null) return null;
+  var n = Math.min(TREND_LEN, raw.length), sum = 0;
+  for (var i = 0; i < n; i++) sum += Number(raw[i][4]);
+  var mid = sum / n, close = Number(raw[0][4]);
+  if (!(mid > 0) || !isFinite(close)) return null;
+  return close > mid && rsi >= 50 ? "up" : close < mid && rsi < 50 ? "down" : "flat";
+}
+function lastRsi(raw) {
+  var c = raw.slice().reverse().map(function(x) { return Number(x[4]); });
+  var r = c.length > TREND_RSI ? rsiSeries(c, TREND_RSI)[c.length - 1] : null;
+  return r === null || !isFinite(r) ? null : r;
+}
+
+window.onerror = function(msg, src, line, col) { var e = $(!$("page_list").hidden ? "ls" : "s"); if (e) e.textContent = "HATA: " + msg + " (" + line + ":" + col + ")"; };
+
+/* ---- Ayarlar ---- */
+var SETTINGS_KEY = "bk_ayar_v1";
+var fields = ["on_vol", "on_sp", "on_oi", "min", "sp", "oi", "kntf", "knmode", "knRun", "knSize"];
+function save() {
+  var v = {};
+  fields.forEach(function(f) { var e = $(f); v[f] = e.type === "checkbox" ? e.checked : e.value; });
+  store(SETTINGS_KEY, v);
+}
+function load() {
+  var v = restore(SETTINGS_KEY, null);
+  if (!v) return;
+  fields.forEach(function(f) {
+    var e = $(f);
+    if (v[f] === undefined) return;
+    if (e.options && !Array.prototype.some.call(e.options, function(o) { return o.value === String(v[f]); })) return;
+    if (e.type === "checkbox") e.checked = v[f]; else e.value = v[f];
+  });
+}
+function paint() {
+  var run = $("knmode").value === "run", tf = $("kntf").value, L = KN_LEVELS[tf];
+  $("knRunL").hidden = !run; $("knSizeL").hidden = run;
+  $("h_vol").textContent = ">= " + $("min").value + "M $";
+  $("h_sp").textContent = "<= %" + $("sp").value;
+  $("h_oi").textContent = ">= " + $("oi").value + "M $";
+  $("h_kn").textContent = tfName(tf) + " · " + (run ? knRunNeed() + " kapanış" : knSizeNeed() + "x");
+  $("knInfo").textContent = tfName(tf) + " kapanmış mumlarla: "
+    + (run ? "son kapanıştan geriye üst üste en az " + knRunNeed() + " kapanış bir öncekinin altında ve serinin toplam düşüşü, seriden önceki " + KN_LEN + " mumun ortalama gövdesinin en az kapanış sayısı kadar katı (kapanış başına en az bir normal mum)."
+      : "son kapanmış mum kırmızı ve düşüşü (açılış − kapanış) son " + KN_LEN + " mumun ortalama boyunun en az " + knSizeNeed() + " katı.")
+    + " Ayrıca serideki en az bir kırmızı mumun cirosu önceki " + CLX_LEN + " mumun ortalamasının en az " + CLX_MIN + " katı olmalı (hacim doruğu; hacimsiz düşüş bıçak sayılmaz)."
+    + " Bulunan coinler Liste'ye eklenir ve ✕ ile çıkarılana kadar kalır; her coin bulunduğu dilim ve ölçüyle izlenir (ayar değişikliği sadece yeni taramayı etkiler)."
+    + " Dönüş rozetleri: son " + KN_REF_BACK + " kapanmış mum içindeki en yeni gerçek kırmızı (gövdesi önceki " + KN_LEN + " mumun ortalama gövdesinden büyük) referanstır; onun açılışından bu yana Gözlem (" + tfName(L.obs) + "), Ön onay (" + tfName(L.pre) + ") ve ↩ Onay (" + tfName(L.on) + ") = dipten o dilimin son kapanışına yükseliş ÷ kırmızının açılışından dibe düşüş (1.0x = düşüşün tamamı geri alındı)."
+    + " Yeşil: Gözlem 0.38x+, Ön onay 0.50x+, Onay 0.62x+; çerçeveli: Gözlem 0.24x+, diğerleri 0.38x+; altı gri; 0.05x altı yazılmaz. Dip bir seviyenin son kapanışından sonra yenilendiyse o seviyenin rozeti görünmez."
+    + " Dip satırı (bilgi): hacim doruğu mumu, kapanışının mum içindeki yeri (dibinde kapanan doruk satışın bittiğini göstermez) ve ✓ Test: doruktan sonraki tepkiden sonra fiyat dibi kırmadan dibe yaklaştı (tepkinin %25'i içi) ve o mumun hacmi doruğun yarısından az (Onay dilimi)."
+    + " Trend satırı (bilgi, Elder'in büyük resim ekranı): son kapanmış günlük mum BOLL(12) orta bandının üstünde ve günlük RSI(12) ≥ 50 ise ▲ (bıçak trend içi geri çekilme), ikisi altındaysa ▼ (teslimiyet adayı), farklıysa ↔."
+    + " Kaldıraç satırı (bilgi): bıçak başladığından beri açık pozisyon değişimi ve güncel funding; AP'nin sert düşüşü ve negatif funding kaldıraç temizliğine işaret edebilir, tek başına dip sinyali değildir.";
+  document.querySelectorAll(".card").forEach(function(c) { c.classList.toggle("off", !c.querySelector(".on").checked); });
+}
+
+/* ---- Liste: [{ s: coin, tf, mode, t: eklendiği an }] ---- */
+var LIST_KEY = "bk_liste_v1";
+var list = restore(LIST_KEY, []);
+if (!Array.isArray(list)) list = [];
+list = list.filter(function(x) { return x && x.s && KN_LEVELS[x.tf]; });
+function inList(symbol) { return list.some(function(x) { return x.s === symbol; }); }
+function itemOf(symbol) { for (var i = 0; i < list.length; i++) if (list[i].s === symbol) return list[i]; return null; }
+function addList(symbol, tf, mode) {
+  if (inList(symbol)) return false; /* listedeki coin ilk dilim ve ölçüsüyle kalır */
+  list.push({ s: symbol, tf: tf, mode: mode, t: srvNow() });
+  store(LIST_KEY, list);
+  return true;
+}
+function removeList(symbol) {
+  list = list.filter(function(x) { return x.s !== symbol; });
+  delete knifeBy[symbol]; delete interestBy[symbol];
+  store(LIST_KEY, list);
+  paintTab();
+}
+function paintTab() { $("tab_list").textContent = "Liste (" + list.length + ")"; }
+
+/* ---- Veri: coin başına ana dilim + üç seviye; her seviye kendi mumu kapandıkça yenilenir ---- */
+var knifeBy = {}, tickers = {};
+function loadKnife(items) {
+  var cur = function(tf) { var ms = knTfMs(tf); return Math.floor(srvNow() / ms) * ms; };
+  var needLv = function(k, tf) { return KN_LV_ORDER.filter(function(lv) { return !k || k.tf !== tf || !k.lc || k.lc[lv] !== cur(KN_LEVELS[tf][lv]); }); };
+  var due = items.filter(function(x) { var k = knifeBy[x.s]; return !k || k.tf !== x.tf || k.candle !== cur(x.tf) || needLv(k, x.tf).length; });
+  var errs = 0;
+  return pool(due, PAR, function(x) {
+    var symbol = x.s, tf = x.tf, tfMs = knTfMs(tf), candle = cur(tf), old = knifeBy[symbol];
+    var keep = old && old.tf === tf ? old : null, lvs = needLv(keep, tf);
+    var main = keep && keep.candle === candle ? Promise.resolve(null) : get(klinePath(symbol, tf, 50));
+    return Promise.all([main].concat(lvs.map(function(lv) { var lt = KN_LEVELS[tf][lv]; return get(klinePath(symbol, lt, knLvLimit(tf, lt))).catch(function() { return null; }); }))).then(function(res) {
+      var k = { tf: tf, candle: keep ? keep.candle : 0, closed: keep ? keep.closed : [], lc: keep && keep.lc ? JSON.parse(JSON.stringify(keep.lc)) : {}, lows: keep && keep.lows ? keep.lows : {} };
+      if (res[0]) {
+        var raw = res[0].list || [];
+        /* Bybit yeni mumu henüz açmadıysa önbelleğe alınmaz, sonraki kontrolde yeniden çekilir */
+        k.candle = raw.length && Number(raw[0][0]) === candle ? candle : 0; k.closed = closedOf(raw, tfMs);
+      }
+      lvs.forEach(function(lv, i) {
+        var r = res[i + 1], lt = KN_LEVELS[tf][lv], c = cur(lt);
+        if (!r) { k.lc[lv] = 0; return; }
+        var lraw = r.list || [];
+        k.lc[lv] = lraw.length && Number(lraw[0][0]) === c ? c : 0;
+        k.lows[lv] = closedOf(lraw, knTfMs(lt));
+      });
+      knifeBy[symbol] = k;
+    }).catch(function() { errs++; });
+  }).then(function() { return errs; });
+}
+function loadTickers() {
+  return get("/v5/market/tickers?category=linear").then(function(r) {
+    tickers = {};
+    (r.list || []).forEach(function(x) { tickers[x.symbol] = x; });
+  });
+}
+
+/* ---- Literatür ölçüleri (21 Aralık) ----
+   Hacim doruğu (Wyckoff satış doruğu): kırmızı mumun cirosu ÷ önceki 20 mumun ortalama cirosu. Taramada şart: serideki
+   en az bir kırmızı mum 3x ve üstü (hacimsiz düşüş bıçak sayılmaz). Kapanış konumu ve test sadece bilgi. */
+var CLX_LEN = 20, CLX_MIN = 3;
+function volRatio(c, i) {
+  if (c.length < i + CLX_LEN + 1) return null;
+  var sum = 0;
+  for (var j = i + 1; j <= i + CLX_LEN; j++) sum += Number(c[j][6]);
+  var avg = sum / CLX_LEN;
+  return avg > 0 ? Number(c[i][6]) / avg : null;
+}
+/* üst üste düşen kapanış sayısı (c en yeniden eskiye) */
+function knRun(c) { var n = 0; for (var i = 0; i + 1 < c.length; i++) { if (Number(c[i][4]) < Number(c[i + 1][4])) n++; else break; } return n; }
+/* bıçak serisinin mum sayısı: üst üste düşüşte seri, büyüklükte son mum */
+function knSpan(c, mode) { return mode === "run" ? knRun(c) : 1; }
+/* span mum içindeki en yüksek hacimli kırmızı mum: { i, t, ratio, pos } (pos = kapanışın mum içindeki yeri, 0 dip 1 tepe) */
+function climaxIn(c, span) {
+  var best = null;
+  for (var i = 0; i < Math.min(span, c.length); i++) {
+    if (!(Number(c[i][4]) < Number(c[i][1]))) continue;
+    var r = volRatio(c, i);
+    if (r === null || (best && r <= best.ratio)) continue;
+    var h = Number(c[i][2]), l = Number(c[i][3]);
+    best = { i: i, t: Number(c[i][0]), ratio: r, pos: h > l ? (Number(c[i][4]) - l) / (h - l) : 0 };
+  }
+  return best;
+}
+/* Düşük hacimli test (Wyckoff): doruk mumundan sonra onay dilimindeki mumlarda dip ve ardından gelen tepki tepesi bulunur;
+   tepkiden sonra fiyat dibi kırmadan dibe yaklaşırsa (tepki boyunun %25'i içine) ve o mumun dakika başı cirosu doruğun
+   dakika başı cirosunun yarısından azsa "test". Dip kırılırsa dip yeni noktaya geçer, test yeniden aranır. */
+function testOf(c, clx, sub, tf, lt) {
+  if (!clx || !sub || !sub.length) return null;
+  var a = sub.filter(function(x) { return Number(x[0]) >= clx.t; }).slice().reverse();
+  if (a.length < 3) return null;
+  var lo = function(i) { return Number(a[i][3]); }, hi = function(i) { return Number(a[i][2]); };
+  var d = 0, i;
+  for (i = 1; i < a.length; i++) if (lo(i) < lo(d)) d = i;
+  var h = -1;
+  for (i = d + 1; i < a.length; i++) if (h < 0 || hi(i) > hi(h)) h = i;
+  if (h < 0 || !(hi(h) > lo(d))) return null;
+  var rate = Number(c[clx.i][6]) / knTfMs(tf), band = 0.25 * (hi(h) - lo(d));
+  for (i = h + 1; i < a.length; i++) {
+    if (lo(i) - lo(d) <= band && Number(a[i][6]) / knTfMs(lt) < 0.5 * rate) return { t: Number(a[i][0]) };
+  }
+  return null;
+}
+/* bıçağın başladığı an: üst üste düşüşte serinin ilk düşen mumunun açılışı, büyüklükte son mumun açılışı;
+   seri bozulduysa referans kırmızının açılışı */
+function knStart(c, mode) {
+  var n = knSpan(c, mode);
+  if (n > 0 && c[n - 1]) return Number(c[n - 1][0]);
+  var ref = knRef(c);
+  return ref ? Number(c[ref.i][0]) : null;
+}
+/* AP bıçaktan beri: Bybit açık pozisyon geçmişi (1 gün bıçakta 4 saatlik, diğerlerinde 1 saatlik). Saatte bir yenilenir. */
+var apBy = {};
+function loadAp(items) {
+  var hour = Math.floor(srvNow() / 3600000) * 3600000;
+  var due = items.filter(function(x) { var a = apBy[x.s]; return x.start && (!a || a.h !== hour || a.start !== x.start); });
+  return pool(due, PAR, function(x) {
+    var iv = x.tf === "D" ? "4h" : "1h";
+    return get("/v5/market/open-interest?category=linear&intervalTime=" + iv + "&limit=200&symbol=" + encodeURIComponent(x.s)).then(function(r) {
+      var l = r.list || [], cur = l.length ? Number(l[0].openInterest) : 0, base = 0;
+      for (var i = 0; i < l.length; i++) if (Number(l[i].timestamp) <= x.start) { base = Number(l[i].openInterest); break; }
+      apBy[x.s] = { h: hour, start: x.start, ch: cur > 0 && base > 0 ? cur / base - 1 : null };
+    }).catch(function() {});
+  });
+}
+function pct(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d) + "%"; }
+/* Dip satırı: hacim doruğu, kapanış konumu, test */
+function dipLine(c, mode, tf, sub, extraSpan) {
+  var span = Math.max(knSpan(c, mode), extraSpan || 0), clx = climaxIn(c, span);
+  if (!clx) return null;
+  var d = el("span", "row");
+  d.appendChild(el("span", clx.ratio >= CLX_MIN ? "kn" : "muted", "Hacim doruğu " + clx.ratio.toFixed(1) + "x · " + whenText(clx.t)));
+  d.appendChild(el("span", clx.pos >= 0.3 ? "dv" : "muted", "kapanış dibin %" + Math.round(clx.pos * 100) + " üstünde" + (clx.pos < 0.3 ? " (dibe yakın)" : "")));
+  var lt = KN_LEVELS[tf] && KN_LEVELS[tf].on, t = lt ? testOf(c, clx, sub, tf, lt) : null;
+  if (t) d.appendChild(el("span", "kn", "✓ Test " + whenText(t.t) + " (düşük hacim, dip kırılmadı)"));
+  return d;
+}
+/* Kaldıraç satırı: AP bıçaktan beri + funding (negatif funding vurgulu) */
+function levLine(symbol, x) {
+  var a = apBy[symbol], f = x && x.fundingRate !== undefined && x.fundingRate !== "" ? Number(x.fundingRate) : null, d = el("span", "row"), n = 0;
+  if (a && a.ch !== null) { d.appendChild(el("span", "dv", "AP bıçaktan beri " + (a.ch >= 0 ? "▲" : "▼") + "%" + Math.abs(a.ch * 100).toFixed(0))); n++; }
+  if (f !== null && isFinite(f)) { d.appendChild(el("span", f < 0 ? "kn" : "muted", "Funding " + pct(f, 4) + (f < 0 ? " (negatif)" : ""))); n++; }
+  return n ? d : null;
+}
+
+/* Günlük trend (21 Aralık, Elder'in büyük resim ekranı): son kapanmış günlük mum BOLL(12) orta bandının üstünde ve RSI(12) ≥ 50 ise ▲,
+   ikisi altındaysa ▼, farklıysa ↔. Sadece bilgi; listeyi süzmez. 15 dakikada bir ya da gün dönünce yenilenir. */
+var dailyBy = {};
+function loadDaily(symbols) {
+  var day = Math.floor(srvNow() / 86400000);
+  var due = symbols.filter(function(s) { var d = dailyBy[s]; return !d || d.d !== day || Date.now() - d.t > 15 * 60000; });
+  return pool(due, PAR, function(s) {
+    return get(klinePath(s, "D", 200)).then(function(r) {
+      var closed = closedOf(r.list || [], 86400000), rsi = lastRsi(closed);
+      dailyBy[s] = { trend: dailyTrend(closed, rsi), rsi: rsi, t: Date.now(), d: day };
+    }).catch(function() {});
+  });
+}
+function trendLine(symbol) {
+  var w = dailyBy[symbol];
+  if (!w) return null;
+  var d = el("span", "row"), tr = w.trend;
+  d.appendChild(el("span", tr === "up" ? "up" : tr === "down" ? "down" : "muted", tr === "up" ? "▲ yükseliş" : tr === "down" ? "▼ düşüş" : tr === "flat" ? "↔ yatay" : "veri az"));
+  d.appendChild(el("span", w.rsi === null ? "muted" : w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "dv", "Günlük RSI " + (w.rsi === null ? "—" : w.rsi.toFixed(1))));
+  return d;
+}
+/* kart başı etiketi: trend içinde bıçağın anlamı */
+function trendTag(symbol) {
+  var w = dailyBy[symbol];
+  if (!w || !w.trend) return null;
+  var t = el("div", "tags");
+  t.appendChild(w.trend === "up" ? el("span", "up", "▲ Trend içi geri çekilme")
+    : w.trend === "down" ? el("span", "down", "▼ Teslimiyet adayı (trend aşağı)") : el("span", "muted", "↔ Yatay trendde düşüş"));
+  return t;
+}
+
+/* ---- Kart ---- */
+/* dönüş gücü: önce en iyi rozetin rengi, sonra onay, ön onay, gözlem */
+function rankOf(symbol) {
+  var k = knifeBy[symbol];
+  if (!k || !knRef(k.closed)) return [0, 0, 0, 0];
+  var v = knifeLevels(k.closed, k.lows, k.tf), show = function(x) { return x >= 0.05 ? x : 0; };
+  return [Math.max(knTier("on", v.on), knTier("pre", v.pre), knTier("obs", v.obs)), show(v.on), show(v.pre), show(v.obs)];
+}
+function rankCmp(a, b) { var x = rankOf(a), y = rankOf(b); for (var i = 0; i < 4; i++) if (y[i] !== x[i]) return y[i] - x[i]; return 0; }
+function knifeLine(item) {
+  var k = knifeBy[item.s];
+  if (!k) return el("span", "muted", "veri bekleniyor");
+  var t = knifeCalcLoose(k.closed, k.tf, item.mode), ref = knRef(k.closed), lv = knifeLevels(k.closed, k.lows, k.tf);
+  var refTxt = ref && ref.i > 0 ? " · ↩ " + whenText(Number(k.closed[ref.i][0])) + " kırmızısına göre" : "";
+  if (t) return knifeBox(t + refTxt, lv, k.tf);
+  if (ref) return knifeBox("🔪 " + tfName(k.tf) + " · seri bozuldu" + refTxt, lv, k.tf);
+  return el("span", "muted", "🔪 " + tfName(k.tf) + " · seri bozuldu · son " + KN_REF_BACK + " mumda referans kırmızı yok");
+}
+function volSpan(symbol, x) {
+  x = x || tickers[symbol];
+  if (!x) return null;
+  return el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue) + interestText(symbol));
+}
+function cardTop(symbol, extra) {
+  var x = tickers[symbol], top = el("div", "line");
+  top.appendChild(symbolTitle(symbol));
+  if (x) {
+    var p = Number(x.price24hPcnt) * 100;
+    top.appendChild(el("span", "", x.lastPrice));
+    top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
+  }
+  if (extra) top.appendChild(extra);
+  return top;
+}
+function renderList() {
+  paintTab();
+  $("lo").textContent = "";
+  if (!list.length) { $("ls").textContent = "Liste boş. Tarama'da Filtrele'ye bas; bulunan coinler buraya eklenir."; return; }
+  list.slice().sort(function(a, b) { return rankCmp(a.s, b.s) || list.indexOf(a) - list.indexOf(b); }).forEach(function(item) {
+    var d = el("div", "r"), del = el("button", "", "✕");
+    del.type = "button";
+    del.setAttribute("aria-label", item.s + " listeden çıkar");
+    del.addEventListener("click", function() { removeList(item.s); renderList(); });
+    d.appendChild(cardTop(item.s, del));
+    var tg = trendTag(item.s);
+    if (tg) d.appendChild(tg);
+    var k = knifeBy[item.s];
+    d.appendChild(kvs(
+      sec("Trend", trendLine(item.s)),
+      sec("Bıçak", knifeLine(item)),
+      sec("Dip", k ? dipLine(k.closed, item.mode, k.tf, k.lows.on, KN_REF_BACK) : null),
+      sec("Kaldıraç", levLine(item.s, tickers[item.s])),
+      sec("Hacim", volSpan(item.s)),
+      sec("Eklendi", el("span", "muted", whenText(item.t) + " · " + tfName(item.tf) + " · " + (item.mode === "run" ? "üst üste düşüş" : "mum büyüklüğü")))));
+    $("lo").appendChild(d);
+  });
+}
+
+/* ---- Liste kontrolü ---- */
+var busy = false;
+function listCheck() {
+  if (busy) return;
+  if (!list.length) { renderList(); return; }
+  busy = true; $("lgo").disabled = true;
+  $("ls").textContent = "Kontrol ediliyor...";
+  var tickErr = false, items = list.slice();
+  coinSet().catch(function() {}).then(function() { return loadTickers().catch(function() { tickErr = true; }); }).then(function() {
+    var syms = items.map(function(x) { return x.s; });
+    return Promise.all([loadKnife(items), loadInterest(syms).catch(function() {}), loadDaily(syms)]);
+  }).then(function(r) {
+    return loadAp(items.map(function(x) { var k = knifeBy[x.s]; return { s: x.s, tf: x.tf, start: k ? knStart(k.closed, x.mode) : null }; })).then(function() { return r; });
+  }).then(function(r) {
+    renderList();
+    $("ls").textContent = list.length + " coin · " + now() + (tickErr ? " · fiyatlar alınamadı" : "") + (r[0] ? " · " + r[0] + " coinde veri alınamadı" : "");
+  }).catch(function(e) {
+    $("ls").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
+  }).then(function() { busy = false; $("lgo").disabled = false; });
+}
+$("lgo").addEventListener("click", listCheck);
+
+/* ---- Tarama ---- */
+var failed = 0, failList = [], noClx = 0;
+function scan(l, title, fn) {
+  var done = 0;
+  return pool(l, PAR, function(x) {
+    return Promise.resolve().then(function() { return fn(x); }).catch(function(e) {
+      failed++;
+      if (failList.length < 3) failList.push(x.symbol + ": " + (e && e.message ? e.message : e));
+      return false;
+    }).then(function(ok) { $("s").textContent = title + " " + (++done) + "/" + l.length; return ok; });
+  }).then(function(res) { return l.filter(function(x, i) { return res[i]; }); });
+}
+function resultCard(x) {
+  var p = Number(x.price24hPcnt) * 100, v = spread(x), d = el("div", "r"), top = el("div", "line");
+  top.appendChild(symbolTitle(x.symbol));
+  top.appendChild(el("span", "", x.lastPrice));
+  top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
+  d.appendChild(top);
+  var tg = trendTag(x.symbol);
+  if (tg) d.appendChild(tg);
+  d.appendChild(kvs(
+    sec("Trend", trendLine(x.symbol)),
+    sec("Bıçak", knifeBox(x.knife, x.knRev, x.knTf)),
+    sec("Dip", dipLine(x.knClosed, x.knMode, x.knTf, x.knOn)),
+    sec("Kaldıraç", levLine(x.symbol, x)),
+    sec("Hacim", el("span", "sm", "24s " + mil(x.turnover24h) + " · ↔ " + (v === null ? "-" : v.toFixed(3) + "%") + " · AP " + mil(x.openInterestValue) + interestText(x.symbol)))));
+  return d;
+}
+$("go").addEventListener("click", function() {
+  save();
+  failed = 0; failList = []; noClx = 0;
+  $("go").disabled = true;
+  $("s").textContent = "Yükleniyor...";
+  $("o").textContent = "";
+  var tf = $("kntf").value, mode = $("knmode").value, tfMs = knTfMs(tf), log = [];
+  Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
+    var coins = res[0];
+    var l = (res[1].list || []).filter(function(x) { return coins[x.symbol] && /USDT$/.test(x.symbol); });
+    l.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
+    log.push(String(l.length));
+    if ($("on_vol").checked) { var m = num("min", 10) * 1e6; l = l.filter(function(x) { return Number(x.turnover24h) >= m; }); log.push("Hacim " + l.length); }
+    if ($("on_sp").checked) { var ms = num("sp", 0.1); l = l.filter(function(x) { var v = spread(x); return v !== null && v <= ms + 1e-9; }); log.push("Spread " + l.length); }
+    if ($("on_oi").checked) { var mo = num("oi", 2) * 1e6; l = l.filter(function(x) { return Number(x.openInterestValue) >= mo; }); log.push("AP " + l.length); }
+    return scan(l, "Düşen bıçak aranıyor", function(x) {
+      return get(klinePath(x.symbol, tf, 50)).then(function(r) {
+        var closed = closedOf(r.list || [], tfMs), t = knifeCalc(closed, tf, mode);
+        if (!t) return false;
+        /* 21 Aralık: hacim doruğu şartı — serideki en az bir kırmızı mum önceki 20 mumun ortalama cirosunun 3 katı ve üstü */
+        var clx = climaxIn(closed, knSpan(closed, mode));
+        if (!clx || clx.ratio < CLX_MIN) { noClx++; return false; }
+        return Promise.all(KN_LV_ORDER.map(function(lv) {
+          var lt = KN_LEVELS[tf][lv];
+          return get(klinePath(x.symbol, lt, knLvLimit(tf, lt))).then(function(lr) { return closedOf(lr.list || [], knTfMs(lt)); }, function() { return null; });
+        })).then(function(ls) {
+          x.knife = t; x.knRev = knifeLevels(closed, { obs: ls[0], pre: ls[1], on: ls[2] }, tf); x.knTf = tf; x.knMode = mode;
+          x.knClosed = closed; x.knOn = ls[2]; x.knStart = knStart(closed, mode); return true;
+        });
+      });
+    });
+  }).then(function(found) {
+    log.push("Bıçak " + found.length + (noClx ? " (" + noClx + " coin hacim doruğu yok)" : ""));
+    if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
+    var added = 0;
+    found.forEach(function(x) { tickers[x.symbol] = x; if (addList(x.symbol, tf, mode)) added++; });
+    $("s").textContent = log.join(" → ") + "\n🕒 " + now() + (added ? " · " + added + " coin Liste'ye eklendi" : "");
+    paintTab();
+    return Promise.all([loadInterest(found.map(function(x) { return x.symbol; })).catch(function() {}),
+      loadAp(found.map(function(x) { return { s: x.symbol, tf: tf, start: x.knStart }; })),
+      loadDaily(found.map(function(x) { return x.symbol; }))]).then(function() {
+      found.forEach(function(x) { $("o").appendChild(resultCard(x)); });
+      if (!found.length) $("o").appendChild(el("div", "sm", "Şu an düşen bıçak yok."));
+    });
+  }).catch(function(e) {
+    $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
+  }).then(function() { $("go").disabled = false; });
+});
+
+
+/* ---- Geriye dönük test (21 Aralık) ----
+   Ön elemeden geçen coinlerde son 3 ayın kapanmış mumlarında, şimdiki ayarlarla (dilim, ölçü, eşik, hacim doruğu 3x)
+   bıçak sinyalleri bulunur. Her seri bir kez sayılır (bıçak ilk kez oluştuğu mumun kapanışı = sinyal).
+   Girişler: hemen (sinyal mumunun kapanışı) ya da 24 saat içinde Onay dilimindeki ilk tetik (Onay ≥ 0.38 / ≥ 0.62 / ✓ Test).
+   Her girişten sonra: 24s ve 72s getiri, 72s içindeki en derin düşüş, dip tuttu mu (72s içinde girişteki dibin altına inilmedi).
+   Sadece bilgi; işlem maliyeti dahil değil. Bugünkü ön eleme listesi kullanıldığı için geçmişte kaybolan coinler yok (hayatta kalma yanlılığı). */
+var TEST_KEY = "bk_test_v1", TEST_DAYS = 90, H24 = 86400000, H72 = 3 * 86400000;
+/* aralık çekme: Bybit en fazla 1000 mum verir, end ile geriye doğru sayfalanır. Sonuç eskiden yeniye. */
+function getRange(symbol, interval, start, end) {
+  var out = [], seen = {};
+  function page(e) {
+    return get("/v5/market/kline?category=linear&interval=" + interval + "&limit=1000&end=" + e + "&symbol=" + encodeURIComponent(symbol)).then(function(r) {
+      var l = r.list || [];
+      if (!l.length) return;
+      var oldest = Infinity;
+      l.forEach(function(c) { var t = Number(c[0]); if (!seen[t]) { seen[t] = true; out.push(c); } oldest = Math.min(oldest, t); });
+      if (oldest > start && l.length >= 1000) return page(oldest - 1);
+    });
+  }
+  return page(end).then(function() { return out.sort(function(a, b) { return Number(a[0]) - Number(b[0]); }); });
+}
+/* girişten sonrası: S eskiden yeniye alt dilim mumları, ms süresi; entry: { t, px, dip } */
+function outcome(S, ms, e) {
+  var r24 = null, r72 = null, lo = Infinity;
+  for (var i = 0; i < S.length; i++) {
+    var o = Number(S[i][0]), cl = o + ms;
+    if (o < e.t) continue;
+    if (cl > e.t + H72) break;
+    lo = Math.min(lo, Number(S[i][3]));
+    if (cl <= e.t + H24) r24 = Number(S[i][4]) / e.px - 1;
+    r72 = Number(S[i][4]) / e.px - 1;
+  }
+  if (r24 === null || r72 === null || !isFinite(lo)) return null;
+  return { r24: r24, r72: r72, dd: lo / e.px - 1, held: lo >= e.dip };
+}
+function testCoin(symbol, tf, mode, now) {
+  var tfMs = knTfMs(tf), lt = KN_LEVELS[tf].on, ltMs = knTfMs(lt), from = now - TEST_DAYS * H24;
+  var warm = 60 * tfMs;
+  return Promise.all([
+    getRange(symbol, tf, from - warm, now), getRange(symbol, lt, from - 7 * tfMs, now), get(klinePath(symbol, "D", 200)).catch(function() { return null; })
+  ]).then(function(res) {
+    var A = res[0].filter(function(c) { return Number(c[0]) + tfMs <= now; }), S = res[1].filter(function(c) { return Number(c[0]) + ltMs <= now; });
+    var D = res[2] ? (res[2].list || []).slice().sort(function(a, b) { return Number(a[0]) - Number(b[0]); }) : [];
+    var sigs = [], prev = false;
+    for (var t = 40; t < A.length; t++) {
+      var c = A.slice(0, t + 1).reverse(), on = !!knifeCalc(c, tf, mode);
+      var clx = on ? climaxIn(c, knSpan(c, mode)) : null;
+      on = on && !!clx && clx.ratio >= CLX_MIN;
+      var T0 = Number(A[t][0]) + tfMs;
+      if (on && !prev && T0 >= from && T0 + H72 + H24 <= now) {
+        /* günlük trend sinyal anında: o ana kadar kapanmış günlük mumlar */
+        var dc = D.filter(function(x) { return Number(x[0]) + H24 <= T0; }).reverse();
+        var trend = dc.length ? dailyTrend(dc, lastRsi(dc)) : null;
+        var dip = Infinity;
+        for (var j = 0; j < Math.max(knSpan(c, mode), 1); j++) dip = Math.min(dip, Number(c[j][3]));
+        var sig = { s: symbol, T0: T0, trend: trend, hemen: outcome(S, ltMs, { t: T0, px: Number(c[0][4]), dip: dip }) };
+        /* bekleyerek giriş: 24 saat içinde Onay dilimindeki ilk tetik */
+        var ref = knRef(c);
+        if (ref) {
+          var top = Number(c[ref.i][1]), rf = Number(c[ref.i][0]), minL = Number(c[ref.i][3]), clx2 = climaxIn(c, Math.max(knSpan(c, mode), KN_REF_BACK));
+          var seen = [], got = {};
+          for (var k = 0; k < S.length; k++) {
+            var o = Number(S[k][0]), cl = o + ltMs;
+            if (o < rf) continue;
+            minL = Math.min(minL, Number(S[k][3]));
+            seen.push(S[k]);
+            if (cl <= T0) continue;
+            if (cl > T0 + H24) break;
+            var px = Number(S[k][4]), rise = top > minL && px > minL ? (px - minL) / (top - minL) : 0;
+            var mk = function(name) { if (!got[name]) got[name] = outcome(S, ltMs, { t: cl, px: px, dip: minL }) || "yok"; };
+            if (rise >= 0.382) mk("o38");
+            if (rise >= 0.618) mk("o62");
+            if (!got.test && clx2 && testOf(c, clx2, seen.slice().reverse(), tf, lt)) mk("test");
+          }
+          sig.o38 = got.o38 || null; sig.o62 = got.o62 || null; sig.test = got.test || null;
+          ["o38", "o62", "test"].forEach(function(n) { if (sig[n] === "yok") sig[n] = null; });
+        }
+        sigs.push(sig);
+      }
+      prev = on;
+    }
+    return sigs;
+  });
+}
+function statRow(name, list, total) {
+  var a = list.filter(Boolean), n = a.length;
+  var pc = function(v) { return (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + "%"; };
+  if (!n) return { name: name, n: 0, total: total };
+  var r24 = a.map(function(x) { return x.r24; }), r72 = a.map(function(x) { return x.r72; });
+  var mean = function(v) { return v.reduce(function(s, x) { return s + x; }, 0) / v.length; };
+  var up = function(v) { return v.filter(function(x) { return x > 0; }).length / v.length; };
+  return { name: name, n: n, total: total,
+    r24: pc(mean(r24)) + " / " + pc(median(r24)) + " · ↑%" + Math.round(up(r24) * 100),
+    r72: pc(mean(r72)) + " / " + pc(median(r72)) + " · ↑%" + Math.round(up(r72) * 100),
+    dd: pc(mean(a.map(function(x) { return x.dd; }))),
+    held: "%" + Math.round(a.filter(function(x) { return x.held; }).length / n * 100) };
+}
+function testReport(sigs) {
+  var all = sigs.length, by = function(f) { return sigs.filter(f); };
+  return [
+    statRow("Hemen · tümü", sigs.map(function(x) { return x.hemen; }), all),
+    statRow("Hemen · trend ▲", by(function(x) { return x.trend === "up"; }).map(function(x) { return x.hemen; }), by(function(x) { return x.trend === "up"; }).length),
+    statRow("Hemen · trend ▼", by(function(x) { return x.trend === "down"; }).map(function(x) { return x.hemen; }), by(function(x) { return x.trend === "down"; }).length),
+    statRow("Hemen · trend ↔", by(function(x) { return x.trend !== "up" && x.trend !== "down"; }).map(function(x) { return x.hemen; }), by(function(x) { return x.trend !== "up" && x.trend !== "down"; }).length),
+    statRow("Bekle · Onay ≥0.38", sigs.map(function(x) { return x.o38; }), all),
+    statRow("Bekle · Onay ≥0.62", sigs.map(function(x) { return x.o62; }), all),
+    statRow("Bekle · ✓ Test", sigs.map(function(x) { return x.test; }), all)
+  ];
+}
+function renderTest(res) {
+  $("to").textContent = "";
+  if (!res) { $("ts").textContent = "Henüz test yapılmadı. ▶ Testi başlat'a bas (birkaç dakika sürer)."; return; }
+  $("ts").textContent = res.info;
+  res.rows.forEach(function(r) {
+    var d = el("div", "r");
+    var top = el("div", "line");
+    top.appendChild(el("b", "", r.name));
+    top.appendChild(el("span", "muted", r.n + (r.name.indexOf("Bekle") === 0 ? "/" + r.total + " tetiklendi" : " işlem")));
+    d.appendChild(top);
+    if (r.n) d.appendChild(kvs(
+      sec("24s", el("span", "dv", r.r24)),
+      sec("72s", el("span", "dv", r.r72)),
+      sec("En derin", el("span", "dv", r.dd + " (72s içinde, ortalama)")),
+      sec("Dip tuttu", el("span", "dv", r.held + " (72s içinde dip kırılmadı)"))));
+    $("to").appendChild(d);
+  });
+  $("to").appendChild(el("div", "sm", "Getiri: ortalama / medyan · ↑% = yükselen işlem oranı. İşlem maliyeti (giriş+çıkış ~%0.11) dahil değil. Bekle satırları: sinyalden sonraki 24 saat içinde tetik gelmezse işlem yok sayılır; çıkışlar tetik anından itibaren 24s / 72s. Bugünkü ön eleme listesiyle yapıldı: geçmişte listeden düşen coinler yok."));
+}
+var testBusy = false;
+function runTest() {
+  if (testBusy) return;
+  testBusy = true; $("tgo").disabled = true; save();
+  var tf = $("kntf").value, mode = $("knmode").value, nowT = srvNow(), done = 0, errs = 0;
+  $("ts").textContent = "Coin listesi yükleniyor...";
+  Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
+    var coins = res[0], l = (res[1].list || []).filter(function(x) { return coins[x.symbol] && /USDT$/.test(x.symbol); });
+    if ($("on_vol").checked) { var m = num("min", 10) * 1e6; l = l.filter(function(x) { return Number(x.turnover24h) >= m; }); }
+    if ($("on_sp").checked) { var ms = num("sp", 0.1); l = l.filter(function(x) { var v = spread(x); return v !== null && v <= ms + 1e-9; }); }
+    if ($("on_oi").checked) { var mo = num("oi", 2) * 1e6; l = l.filter(function(x) { return Number(x.openInterestValue) >= mo; }); }
+    return pool(l, 4, function(x) {
+      return testCoin(x.symbol, tf, mode, nowT).catch(function() { errs++; return []; }).then(function(s) {
+        $("ts").textContent = "Test ediliyor " + (++done) + "/" + l.length + " coin..."; return s;
+      });
+    }).then(function(all) {
+      var sigs = [].concat.apply([], all);
+      var info = "Son " + TEST_DAYS + " gün · " + l.length + " coin · " + tfName(tf) + " · " + (mode === "run" ? knRunNeed() + " kapanış" : knSizeNeed() + "x") + " · hacim doruğu " + CLX_MIN + "x · " + sigs.length + " sinyal · " + now() + (errs ? " · " + errs + " coinde veri alınamadı" : "");
+      var out = { info: info, rows: testReport(sigs) };
+      store(TEST_KEY, out);
+      renderTest(out);
+    });
+  }).catch(function(e) {
+    $("ts").textContent = "Test başarısız. " + (e && e.message ? e.message : e);
+  }).then(function() { testBusy = false; $("tgo").disabled = false; });
+}
+
+/* ---- Sayfalar ---- */
+function showPage(name) {
+  $("page_scan").hidden = name !== "scan"; $("page_list").hidden = name !== "list"; $("page_test").hidden = name !== "test";
+  $("go").hidden = name !== "scan"; $("lgo").hidden = name !== "list"; $("tgo").hidden = name !== "test";
+  $("tab_scan").classList.toggle("sel", name === "scan"); $("tab_list").classList.toggle("sel", name === "list"); $("tab_test").classList.toggle("sel", name === "test");
+  window.scrollTo(0, 0);
+  if (name === "list") { renderList(); listCheck(); }
+  if (name === "test") renderTest(restore(TEST_KEY, null));
+}
+$("tab_scan").addEventListener("click", function() { showPage("scan"); });
+$("tab_list").addEventListener("click", function() { showPage("list"); });
+$("tab_test").addEventListener("click", function() { showPage("test"); });
+$("tgo").addEventListener("click", runTest);
+
+/* ---- Başlangıç ---- */
+load();
+fixLimits();
+paint();
+paintTab();
+$("s").textContent = "Hazır — Filtrele butonuna bas.";
+document.addEventListener("change", function() { fixLimits(); paint(); save(); });
+</script>
+</body>
+</html>
