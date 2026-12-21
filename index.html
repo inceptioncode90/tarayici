@@ -31,9 +31,9 @@ summary b{white-space:nowrap}
 .check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-#go,#mgo,#tgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
-#go:disabled,#mgo:disabled,#tgo:disabled{opacity:.6}
-#s,#ms,#ts{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+#go,#mgo{display:block;max-width:544px;margin:0 auto;height:44px;background:#2a8;color:#fff;border:0;font-size:17px;font-weight:600}
+#go:disabled,#mgo:disabled{opacity:.6}
+#s,#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
 
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
@@ -81,10 +81,10 @@ summary b{white-space:nowrap}
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
-<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Hareket (0)</button><button id="tab_mom" type="button">Momentum (0)</button></div>
+<div class="tabs"><button id="tab_scan" type="button" class="sel">Tarama</button><button id="tab_move" type="button">Kontrol (0)</button></div>
 
 <div id="page_scan">
-<details class="set" id="settings"><summary>⚙ Ayarlar (dokun: aç / kapat)</summary>
+<details class="set" id="settings"><summary>⚙ Ayarlar</summary>
 <h2>Ön eleme</h2>
 <div class="card"><input type="checkbox" class="on" id="on_vol" aria-label="Hacim" checked>
 <details><summary><b>Hacim</b><span class="hint" id="h_vol"></span></summary><div class="body"><label>Min. 24s hacim (M$)<input id="min" type="number" inputmode="decimal" value="10"></label></div></details></div>
@@ -96,52 +96,43 @@ summary b{white-space:nowrap}
 <div class="card"><input type="checkbox" class="on" id="on_vp" aria-label="Hacim patlaması" checked>
 <details><summary><b>Hacim patlaması</b><span class="hint" id="h_vp"></span></summary><div class="body">
 <label>⏱ Dilim<select id="voltf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="15">15 dk</option><option value="60">1 saat</option><option value="240">4 saat</option></select></label>
-<label>Min. kat (x) (en az 1)<input id="volMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5"></label>
-<label>Ort. mum (5–100)<input id="volLen" data-min="5" data-max="100" data-int="1" type="number" inputmode="numeric" value="20"></label>
-<label>Takip barajı (x) (en az 1)<input id="volHold" data-min="1" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
+<label>Min. kat (x)<input id="volMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5"></label>
+<label>Ort. mum<input id="volLen" data-min="5" data-max="100" data-int="1" type="number" inputmode="numeric" value="20"></label>
+<label>Takip barajı (x)<input id="volHold" data-min="1" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
 </div></details></div>
 <div class="card"><input type="checkbox" class="on" id="on_sq" aria-label="Daralma">
 <details><summary><b>Daralma</b><span class="hint" id="h_sq"></span></summary><div class="body"><label>⏱ Daralma dilimi<select id="sqtf"><option value="1">1 dk</option><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
-<label>Bollinger mum (5–50)<input id="sqLen" data-min="5" data-max="50" data-int="1" type="number" inputmode="numeric" value="12"></label>
-<label>Sapma (1–4)<input id="sqK" data-min="1" data-max="4" type="number" inputmode="decimal" value="2" step="0.1"></label>
-<label>Geriye bakış mum (20–200)<input id="sqN" data-min="20" data-max="200" data-int="1" type="number" inputmode="numeric" value="60"></label>
-<label>Pencere mum (1–20)<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
-<label>Bekleme mum (1–100)<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label>
-<div class="sm" id="sqInfo" style="grid-column:1/-1;font-size:12px;color:#9ab"></div></div></details></div>
-<h2>Uyumsuzluk</h2>
-<div class="box">
+<label>Bollinger mum<input id="sqLen" data-min="5" data-max="50" data-int="1" type="number" inputmode="numeric" value="12"></label>
+<label>Sapma<input id="sqK" data-min="1" data-max="4" type="number" inputmode="decimal" value="2" step="0.1"></label>
+<label>Geriye bakış mum<input id="sqN" data-min="20" data-max="200" data-int="1" type="number" inputmode="numeric" value="60"></label>
+<label>Pencere mum<input id="sqWin" data-min="1" data-max="20" data-int="1" type="number" inputmode="numeric" value="7"></label>
+<label>Bekleme mum<input id="sqWait" data-min="1" data-max="100" data-int="1" type="number" inputmode="numeric" value="16"></label></div></details></div>
+<h2>Kontrol sayfası</h2>
+<div class="card"><input type="checkbox" class="on" id="on_dv" aria-label="Uyumsuzluk" checked>
+<details><summary><b>Uyumsuzluk</b><span class="hint" id="h_dv"></span></summary><div class="body">
 <label>⏱ Uyumsuzluk dilimi<select id="tdvtf"><option value="3">3 dk</option><option value="5">5 dk</option><option value="15">15 dk</option><option value="30">30 dk</option><option value="60" selected>1 saat</option><option value="240">4 saat</option></select></label>
 <label>⇄ Uyumsuzluk<select id="tdvway"><option value="both" selected>İkisi de</option><option value="bull">Pozitif (dip)</option><option value="bear">Negatif (tepe)</option></select></label>
-<label>⇄ Max. mum yaşı (en fazla 50)<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
+<label>⇄ Max. mum yaşı<input id="tda" data-min="0" data-max="50" data-int="1" type="number" inputmode="numeric" value="10"></label>
 <label class="check"><input id="tmfiOn" type="checkbox"> MFI onayı</label>
-</div>
+</div></details></div>
 </details>
-<div id="s">JS yükleniyor...</div>
+<div id="s"></div>
 <div class="chips" id="tierf"><button type="button" class="c-all" data-t="">Tümü</button><button type="button" class="c-amiral" data-t="amiral">Amiral</button><button type="button" class="c-elit" data-t="elit">Elit</button><button type="button" class="c-orta" data-t="orta">Orta</button><button type="button" class="c-sig" data-t="sig">Sığ</button></div>
-<div id="tierEmpty" class="sm" hidden style="margin:6px 2px;font-size:12px;color:#9ab">Seçili katmanda coin yok.</div>
 <div id="o"></div>
 </div>
 
 <div id="page_move" hidden>
-<div class="box">
-<div id="mset" class="sm" style="grid-column:1/-1"></div>
-<details class="rules" style="grid-column:1/-1"><summary>ℹ Hareket kuralları (dokun: aç / kapat)</summary><div class="sm" style="font-size:12px;color:#9ab;margin-top:6px">Üstteki ayarlar (Tarama &gt; Hacim patlaması) Logları sıfırla ve yeni eklenen coinler için geçerlidir; listedeki coinler eklendikleri andaki kendi ayarlarıyla takip edilir.<br>Patlama bozulana kadar takip edilir; bozulunca yeni patlama kendiliğinden aranır.<br>Taramada bulunan patlamalar buraya kendiliğinden eklenir.<br>Patlaması bozulup 1 saattir yeni patlama gelmeyen (patlaması hiç yoksa eklenip 1 saat geçen) coin listeden çıkar.<br>Patlama kapalı taramada daralmadan gelen coin, Daralma kartındaki bekleme süresi boyunca patlama bekler; patlamazsa çıkar.</div></details>
+<div id="mset" class="sm" style="margin:2px 2px 6px"></div>
+<details class="set" id="mtools"><summary>↺ Sıfırla / Sil</summary>
+<div class="body" style="padding:0">
 <button id="mreset" type="button">↺ Logları sıfırla</button>
 <button id="mclear" type="button">🗑 Listeyi sil</button>
-</div>
+</div></details>
 <div id="ms"></div>
 <div id="mo"></div>
 </div>
 
-<div id="page_mom" hidden>
-<div class="box">
-<button id="tclear" type="button" style="grid-column:1/-1">🗑 Uyumsuzluk geçmişini sil</button>
-</div>
-<div id="ts"></div>
-<div id="to"></div>
-</div>
-
-<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button><button id="tgo" type="button" hidden>⟳ Kontrol et</button></div>
+<div class="bar"><button id="go" type="button">🔍 Filtrele</button><button id="mgo" type="button" hidden>⟳ Kontrol et</button></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -156,7 +147,7 @@ var $ = function(id) { return document.getElementById(id); };
 /* ---- Yardımcılar ---- */
 /* Hata yazısı sadece o an açık olan ekranın durum satırına yazılır. */
 function showError(msg) {
-  var id = !$("page_move").hidden ? "ms" : !$("page_mom").hidden ? "ts" : "s";
+  var id = !$("page_move").hidden ? "ms" : "s";
   $(id).textContent = msg;
 }
 window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
@@ -275,7 +266,7 @@ function get(path, attempt) {
 var coinCache = null, coinTime = 0;
 /* ---- Katman etiketi (sadece bilgi, filtrelemez) ----
    Amiral: BTC, ETH · Elit: 75x+ · Orta: 50x · Sığ: 50x'ten küçük (Bybit maks. kaldıracı). İnovasyon Bölgesi ayrıca işaretlenir.
-   Coin listesi her yüklendiğinde telefonda saklanır; Hareket/Momentum da bunu kullanır. */
+   Coin listesi her yüklendiğinde telefonda saklanır; Kontrol de bunu kullanır. */
 var TIER_KEY = "katman_v1", tiers = restore(TIER_KEY, {});
 if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
 function tierOf(symbol) {
@@ -473,7 +464,7 @@ function divergence(k, bull, maxAge, useMfi) {
   return null;
 }
 
-/* uyumsuzluk satırı (Momentum kartı): yön, yaş, dilim; sadece bilgi */
+/* uyumsuzluk satırı (Kontrol kartı): yön, yaş, dilim; sadece bilgi */
 function divLine(symbol) {
   var h = hitsBy[symbol];
   return el("span", h.cls === "down" && !h.times ? "down" : "dv", h.text + " · " + tfName(h.tf));
@@ -552,7 +543,7 @@ function lastRsi(raw) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "tdvtf", "tdvway", "tda", "tmfiOn"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_vp", "min", "sp", "oi", "voltf", "volMult", "volLen", "volHold", "on_sq", "sqtf", "sqLen", "sqK", "sqN", "sqWin", "sqWait", "on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"];
 
 function hints() {
   readSq();
@@ -562,16 +553,9 @@ function hints() {
     sp: "<= %" + $("sp").value,
     oi: ">= " + $("oi").value + "M $",
     vp: tf.options[tf.selectedIndex].text + " · " + $("volMult").value + "x+ · takip " + holdMult() + "x",
+    dv: tfName($("tdvtf").value) + " · " + ({ both: "iki yön", bull: "pozitif", bear: "negatif" })[$("tdvway").value] + " · " + clamp(Math.round(num("tda", 10)), 0, 50) + " mum" + ($("tmfiOn").checked ? " · MFI" : ""),
     sq: tfName($("sqtf").value) + " · BB " + BB_LEN + "/" + BB_K + " · " + SQ_N + " mum · " + SQ_WIN + " pencere" + (!$("on_vp").checked ? " · bekleme " + SQ_WAIT : "")
   };
-  var sqTf = tfName($("sqtf").value);
-  $("sqInfo").textContent = "Bollinger " + BB_LEN + " mum · " + BB_K + " sapma. "
-    + ($("on_vp").checked
-      ? sqTf + " mumlarda, patlamanın olduğu mumdan önceki " + SQ_WIN + " mum içinde bant, son " + SQ_N
-        + " mumun en dar seviyesine inmiş olmalı. Sadece patlamadan önce kapanmış mumlar hesaba girer (açık mum ve patlama mumu girmez). Tik açıkken sadece daralmadan çıkan patlamalar listelenir."
-      : "Hacim patlaması kapalı: " + sqTf + " mumlarda, son " + SQ_WIN + " kapanmış mum içinde bant, son " + SQ_N
-        + " mumun en dar seviyesine inmiş olmalı (açık mum girmez). Geçen coinler Hareket'e eklenir ve " + SQ_WAIT + " mum (" + sqTf + ") patlama bekler; bu sürede patlarsa normal takibe geçer, patlamazsa listeden çıkar. Bekleme mumu sadece patlama kapalıyken kullanılır.")
-    + " Kartta: Genişlik = en dar anda bant fiyatın yüzde kaçı; (ort. %X) = en dar genişlik son " + SQ_N + " mumun ortalamasının yüzde kaçı (küçükse sıkışma sert); N mum sıkışık = bant en dar seviyenin en fazla %20 üstünde kaç mum kaldı.";
   Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
 }
 /* Hareket ekranının kullandığı ayarlar (Tarama > Hacim patlaması kartından). */
@@ -768,7 +752,6 @@ function applyTierFilter() {
     c.classList.toggle("off", off);
     if (!off) shown++;
   });
-  $("tierEmpty").hidden = !(cards.length && !shown);
 }
 $("tierf").addEventListener("click", function(e) {
   var b = e.target.closest("button");
@@ -811,7 +794,7 @@ $("go").addEventListener("click", function() {
       addWatch(x.symbol, rec);
       if (!was && watch.indexOf(x.symbol) >= 0) added++;
     });
-    if (added) $("s").textContent += " · " + added + " coin Hareket'e eklendi";
+    if (added) $("s").textContent += " · " + added + " coin Kontrol'e eklendi";
     /* 21 Aralık: sonuç coinlerinde İlgi ve AP değişimi de (Hacim satırı); alınamazsa kartlar yine çizilir */
     return loadInterest(list.map(function(x) { return x.symbol; })).catch(function() {}).then(function() {
       /* sonuçlar: İlgi, eşitse patlama mumunun boyu (eşitse patlama katı sırası korunur) */
@@ -827,10 +810,8 @@ $("go").addEventListener("click", function() {
   });
 });
 
-/* ---- Hareket ve Momentum sayfaları (basamaklı) ----
-   Taramada ☆ Hareket'e basılan coin Hareket listesine (watch) gider, patlaması orada takip edilir.
-   Momentum ekranı da aynı listeyi (watch) kullanır: Hareket'teki her coinde uyumsuzluk ve
-   günlük trend / RSI orada bakılır. Coin Hareket listesinde de kalır. */
+/* ---- Kontrol sayfası ----
+   Taramada bulunan coin Kontrol listesine (watch) gider: patlama takibi, günlük trend ve (tik açıksa) uyumsuzluk aynı kartta. */
 var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
 /* Her ekranın kendi kilidi ve sayacı var: biri çalışırken diğerini etkilemez. */
@@ -889,13 +870,12 @@ function setSqWait(symbol) {
 function paintStar(b) {
   var s = b.dataset.symbol, on = watch.indexOf(s) >= 0;
   var newer = on && b.dataset.start && (!spikeBy[s] || Number(b.dataset.start) > spikeBy[s].start);
-  b.textContent = !on ? "☆ Hareket" : newer ? "↻ Patlamayı güncelle" : "★ Harekette";
+  b.textContent = !on ? "☆ Kontrol" : newer ? "↻ Patlamayı güncelle" : "★ Kontrolde";
   b.classList.toggle("sel", on && !newer);
 }
 function paintStars() {
   document.querySelectorAll(".star").forEach(paintStar);
-  $("tab_move").textContent = "Hareket (" + watch.length + ")";
-  $("tab_mom").textContent = "Momentum (" + watch.length + ")";
+  $("tab_move").textContent = "Kontrol (" + watch.length + ")";
 }
 function addWatch(symbol, spike, m) {
   var fresh = spike ? JSON.parse(JSON.stringify(spike)) : null;
@@ -1022,19 +1002,28 @@ function waitLine(prefix, until, symbol) {
   if (srvNow() < until) return el("span", "muted", prefix + " · patlama bekleniyor · " + whenText(until) + "'e kadar");
   return el("span", "muted", prefix + " · bekleme bitti, patlama gelmedi");
 }
+function dvOn() { return $("on_dv").checked; }
+/* Kontrol kartı (20 Aralık sırası): Trend · Patlama · Bekleme · Uyumsuzluk · Hacim. Hepsi bilgi, karar yok. */
 function renderMove() {
+  purgeMom();
   paintMset();
   $("mo").textContent = "";
   if (!watch.length) {
-    $("ms").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
+    $("ms").textContent = "";
     return;
   }
-  watch.slice().sort(watchCmp).forEach(function(symbol) {
-    var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail;
+  /* uyumsuzluk açıksa 🔔 Yeni olanlar üstte; grup içinde İlgi, eşitse patlama boyu */
+  var dv = dvOn(), grp = function(s) { return dv && freshBy[s] ? 0 : 1; };
+  watch.slice().sort(function(a, b) { return grp(a) - grp(b) || watchCmp(a, b); }).forEach(function(symbol) {
+    var d = el("div", "r"), sp = spikeBy[symbol], waiting = !sp || sp.none || sp.fail, h = dv ? hitsBy[symbol] : null, w = dailyBy[symbol];
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
+    /* günlük trendin tersine uyumsuzluk (bilgi): yükselişte negatif, düşüşte pozitif */
+    var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times) || (w.trend === "down" && "B" in h.times));
     d.appendChild(kvs(
+      sec("Trend", trendLine(w), todayTag(w)),
       sec("Patlama", sp ? spikeTag(sp) : null, spikeAgainst(sp) ? againstTag(sp) : null),
       sec("Bekleme", sqWaitBy[symbol] && waiting ? waitLine("🗜 Daralmadan geldi", sqWaitBy[symbol], symbol) : null),
+      dv ? sec("Uyumsuzluk", freshBy[symbol] ? el("span", "rsi", "🔔 Yeni") : null, h ? divLine(symbol) : null, against ? el("span", "warn", "⚠ Günlük trende ters") : null) : null,
       sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
   });
@@ -1046,28 +1035,6 @@ function purgeMom(fresh) {
     Object.keys(o).forEach(function(s) { if (watch.indexOf(s) < 0) delete o[s]; });
   });
   Object.keys(dailyBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete dailyBy[s]; });
-}
-
-function renderMom() {
-  purgeMom();
-  $("to").textContent = "";
-  if (!watch.length) {
-    $("ts").textContent = "Hareket listen boş. Tarama sonuçlarında ☆ Hareket'e bas.";
-    return;
-  }
-  /* 🔔 Yeni olanlar üstte; grup içinde İlgi, eşitse patlama boyu */
-  var grp = function(s) { return freshBy[s] ? 0 : 1; };
-  watch.slice().sort(function(a, b) { return grp(a) - grp(b) || watchCmp(a, b); }).forEach(function(symbol) {
-    var h = hitsBy[symbol], w = dailyBy[symbol], d = el("div", "r");
-    d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMom(); }));
-    /* günlük trendin tersine uyumsuzluk (bilgi): yükselişte negatif, düşüşte pozitif */
-    var against = h && h.times && w && !w.err && ((w.trend === "up" && "S" in h.times) || (w.trend === "down" && "B" in h.times));
-    d.appendChild(kvs(
-      sec("Trend", trendLine(w), todayTag(w)),
-      sec("Uyumsuzluk", freshBy[symbol] ? el("span", "rsi", "🔔 Yeni") : null, h ? divLine(symbol) : null, against ? el("span", "warn", "⚠ Günlük trende ters") : null),
-      sec("Hacim", volSpan(symbol))));
-    $("to").appendChild(d);
-  });
 }
 
 /* ---- Patlama takibi ----
@@ -1284,7 +1251,7 @@ function knTfMs(tf) { return (tf === "D" ? 1440 : Number(tf)) * 60000; }
 /* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 
-var PAGES = ["scan", "move", "mom"], BTN = { scan: "go", move: "mgo", mom: "tgo" };
+var PAGES = ["scan", "move"], BTN = { scan: "go", move: "mgo" };
 function showPage(name) {
   PAGES.forEach(function(p) {
     $("page_" + p).hidden = p !== name;
@@ -1293,42 +1260,14 @@ function showPage(name) {
   });
   window.scrollTo(0, 0);
   if (name === "scan") return;
-  /* Momentum açılınca uyumsuzluk da kendiliğinden kontrol edilir: "son mum" gibi sonuçlar yeni mum kapanınca
-     eskir. Yeni mum kapanmadıysa sonuç hafızadan gelir, Bybit'e istek gitmez. Önce katman bilgisi (saatte bir). */
-  if (name === "mom") {
-    renderMom();
-    if (!busy.mom && watch.length) coinSet().catch(function() {}).then(function() { return runCheck(); });
-    return;
-  }
-  /* Hareket: fiyatlar, patlama takibi ve günlük trend yenilenir */
+  /* Kontrol: hafızadaki liste hemen çizilir, ardından fiyat, patlama, trend ve (tik açıksa) uyumsuzluk yenilenir */
   renderMove();
-  if (busy.move || !watch.length) return;
-  var seq = ++pageSeq.move;
-  $("ms").textContent = "Fiyatlar kontrol ediliyor...";
-  /* patlama takibi de yenilendiği için ekran kilitlenir: Kontrol et / Sıfırla aynı anda çalışmaz */
-  busy.move = true; lock("move", true);
-  var stale = function() { return seq !== pageSeq.move; };
-  /* katman bilgisi yoksa ya da eskiyse coin listesi de yüklenir (saatte bir) */
-  Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() {
-    if (stale()) return;
-    renderMove();
-    /* İlgi (sıralama için) saatte bir yenilenir; ardından bayat coinler çıkar */
-    return loadSpikes().then(function(f) { return loadInterest(watch).then(function() { return f; }, function() { return f; }); }).then(function(failed) {
-      pruneStale(); paintStars();
-      if (stale()) return;
-      renderMove();
-      $("ms").textContent = "Fiyatlar: " + now()
-        + (failed.length ? " · " + failed.length + " coinde patlama verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
-    });
-  }).catch(function(e) {
-    if (!stale()) $("ms").textContent = "Fiyat alınamadı. " + (e && e.message ? e.message : e);
-  }).then(function() {
-    busy.move = false; lock("move", false);
-  });
+  moveCheck();
 }
 PAGES.forEach(function(p) { $("tab_" + p).addEventListener("click", function() { showPage(p); }); });
 
-/* Hareket: fiyatları ve patlama takibini yeniler. */
+/* Kontrol: fiyatları, patlama takibini, günlük trendi + İlgi'yi ve (tik açıksa) uyumsuzluğu yeniler. */
+var divSummary = "";
 function moveCheck() {
   if (busy.move) return;
   if (!watch.length) { renderMove(); return; }
@@ -1336,9 +1275,16 @@ function moveCheck() {
   $("ms").textContent = "Patlamalar kontrol ediliyor...";
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
   var tickErr = false;
-  loadTickers().catch(function() { tickErr = true; }).then(function() { return loadSpikes(); }).then(function(failed) {
-    /* İlgi (sıralama için) saatte bir yenilenir */
-    return loadInterest(watch).then(function() { return failed; }, function() { return failed; });
+  divSummary = "";
+  Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
+    renderMove();
+    return loadSpikes();
+  }).then(function(failed) {
+    $("ms").textContent = "Günlük trend kontrol ediliyor...";
+    return loadDaily(watch).then(function() { return failed; }, function() { return failed; });
+  }).then(function(failed) {
+    if (!dvOn()) return failed;
+    return runCheck().catch(function() {}).then(function() { return failed; });
   }).then(function(failed) {
     pruneStale(); paintStars();
     renderMove();
@@ -1346,7 +1292,8 @@ function moveCheck() {
     var none = tickErr && failed.length >= watch.length;
     $("ms").textContent = (none ? "Veri alınamadı · " : "Kontrol: ") + now()
       + (tickErr && !none ? " · fiyatlar alınamadı" : "")
-      + (failed.length ? " · " + failed.length + " coinde veri alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
+      + (failed.length ? " · " + failed.length + " coinde patlama verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText()
+      + (divSummary ? "\n" + divSummary : "");
   }).catch(function(e) {
     $("ms").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
   }).then(function() { busy.move = false; lock("move", false); });
@@ -1388,24 +1335,26 @@ function prunedText() {
   return t;
 }
 
-var LOCK = { mom: ["tgo", "tdvtf", "tdvway", "tda", "tmfiOn", "tclear"], move: ["mgo", "mreset", "mclear"] };
+var LOCK = { mom: ["on_dv", "tdvtf", "tdvway", "tda", "tmfiOn"], move: ["mgo", "mreset", "mclear"] };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* eski sonuçlar yeni ayarlarla karışmasın */
 ["tdvtf", "tdvway", "tda", "tmfiOn"].forEach(function(id) {
-  $(id).addEventListener("change", function() { hitsBy = {}; freshBy = {}; if (!busy.mom) renderMom(); });
+  $(id).addEventListener("change", function() { hitsBy = {}; freshBy = {}; if (!busy.mom) renderMove(); });
 });
+/* tik kapanınca uyumsuzluk kartlardan kalkar (veri çekmeden yeniden çizer); açılınca sonraki Kontrol et'te aranır */
+$("on_dv").addEventListener("change", function() { if (!busy.move) renderMove(); });
 
 /* ---- Uyumsuzluk kontrolü ----
    Önceki kontrolde (sayfa kapatılıp açılmış olsa da) olmayan ya da daha yeni bir noktadan çıkan
    uyumsuzluk "Yeni" sayılır.
    Hiç geçmiş yoksa (ilk kontrol ya da ayar değişikliği sonrası) sadece başlangıç alınır. */
 /* only: sadece bu coinlere bakılır, diğer sonuçlar ve "Yeni" etiketleri korunur
-   (kontrol sürerken Momentum'a eklenen coinler için, kontrol bitince kendiliğinden çağrılır). */
+   (kontrol sürerken listeye eklenen coinler için, kontrol bitince kendiliğinden çağrılır). */
 var momRun = null;
 function runCheck(only) {
   if (busy.mom) return momRun || Promise.resolve();
-  if (!watch.length) { renderMom(); return Promise.resolve(); }
+  if (!watch.length) { renderMove(); return Promise.resolve(); }
   save();
   var tf = $("tdvtf").value, way = $("tdvway").value, useMfi = $("tmfiOn").checked;
   var maxAge = clamp(Math.round(num("tda", 10)), 0, 50);
@@ -1416,7 +1365,7 @@ function runCheck(only) {
   seenBy = seenAll[key] = seenAll[key] || {};
   busy.mom = true; if (!only) hitsBy = {};
   lock("mom", true);
-  $("ts").textContent = "Uyumsuzluk aranıyor...";
+  $("ms").textContent = "Uyumsuzluk aranıyor...";
   var tickErr = false;
   return momRun = loadTickers().catch(function() { tickErr = true; }).then(function() { return loadDaily(); }).then(function() {
     return pool(list, PAR, function(symbol) {
@@ -1427,7 +1376,7 @@ function runCheck(only) {
         if (c.res.age !== undefined) found++;
         /* sonuç önceki kontrolle aynı: o kontrolde "Yeni" idiyse etiket kalır */
         if (freshBy[symbol]) fresh[symbol] = true;
-        $("ts").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
+        $("ms").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
         return;
       }
       return get(klinePath(symbol, tf, 200)).then(function(r) {
@@ -1457,34 +1406,30 @@ function runCheck(only) {
         hitsBy[symbol] = { text: "Veri alınamadı", cls: "down" };
       }).then(function() {
         hitsBy[symbol].tf = tf;
-        $("ts").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
+        $("ms").textContent = "Uyumsuzluk aranıyor " + (++done) + "/" + list.length;
       });
     });
   }).then(function() {
     purgeMom(fresh);
     freshBy = fresh;
     storeSeen();
-    renderMom();
     var names = Object.keys(fresh);
-    /* sayı tüm Momentum listesi üzerinden (ek kontrolde de doğru kalsın) */
+    /* sayı tüm liste üzerinden (ek kontrolde de doğru kalsın) */
     found = watch.filter(function(s) { return hitsBy[s] && hitsBy[s].age !== undefined; }).length;
-    $("ts").textContent = found + "/" + watch.length + " coinde uyumsuzluk"
+    divSummary = "⇄ " + found + "/" + watch.length + " coinde uyumsuzluk"
       + (errors ? " · " + errors + " coinde veri alınamadı" : "")
-      + (tickErr ? " · fiyatlar alınamadı" : "")
-      + " · " + now()
       + (names.length ? "\n🔔 Yeni: " + names.join(", ") : "");
   }).catch(function(e) {
-    $("ts").textContent = "Tarama başarısız. " + (e && e.message ? e.message : e);
+    divSummary = "Uyumsuzluk kontrolü başarısız. " + (e && e.message ? e.message : e);
   }).then(function() {
     busy.mom = false;
     lock("mom", false);
-    /* kontrol sürerken Momentum'a eklenen coin varsa sadece onlara bakılır */
+    /* kontrol sürerken listeye eklenen coin varsa sadece onlara bakılır */
     var missed = watch.filter(function(s) { return !(s in hitsBy); });
     if (missed.length) return runCheck(missed);
   });
 }
 
-$("tgo").addEventListener("click", function() { runCheck(); });
 
 /* ---- Hareket: Logları sıfırla ----
    Hareket listesindeki her coin için patlama takibi şimdiki ayarlarla (Dilim, Min. kat, Ort. mum,
@@ -1506,11 +1451,14 @@ function anchorSpikes(list, m) {
 }
 
 function resetLogs() {
-  if (busy.move || !watch.length) return;
+  if (busy.move || busy.mom || !watch.length) return;
   var m = moveSettings(), list = watch.slice();
-  if (!confirm("Hareket listesindeki tüm coinlerin patlama takibi şu ayarlarla sıfırlansın mı?\n" + moveSettingsText())) return;
+  if (!confirm("Kontrol listesindeki tüm coinlerin patlama takibi şu ayarlarla sıfırlansın ve uyumsuzluk geçmişi (🔔 Yeni / bozuldu) silinsin mi? Coinler listede kalır.\n" + moveSettingsText())) return;
   busy.move = true; pageSeq.move++; lock("move", true);
   spikeBy = {};
+  /* 21 Aralık: uyumsuzluk geçmişi de sıfırlanır (ayrı düğme kalktı); sonraki kontrol yeni başlangıç alır */
+  hitsBy = {}; seenAll = {}; seenBy = {}; freshBy = {}; divCache = {};
+  storeSeen();
   $("ms").textContent = "Sıfırlanıyor...";
   anchorSpikes(list, m).then(function(res) {
     store(SPIKE_KEY, spikeBy);
@@ -1525,19 +1473,10 @@ $("mreset").addEventListener("click", resetLogs);
 /* ---- Listeyi sil: o sayfanın listesini ve geçmişini boşaltır; diğer liste ve tarama ayarları değişmez. ---- */
 $("mclear").addEventListener("click", function() {
   if (busy.move || !watch.length) return;
-  if (!confirm("Hareket listesindeki " + watch.length + " coin, patlama ve uyumsuzluk geçmişi silinsin mi?")) return;
+  if (!confirm("Kontrol listesindeki " + watch.length + " coin, patlama ve uyumsuzluk geçmişi silinsin mi?")) return;
   watch.slice().forEach(removeWatch);
   pageSeq.move++;
   renderMove();
-});
-$("tclear").addEventListener("click", function() {
-  if (busy.mom || !watch.length) return;
-  /* liste Hareket'in kendisi: sadece uyumsuzluk geçmişi ("Yeni" ve bozuldu kayıtları) silinir, coinler kalır */
-  if (!confirm("Uyumsuzluk geçmişi (Yeni / bozuldu kayıtları) silinsin mi? Coinler Hareket'te kalır.")) return;
-  hitsBy = {}; seenAll = {}; seenBy = {}; freshBy = {}; divCache = {};
-  storeSeen();
-  paintStars();
-  renderMom();
 });
 
 
@@ -1561,7 +1500,6 @@ load();
 fixLimits();
 paint();
 paintStars();
-$("s").textContent = "Hazır — Filtrele butonuna bas.";
 document.addEventListener("change", function() { fixLimits(); paint(); save(); });
 </script>
 </body>
