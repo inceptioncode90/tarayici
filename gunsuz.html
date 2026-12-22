@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Günsüz Short Testi</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.4 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:12px 8px 40px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 8px}
+.row{display:flex;gap:6px}
+select,button{height:44px;font-size:16px;border-radius:7px;border:1px solid #345;background:#1b2638;color:#eee;padding:4px 10px;flex:1}
+#go{background:#2a8;border:0;color:#fff;font-weight:600}
+button:disabled,select:disabled{opacity:.6}
+#s{margin:10px 2px;color:#9ab;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.card{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:10px;margin-top:8px}
+.card h2{font-size:14px;margin:0 0 6px}
+.big{font-size:16px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 2px;border-top:1px solid #1f2c42;text-align:right;white-space:nowrap}
+th{color:#9ab;font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left;color:#9ab;white-space:normal}
+tr.t td{font-weight:600;color:#eee}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>Günsüz Short Testi</h1>
+<div class="row"><button id="go" type="button">Başlat</button></div>
+<div id="s" role="status"></div>
+<div id="out"></div>
+<button id="copy" type="button" style="width:100%;margin-top:8px" hidden>Sonucu kopyala</button>
+<script>
+/* Soru: şişen coinde gün saymadan, kırılımla girip takip eden stopla çıkan Short kazandırıyor mu? Bütün coinler, 4 yıl, günlük mum (gün 03:00 TR'de başlar). Telefona kayıt yazmaz.
+   Şişme: gün tepesi son 10 günün en yükseği ve son 5 günün dibinden en az %40 yukarıda.
+   Giriş: tepeden sonraki 10 gün içinde, tepe aşılmadan, günlük kapanış önceki günün dibinin altında kalınca ertesi açılıştan Short. Kırılım günü cirosu ≥ 10M$. Her şişmede tek giriş.
+   Stop: son 2 günün tepesinin %0,1 üstü; her gün kapanışında aşağı iner, yukarı çıkmaz. Çıkış sadece stop (veri biterse son kapanış, en fazla 60 gün).
+   Kalabalık Short: girişten önceki 24 saatin funding toplamı -%0,10 veya altı. Asıl hüküm kalabalık olmayanlarda. Funding dahil. Maliyet: 50x ve üzeri %0,20, altı %0,40.
+   Kıyas: aynı coinde son 10 günde şişme yokken aynı kırılım ve aynı stopla Short; iki taraf da funding'siz karşılaştırılır.
+   Son 2 yıl bulma, ondan önceki 2 yıl sınav (hiç bakılmadı). MMT, BTW, INIT hükme girmez. Karar anında bilinmeyen hiçbir şey kullanılmaz. Bugün listede olmayan coinler yok. */
+var HOSTS=["api.bybit.com","api.bytick.com"],PAR=8,HR=3600000,D1=86400000,MINVOL=10e6,LEV=50,DAYS=1440,TEST=720,ILGI=4,RISE=1.4,WAIT=10,MAXD=60,CROWD=-.001,BUF=.001,EX=["MMTUSDT","BTWUSDT","INITUSDT"];
+var NOT_COIN=["stock","commodity","forex","etf","xstocks","mstocks"];
+var EXCLUDE=["XAUTUSDT","PAXGUSDT","XAUUSDT","XAGUSDT","USDCUSDT","USDEUSDT","FDUSDUSDT","DAIUSDT","TUSDUSDT","PYUSDUSDT","USD1USDT","RLUSDUSDT","USDDUSDT","USDTBUSDT"];
+var $=function(i){return document.getElementById(i)},clock=0,good=HOSTS[0];
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function one(h,path){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
+  try{
+    var r=await fetch("https://"+h+path,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    var j=await r.json();
+    if(j.retCode!==0)throw new Error(j.retMsg||"API "+j.retCode);
+    if(Number(j.time)>0)clock=Number(j.time)-Date.now();
+    return j.result;
+  }finally{clearTimeout(t)}
+}
+async function get(path){
+  var err;
+  for(var a=0;a<4;a++){
+    var hs=[good].concat(HOSTS.filter(function(h){return h!==good}));
+    for(var i=0;i<hs.length;i++)try{var r=await one(hs[i],path);good=hs[i];return r}catch(e){err=e}
+    await sleep(1500*(a+1));
+  }
+  throw err;
+}
+async function pool(list,fn){
+  var n=0;
+  async function w(){while(n<list.length){var i=n++;await fn(list[i],i)}}
+  await Promise.all(Array.from({length:Math.min(PAR,list.length)},w));
+}
+async function coins(){
+  var out=[],cur="",seen={};
+  do{
+    seen[cur]=1;
+    var r=await get("/v5/market/instruments-info?category=linear&limit=1000"+(cur?"&cursor="+encodeURIComponent(cur):""));
+    (r.list||[]).forEach(function(x){
+      var lev=Number(x.leverageFilter&&x.leverageFilter.maxLeverage);
+      if(x.contractType==="LinearPerpetual"&&x.status==="Trading"&&/USDT$/.test(x.symbol)&&NOT_COIN.indexOf(String(x.symbolType||"").toLowerCase())<0&&EXCLUDE.indexOf(x.symbol)<0)out.push({s:x.symbol,big:lev>=LEV});
+    });
+    cur=r.nextPageCursor||"";
+  }while(cur&&!seen[cur]);
+  return out;
+}
+function kpath(s,iv,start,end,lim){return "/v5/market/kline?category=linear&symbol="+encodeURIComponent(s)+"&interval="+iv+"&start="+start+"&end="+end+"&limit="+lim}
+/* eskiden yeniye [açılış saati, açılış, yüksek, düşük, kapanış, ciro]; sadece kapanmış mumlar */
+async function klines(s,iv,ms,start,end){
+  var m=new Map();
+  for(var a=start;a<end;a+=1000*ms){
+    var r=await get(kpath(s,iv,a,Math.min(end,a+1000*ms)-1,1000));
+    (r.list||[]).forEach(function(c){var t=Number(c[0]);if(t>=start&&t+ms<=end)m.set(t,[t,+c[1],+c[2],+c[3],+c[4],+c[6]])});
+  }
+  return Array.from(m.values()).sort(function(x,y){return x[0]-y[0]});
+}
+/* p. gün şişme tepesi mi? null ya da { lo, il } */
+function pump(k,p){
+  if(p<20||k[p][0]-k[p-20][0]!==20*D1)return null;
+  var lo=Infinity,j;for(j=p-10;j<p;j++)if(k[j][2]>=k[p][2])return null;
+  for(j=p-5;j<=p;j++)lo=Math.min(lo,k[j][3]);
+  if(!(lo>0)||k[p][2]<RISE*lo)return null;
+  var m=median(k.slice(Math.max(0,p-35),p-5).map(function(c){return c[5]}));
+  return m>0?{lo:lo,top:Math.max(k[p][5],k[p-1][5]),il:Math.max(k[p][5],k[p-1][5])/m}:null;
+}
+/* i. günün açılışından Short; stop son 2 kapanmış günün tepesi, her gün aşağı iner */
+function trade(k,i,cost){
+  function top(j){return Math.max(k[j][2],k[j-1][2])*(1+BUF)}
+  var e=k[i][1],st=top(i-1),w=st/e-1,x=null,j;if(e>=st)return null;
+  for(j=i;j<k.length&&j<i+MAXD;j++){
+    if(k[j][0]-k[i][0]!==(j-i)*D1)return null;
+    if(k[j][2]>=st){x=Math.max(st,k[j][1]);break}
+    st=Math.min(st,top(j));
+  }
+  var hit=x!==null;if(!hit){j--;x=k[j][4]}
+  return{t:k[i][0],end:k[j][0]+D1,net:1-x/e-cost,px:1-x/e-cost,open:!hit,w:w};
+}
+function events(k,from,big){
+  var out=[],busy=0,cb=0,p=-1,last=-99,cost=big?.002:.004;
+  for(var d=20;d<k.length-1;d++){
+    if(k[d+1][0]-k[d-20][0]!==21*D1){p=-1;continue}
+    var g=pump(k,d);
+    if(g){p=d;last=d;var q=g;continue}
+    if(p>=0&&(k[d][2]>=k[p][2]||d-p>WAIT))p=-1;
+    if(!(k[d][4]<k[d-1][3])||k[d][5]<MINVOL||k[d+1][0]<from)continue;
+    var hot=p>=0;if(!hot&&d-last<=WAIT)continue; /* şişmeye yakın ama kurala girmeyen: hiçbir gruba yazılmaz */
+    var t=k[d+1][0],pk=p;if(hot)p=-1;
+    if(t<(hot?busy:cb))continue;
+    var x=trade(k,d+1,cost);if(!x)continue;
+    if(hot)busy=x.end;else cb=x.end;
+    x.hot=hot;x.big=big;
+    if(hot){x.il=q.il;x.top=k[pk][0];x.wait=d+1-pk+1;x.rise=k[pk][2]/q.lo-1}
+    out.push(x);
+  }
+  return out;
+}
+/* a < ödeme saati ≤ b olan funding ödemeleri [saat, oran] */
+async function pays(s,a,b){
+  var out=[],e=b;
+  for(var n=0;n<20&&e>a;n++){
+    var r=await get("/v5/market/funding/history?category=linear&limit=200&symbol="+encodeURIComponent(s)+"&startTime="+a+"&endTime="+e),l=(r.list||[]).map(function(v){return[+v.fundingRateTimestamp,+v.fundingRate]});
+    out=out.concat(l.filter(function(v){return v[0]>a&&v[0]<=e}));
+    if(l.length<200)break;e=Math.min.apply(null,l.map(function(v){return v[0]}))-1;
+  }
+  return out;
+}
+/* giriş anında (t) ödenen funding önceden bilinir: önceki 24 saate sayılır. Oran artıysa Short alır, eksiyse öder. */
+async function addFunding(s,E){
+  for(var n=0;n<E.length;n++){
+    var x=E[n];x.r=x.net/x.w;if(!x.hot)continue;
+    var P=await pays(s,x.t-D1,x.end);x.pre=0;x.f=0;
+    P.forEach(function(v){if(v[0]<=x.t)x.pre+=v[1];else x.f+=v[1]});
+    x.crowd=x.pre<=CROWD;x.net+=x.f;x.r=x.net/x.w;
+  }
+}
+function median(a){a=a.slice().sort(function(x,y){return x-y});var m=a.length>>1;return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):null}
+/* %95 aralık: iki haftalık bloklar yeniden çekilir (coinler birlikte hareket eder).
+   val(e) → [grup, değer]; sonuç grup0 ortalaması − (varsa) grup1 ortalaması. */
+function range(ev,val,two){
+  var by={};ev.forEach(function(e){var x=val(e);if(!x)return;var h=Math.floor(e.t/1209600000),c=by[h]=by[h]||[0,0,0,0];c[x[0]*2]+=x[1];c[x[0]*2+1]++});
+  var hs=Object.values(by),out=[];
+  for(var q=0;q<2000&&hs.length;q++){
+    var a=0,b=0,c=0,d=0;for(var i=0;i<hs.length;i++){var x=hs[Math.floor(Math.random()*hs.length)];a+=x[0];b+=x[1];c+=x[2];d+=x[3]}
+    if(b&&(!two||d))out.push(a/b-(two?c/d:0));
+  }
+  out.sort(function(x,y){return x-y});
+  return out.length?[out[Math.floor(out.length*.025)],out[Math.floor(out.length*.975)]]:null;
+}
+function pc(v){return v===null?"—":"%"+(v*100).toFixed(1).replace(".",",")}
+/* hüküm baştan sabit: son 2 yıl şans payını aşmalı, sınav dönemi artıda olmalı, şişme yokkenki aynı kuraldan farkı şans payını aşmalı */
+function verdict(find,test,all,diff){
+  if(find.n<100||test.n<50||!find.ci||!all.ci||!diff)return"örnek az";
+  if(all.ci[1]<0)return"kaybettiriyor";
+  if(find.ci[0]<=0)return"geçemedi";
+  if(!(test.g>0))return"son 2 yılda var, sınavda yok";
+  return diff[0]>0?"aday":"şişmeden gelmiyor olabilir";
+}
+function mean(a,f){return a.length?a.reduce(function(s,e){return s+f(e)},0)/a.length:null}
+function f1(v){return(v*100).toFixed(1).replace(".",",")}
+/* Kartlar: { name, verdict, rows: [[ad, son dönem, önceki dönem]] } */
+function pg(v){return v===null?"—":(v>=0?"+":"-")+"%"+Math.abs(v*100).toFixed(2).replace(".",",")}
+function pr(v){return v===null?"—":(v>=0?"+":"-")+Math.abs(v).toFixed(2).replace(".",",")+"R"}
+function ay(t){return new Date(t).toLocaleDateString("tr-TR",{month:"short",year:"2-digit"})}
+function analyze(T,end){
+  var cutT=end-TEST*D1;
+  function sum(name,ev){return{name:name,n:ev.length,win:mean(ev,function(e){return e.net>0?1:0}),g:mean(ev,function(e){return e.net}),r:mean(ev,function(e){return e.r}),ci:range(ev,function(e){return[0,e.net]})}}
+  function m(a,f){return pg(mean(a,function(e){return e[f]}))}
+  var U=T.filter(function(e){return!e.ex}),plain=U.filter(function(e){return!e.hot});
+  function card(name,all){
+    var p=[sum("Eski 2 yıl (sınav)",all.filter(function(e){return e.t<cutT})),sum("Son 2 yıl",all.filter(function(e){return e.t>=cutT})),sum("Toplam",all),sum("50x ve üzeri",all.filter(function(e){return e.big})),sum("50x altı",all.filter(function(e){return!e.big})),sum("İlgi 4x+",all.filter(function(e){return e.il>=ILGI})),sum("İlgi 4x altı",all.filter(function(e){return!(e.il>=ILGI)}))];
+    var rows=p.map(function(x){return[x.name,x.n,pc(x.win),pg(x.g),pr(x.r)]}),diff=range(all.concat(plain),function(e){return[e.hot?0:1,e.px]},true);
+    function two(l,v){rows.push([l,"","",v?pg(v[0]):"—",v?pg(v[1]):""])}
+    function row1(l,v){rows.push([l,"","",v,""])}
+    function num(f,b){var v=mean(all,f);return v===null?"—":v.toFixed(1).replace(".",",")+b}
+    two("Sınav %95",p[0].ci);two("Son 2 yıl %95",p[1].ci);two("Toplam %95",p[2].ci);
+    var s=all.slice().sort(function(x,y){return y.net-x.net});
+    row1("En iyi 10 hariç",pg(mean(s.slice(10),function(e){return e.net})));row1("En kötü işlem",s.length?pg(s[s.length-1].net):"—");
+    row1("İlk stop uzaklığı",m(all,"w"));row1("Funding",m(all,"f"));
+    row1("Giriş kaçıncı gün",num(function(e){return e.wait},""));row1("Kaç gün açık",num(function(e){return(e.end-e.t)/D1},""));
+    row1("Funding'siz",m(all,"px"));rows.push(["Şişmesiz kıyas",plain.length,"",m(plain,"px"),""]);two("Farkı %95",diff);
+    return{name:name,verdict:verdict(p[1],p[0],p[2],diff),head:["","İşlem","Kazanan","Net","Risk"],rows:rows};
+  }
+  var H=U.filter(function(e){return e.hot}),X=T.filter(function(e){return e.ex&&e.hot}).sort(function(a,b){return a.t-b.t}).map(function(e){return[e.s.replace("USDT","")+" "+new Date(e.t).toLocaleDateString("tr-TR",{day:"numeric",month:"short",year:"2-digit",timeZone:"UTC"}),e.wait+".",Math.round((e.end-e.t)/D1),pg(e.pre),pg(e.net)]});
+  return[card("Kalabalık değil → Short (asıl hüküm)",H.filter(function(e){return!e.crowd})),card("Short'lar kalabalık → Short",H.filter(function(e){return e.crowd})),
+    {name:"Senin örneklerin (hükme girmez)",verdict:"",head:["Giriş","Gün","Açık","Ön fund.","Short"],rows:X.length?X:[["Olay yok","","","",""]]}];
+}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+var text="";
+function show(A,coins,note){
+  var o=$("out");o.textContent="";text="Günsüz Short testi · 4 yıl · günlük mum · kırılımla giriş, takip eden stop · funding dahil · maliyet %0,20 / %0,40 · "+coins+" coin";
+  A.forEach(function(s){
+    var d=el("div","card");d.appendChild(el("h2","",s.name+(s.verdict?": "+s.verdict:"")));text+="\n\n"+s.name+(s.verdict?": "+s.verdict:"")+(s.head?" ("+s.head.slice(1).join(" | ")+")":"");
+    var t=el("table");if(s.head){var h=el("tr");s.head.forEach(function(x){h.appendChild(el("th","",x))});t.appendChild(h)}
+    s.rows.forEach(function(r){var tr=el("tr",r[0]==="Toplam"?"t":"");r.forEach(function(x){tr.appendChild(el("td","",String(x)))});t.appendChild(tr);text+="\n  "+r[0]+": "+r.slice(1).filter(function(x){return x!==""}).join(" | ")});
+    d.appendChild(t);o.appendChild(d);
+  });
+  if(note)text+="\n"+note;
+  $("copy").hidden=false;$("copy").textContent="Sonucu kopyala";
+}
+async function run(){
+  $("go").disabled=true;$("copy").hidden=true;$("out").textContent="";
+  var lock=null,fail=[],T=[],used=0,done=0;
+  try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+  try{
+    $("s").textContent="Coinler yükleniyor...";
+    var list=await coins(),end=Math.floor((Date.now()+clock)/D1)*D1,from=end-DAYS*D1,start=from-40*D1;
+    await pool(list,async function(c){
+      try{
+        var k=await klines(c.s,"D",D1,start,end);
+        {var E=events(k,from,c.big);await addFunding(c.s,E);E.forEach(function(x){x.s=c.s;x.ex=EX.indexOf(c.s)>=0;T.push(x)});used++}
+      }catch(e){fail.push(c.s)}
+      $("s").textContent="Coinler ölçülüyor "+(++done)+"/"+list.length;
+    });
+    if(!used)throw new Error("Veri gelmedi");
+    var note=(fail.length?fail.length+" coinde veri alınamadı ":"")+"";
+    show(analyze(T,end),used,note);
+    $("s").textContent="Bitti · "+new Date().toLocaleTimeString("tr-TR")+(note?" · "+note:"");
+  }catch(e){$("s").textContent="Test yapılamadı. "+(e&&e.message?e.message:e)}
+  try{if(lock)await lock.release()}catch(e){}
+  $("go").disabled=false;
+}
+$("go").addEventListener("click",run);
+$("copy").addEventListener("click",function(){
+  function ok(){$("copy").textContent="Kopyalandı"}
+  function old(){var t=el("textarea");t.value=text;document.body.appendChild(t);t.select();try{if(document.execCommand("copy"))ok()}catch(e){}t.remove()}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(ok,old);else old();
+});
+</script></body></html>
