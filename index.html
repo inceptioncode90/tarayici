@@ -53,7 +53,7 @@ summary b{white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .rsi{font-weight:bold}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
-.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-inov{color:#b8f}
+.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#f96}.t-inov{color:#b8f}
 .r.off{display:none}
 .up{color:#3c8}
 .down{color:#e66}
@@ -236,21 +236,17 @@ function get(path, attempt) {
 /* Coin listesi sayfa açıkken saatte bir yenilenir (yeni listelenenler için). */
 var coinCache = null, coinTime = 0;
 /* ---- Katman etiketi (sadece bilgi, filtrelemez) ----
-   Amiral: BTC, ETH · Elit: 75x+ · Orta: 50x–75x arası (Bybit maks. kaldıracı). İnovasyon Bölgesi ayrıca işaretlenir.
+   Amiral: BTC, ETH · Elit: 75x+ · Orta: 50x–75x arası · Sığ: 50x altı (Bybit maks. kaldıracı). İnovasyon Bölgesi ayrıca işaretlenir.
    Coin listesi her yüklendiğinde telefonda saklanır; Kontrol de bunu kullanır. */
 var TIER_KEY = "katman_v1", tiers = restore(TIER_KEY, {});
 if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
-/* 21 Aralık: maks. kaldıracı 50x'ten küçük coinler sistemde yok (kullanıcı kararı): taramaya girmez, listedeyse çıkar.
-   Kaldıraç bilgisi gelmeyen coin de girmez: sadece 50x ve üzeri. */
-var MIN_LEV = 50;
-function shallow(t) { return !!t && !(t.lev >= MIN_LEV); }
-function dropShallow() { watch.slice().forEach(function(s) { if (shallow(tiers[s])) removeWatch(s); }); }
+/* 22 Aralık: kaldıraç sınırı kalktı (kullanıcı kararı): bütün coinler taramaya girer, 50x altı "Sığ" etiketi alır. */
 function tierOf(symbol) {
   var t = tiers[symbol];
   if (!t) return null;
   if (symbol === "BTCUSDT" || symbol === "ETHUSDT") return ["Amiral", "amiral"];
   if (!(t.lev > 0)) return null; /* kaldıraç bilgisi gelmediyse etiket yok */
-  return t.lev >= 75 ? ["Elit", "elit"] : ["Orta", "orta"];
+  return t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
 }
 function tierBadges(symbol) {
   var t = tiers[symbol], out = document.createDocumentFragment(), name = tierOf(symbol);
@@ -274,7 +270,7 @@ function loadCoinSet() {
       (r.list || []).forEach(function(x) {
         if (x.contractType === "LinearPerpetual" && x.status === "Trading" && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) {
           nt[x.symbol] = { lev: Number(x.leverageFilter && x.leverageFilter.maxLeverage) || 0, inov: String(x.symbolType || "").toLowerCase() === "innovation" };
-          if (!shallow(nt[x.symbol])) set[x.symbol] = true;
+          set[x.symbol] = true;
         }
       });
       return r.nextPageCursor ? page(r.nextPageCursor) : set;
@@ -458,7 +454,6 @@ $("go").addEventListener("click", function() {
   var log = [], ids = ORDER.filter(function(id) { return $("on_" + id).checked; });
   Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
     var coins = res[0];
-    dropShallow();
     var list = (res[1].list || []).filter(function(x) { return coins[x.symbol] && /USDT$/.test(x.symbol); });
     list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
     log.push(String(list.length));
@@ -742,7 +737,6 @@ function moveCheck() {
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
   var tickErr = false;
   Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
-    dropShallow();
     renderMove();
     $("ms").textContent = "Trend ve İlgi kontrol ediliyor...";
     return loadDaily(watch);
@@ -823,7 +817,6 @@ load();
 fixLimits();
 paint();
 /* 21 Aralık (tek sayfa): açılışta liste çizilir ve kendiliğinden kontrol edilir */
-dropShallow();
 renderMove();
 if (watch.length) moveCheck();
 document.addEventListener("change", function() { fixLimits(); paint(); save(); });
