@@ -537,6 +537,7 @@ function removeWatch(symbol) {
   watch.splice(i, 1);
   delete stayBy[symbol];
   delete dailyBy[symbol];
+  delete spikeBy[symbol];
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
@@ -606,6 +607,23 @@ function ilgiLine(symbol) {
   return el("span", "", "⏳ " + katText(h.ratio) + "x · " + hhmm(h.start) + " mumu · bitiş " + hhmm(h.start + (1 + STAY_H) * HOUR)
     + (h.start === i.hours[0].start ? "" : " · son saat " + katText(i.ratio) + "x"));
 }
+/* Spike satırları: 1, 3 ve 5 dk'nın son SPIKE_H saatteki en yeni spike'ı; sadece bilgi (listeye coin sokmaz, sıralamaya girmez) */
+function spikeLines(symbol) {
+  var r = spikeBy[symbol], out = [];
+  if (!r) return [];
+  if (r.err) return [el("span", "muted", "veri alınamadı")];
+  SPIKE_TF.forEach(function(n) {
+    var x = r[n];
+    if (!x || x.start + n * 60000 <= srvNow() - SPIKE_H * HOUR) return;
+    var d = el("span", "row");
+    d.appendChild(el("span", "", n + " dk "));
+    d.appendChild(el("span", x.move > 0 ? "up" : "down", (x.move > 0 ? "▲" : "▼") + " %" + Math.abs(x.move * 100).toFixed(1)));
+    d.appendChild(el("span", "", " · " + (x.kat >= 100 ? x.kat.toFixed(0) : x.kat.toFixed(1)) + "x · " + usdText(x.usd) + " · " + hhmm(x.start)));
+    out.push(d);
+  });
+  return out.length ? out : [el("span", "sm", "– yok")];
+}
+function usdText(v) { return v >= 999500 ? (v / 1e6).toFixed(1) + "M$" : v >= 1000 ? (v / 1000).toFixed(0) + "K$" : v.toFixed(0) + "$"; }
 function volSpan(symbol) {
   var x = tickers[symbol];
   if (!x) return null;
@@ -623,7 +641,7 @@ function trendLine(w) {
   d.appendChild(el("span", "muted", " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
   return d;
 }
-/* Kontrol kartı (20 Aralık sırası): Trend · İlgi · Hacim. Hepsi bilgi, karar yok. */
+/* Kontrol kartı (20 Aralık sırası): Trend · İlgi · Spike · Hacim. Hepsi bilgi, karar yok. */
 function renderMove() {
   purgeDaily();
   $("mo").textContent = "";
@@ -637,6 +655,7 @@ function renderMove() {
     d.appendChild(kvs(
       sec("Trend", trendLine(w), todayTag(w)),
       sec("İlgi", ilgiLine(symbol)),
+      sec.apply(null, ["Spike"].concat(spikeLines(symbol))),
       sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
   });
@@ -706,8 +725,43 @@ function loadInterest(list) {
     });
   }).then(function() { return bad; });
 }
+/* Spike (22 Aralık): kapanmış N dakikalık mumda en az %1 hareket ve önceki 20 mumun ortalamasının en az 5 katı ciro (testlerdeki ölçü).
+   1 dk mumları bir kez çekilir, 3 ve 5 dk bunlardan toplanır (Bybit mumlarıyla aynı hizada).
+   spikeBy[coin] = { 1|3|5: en yeni spike { start, move, kat, usd } ya da null } ya da { err }. */
+var spikeBy = {}, SPIKE_TF = [1, 3, 5], SPIKE_H = 4, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20;
+function findSpike(bars, n, now) {
+  var ms = n * 60000, by = {}, first = Infinity;
+  bars.forEach(function(c) { /* yeniden eskiye gelir */
+    var t = Number(c[0]), k = Math.floor(t / ms) * ms, b = by[k];
+    if (!b) b = by[k] = { open: Number(c[1]), close: Number(c[4]), usd: 0 };
+    b.open = Number(c[1]); b.usd += Number(c[6]);
+    if (t < first) first = t;
+  });
+  var from = Math.ceil(first / ms) * ms; /* baştaki yarım mum sayılmaz */
+  for (var t = Math.floor(now / ms) * ms - ms; t + ms > now - SPIKE_H * HOUR && t - SPIKE_AVG * ms >= from; t -= ms) {
+    var x = by[t], sum = 0;
+    if (!x) continue;
+    for (var i = 1; i <= SPIKE_AVG; i++) if (by[t - i * ms]) sum += by[t - i * ms].usd;
+    var kat = sum > 0 ? x.usd / (sum / SPIKE_AVG) : 0, move = x.close / x.open - 1;
+    if (kat >= SPIKE_X && Math.abs(move) >= SPIKE_MOVE - 1e-9) return { start: t, move: move, kat: kat, usd: x.usd };
+  }
+  return null;
+}
+function loadSpikes(list) {
+  return pool(list.slice(), PAR, function(symbol) {
+    return get(klinePath(symbol, "1", SPIKE_H * 60 + (SPIKE_AVG + 2) * 5)).then(function(r) {
+      var now = srvNow(), bars = closedOf(r.list || [], 60000), rec = {};
+      SPIKE_TF.forEach(function(n) { rec[n] = findSpike(bars, n, now); });
+      spikeBy[symbol] = rec;
+    }).catch(function() { spikeBy[symbol] = { err: true }; });
+  });
+}
 function loadDaily(list) {
-  return Promise.all([loadDailyOnly(list), loadInterest(Array.isArray(list) ? list : watch)]).then(function(r) { return r[1]; });
+  var l = Array.isArray(list) ? list : watch;
+  /* spike istekleri diğerleri bitince başlar: aynı anda giden istek sayısı artmasın */
+  return Promise.all([loadDailyOnly(list), loadInterest(l)]).then(function(r) {
+    return loadSpikes(l).then(function() { return r[1]; });
+  });
 }
 function loadDailyOnly(list) {
   /* 15 dakikadan eskiyse ya da günlük mum (03:00, UTC gün) kaydedildiğinden beri kapandıysa yeniden çekilir */
@@ -738,7 +792,7 @@ function moveCheck() {
   var tickErr = false;
   Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
     renderMove();
-    $("ms").textContent = "Trend ve İlgi kontrol ediliyor...";
+    $("ms").textContent = "Trend, İlgi ve Spike kontrol ediliyor...";
     return loadDaily(watch);
   }).then(function(failed) {
     pruneStale();
