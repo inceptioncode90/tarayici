@@ -51,7 +51,6 @@ summary b{white-space:nowrap}
 .stat small{display:block;font-size:11px;color:#789}
 .stat b{font-size:15px;white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
-.rsi{font-weight:bold}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
 .t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#f96}.t-inov{color:#b8f}
 .r.off{display:none}
@@ -286,40 +285,6 @@ function spread(x) {
   return bid > 0 && ask >= bid ? (ask - bid) / ((ask + bid) / 2) * 100 : null;
 }
 
-/* ---- Günlük trend ve RSI ---- */
-function rsiSeries(c, n) {
-  var out = c.map(function() { return null; }), g = 0, l = 0;
-  for (var i = 1; i < c.length; i++) {
-    var d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
-    if (i <= n) { g += up / n; l += dn / n; }
-    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
-    if (i >= n) out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
-  }
-  return out;
-}
-
-/* Günlük trend: verilen mumların kapanışları (loadDaily kapanmış mumları verir; canlı bilgi için açık mumlu liste). Orta = son 12 günün kapanış ortalaması
-   (Bollinger 12 orta bandı, Bybit grafiğindeki BOLL(12,2) ile aynı).
-   ▲ yükseliş: kapanış ortanın üstünde ve günlük RSI(12) >= 50. ▼ düşüş: kapanış ortanın altında ve RSI < 50.
-   ↔ yatay: ikisi farklı yönü gösteriyor. 15 günden az veri: null (yeni coin). raw en yeniden eskiye. */
-var TREND_LEN = 12;
-function dailyTrend(raw, rsi) {
-  if (raw.length < 15 || rsi === null) return null;
-  var n = Math.min(TREND_LEN, raw.length), sum = 0;
-  for (var i = 0; i < n; i++) sum += Number(raw[i][4]);
-  var mid = sum / n, close = Number(raw[0][4]);
-  if (!(mid > 0) || !isFinite(close)) return null;
-  return close > mid && rsi >= 50 ? "up" : close < mid && rsi < 50 ? "down" : "flat";
-}
-
-/* Günlük / haftalık RSI son değeri: verilen mumların kapanışlarıyla (loadDaily açık mumu atar). Periyot 12 (Bybit grafiğindeki RSI12 ile aynı). raw en yeniden eskiye. */
-var TREND_RSI = 12;
-function lastRsi(raw) {
-  var c = raw.slice().reverse().map(function(x) { return Number(x[4]); });
-  var r = c.length > TREND_RSI ? rsiSeries(c, TREND_RSI)[c.length - 1] : null;
-  return r === null || !isFinite(r) ? null : r;
-}
-
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
 var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "sp", "oi", "ilMult"];
@@ -494,19 +459,17 @@ $("go").addEventListener("click", function() {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
   }).then(function(ok) {
     lock("scan", false);
-    /* 21 Aralık (tek sayfa): taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin trend ve İlgi'si) */
+    /* 21 Aralık (tek sayfa): taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi ve Spike'ı) */
     renderMove();
     if (ok) moveCheck();
   });
 });
 
 /* ---- Kontrol sayfası ----
-   Taramada bulunan coin Kontrol listesine (watch) gider: İlgi ve günlük trend aynı kartta. */
+   Taramada bulunan coin Kontrol listesine (watch) gider: İlgi ve Spike aynı kartta. */
 var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
-var tickers = {}, dailyBy = {}, busy = { move: false };
-/* trend kapanmış günlük mumla hesaplanır; "Bugün canlı" bilgisi ve gün dönümü için 15 dakikada bir yenilenir */
-var DAILY_TTL = 15 * 60 * 1000;
+var tickers = {}, busy = { move: false };
 if (!Array.isArray(watch)) watch = [];
 /* 21 Aralık: düşen bıçak ayrı uygulamaya (bicak.html) taşındı. Bıçaktan gelmiş coinler Hareket'ten silinir, eski bıçak kayıtları atılır. */
 (function() {
@@ -533,13 +496,12 @@ watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0) || stayBy[s].sq
 store(STAY_KEY, stayBy);
 function setStay(symbol, t) { stayBy[symbol] = { t: t }; }
 
-/* Coini listeden çıkarır; süre ve günlük trend kayıtları da silinir. */
+/* Coini listeden çıkarır; süre ve spike kayıtları da silinir. */
 function removeWatch(symbol) {
   var i = watch.indexOf(symbol);
   if (i < 0) return;
   watch.splice(i, 1);
   delete stayBy[symbol];
-  delete dailyBy[symbol];
   delete spikeBy[symbol];
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
@@ -562,8 +524,6 @@ function cardTop(symbol, extra, onDel) {
   return top;
 }
 
-/* 20 Aralık (okunaklılık): kartlarda sabit sıra — trend/RSI · bugün canlı · ilgi · hacim.
-   Trend satırı: trend (renkli) · günlük RSI (70+ kırmızı, 30- yeşil) · haftalık RSI (bilgi). */
 /* iki sütunlu bölüm: solda ad, sağda bilgiler (boş olanlar atlanır; hepsi boşsa null) */
 function sec(label) {
   var v = el("div", "v"), n = 0;
@@ -672,40 +632,22 @@ function volSpan(symbol) {
   var r = rangePct(symbol);
   return el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue) + oiText(symbol) + (r === null ? "" : " · aralık %" + r.toFixed(1)));
 }
-function trendLine(w) {
-  if (!w) return null;
-  if (w.err) return el("span", "down", "Günlük RSI alınamadı");
-  var d = el("span"), tr = w.trend;
-  d.appendChild(el("span", tr === "up" ? "up" : tr === "down" ? "down" : "muted",
-    tr === "up" ? "▲ yükseliş" : tr === "down" ? "▼ düşüş" : tr === "flat" ? "↔ yatay" : "veri az"));
-  d.appendChild(el("span", "muted", " · Günlük RSI "));
-  d.appendChild(el("span", w.rsi === null ? "muted" : w.rsi >= 70 ? "down" : w.rsi <= 30 ? "up" : "", w.rsi === null ? "—" : w.rsi.toFixed(1)));
-  d.appendChild(el("span", "muted", " · Haftalık RSI " + (w.wrsi === null || w.wrsi === undefined ? "—" : w.wrsi.toFixed(1))));
-  return d;
-}
-/* Kontrol kartı (20 Aralık sırası): Trend · İlgi · Spike · Hacim. Hepsi bilgi, karar yok. */
+/* Kontrol kartı: İlgi · Spike · Hacim. Hepsi bilgi, karar yok. (22 Aralık: Trend ve RSI çıktı, testlerde yön vermedi.) */
 function renderMove() {
-  purgeDaily();
   $("mo").textContent = "";
   if (!watch.length) {
     $("ms").textContent = "";
     return;
   }
   sortList(watch).forEach(function(symbol) {
-    var d = el("div", "r"), w = dailyBy[symbol];
+    var d = el("div", "r");
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); renderMove(); }));
     d.appendChild(kvs(
-      sec("Trend", trendLine(w), todayTag(w)),
       sec("İlgi", ilgiLine(symbol)),
       sec.apply(null, ["Spike"].concat(spikeLines(symbol))),
       sec("Hacim", volSpan(symbol))));
     $("mo").appendChild(d);
   });
-}
-
-/* Hareket listesinden çıkmış coinlerin, sürmekte olan kontrolün geri yazdığı kayıtlarını atar. */
-function purgeDaily() {
-  Object.keys(dailyBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete dailyBy[s]; });
 }
 
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
@@ -717,13 +659,6 @@ function loadTickers() {
   });
 }
 
-/* Coinlerin günlük trendi + günlük RSI (trend ve uyarılar bununla) ve haftalık RSI (sadece bilgi).
-   dailyBy[coin] = { rsi: günlük RSI, wrsi: haftalık RSI, trend, live: bugünün açık mumu dahil trend (bilgi), t }. 15 dakikadan yeni olanlar yeniden çekilmez. */
-/* Bugünün canlı mumu kapanmış trendden farklı yönü gösteriyorsa bilgi etiketi. */
-function todayTag(w) {
-  if (!w || w.err || !w.live || w.live === w.trend) return null;
-  return el("span", "muted", "ⓘ Bugün canlı: " + (w.live === "up" ? "▲" : w.live === "down" ? "▼" : "↔"));
-}
 /* İlgi (22 Aralık: kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
    60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
    AP değişimi = şimdiki açık pozisyon ÷ 24 saat önceki − 1 (Bybit open-interest, 1 saatlik).
@@ -814,25 +749,10 @@ function loadSpikes(list) {
     }).catch(function() { spikeBy[symbol] = { err: true }; });
   });
 }
-function loadDaily(list) {
-  var l = Array.isArray(list) ? list : watch;
-  /* spike istekleri diğerleri bitince başlar: aynı anda giden istek sayısı artmasın */
-  return Promise.all([loadDailyOnly(list), loadInterest(l)]).then(function(r) {
-    return loadSpikes(l).then(function() { return r[1]; });
-  });
-}
-function loadDailyOnly(list) {
-  /* 15 dakikadan eskiyse ya da günlük mum (03:00, UTC gün) kaydedildiğinden beri kapandıysa yeniden çekilir */
-  var day = Math.floor(srvNow() / 86400000);
-  var stale = (Array.isArray(list) ? list : watch).filter(function(s) { return !dailyBy[s] || Date.now() - dailyBy[s].t > DAILY_TTL || dailyBy[s].d !== day; });
-  return pool(stale, PAR, function(symbol) {
-    return Promise.all([get(klinePath(symbol, "D", 200)), get(klinePath(symbol, "W", 200))]).then(function(res) {
-      /* trend ve RSI'lar kapanmış mumlarla (açık gün/hafta saate göre atılır, 21 Aralık; Bybit yeni mumu geç açarsa dünkü mum kaybolmasın); live: bugünün açık mumu dahil trend, sadece bilgi */
-      var raw = res[0].list || [], closed = closedOf(raw, 86400000), rsi = lastRsi(closed);
-      dailyBy[symbol] = { rsi: rsi, wrsi: lastRsi(closedOf(res[1].list || [], 7 * 86400000)), trend: dailyTrend(closed, rsi), live: dailyTrend(raw, lastRsi(raw)), t: Date.now(), d: Math.floor(srvNow() / 86400000) };
-    }).catch(function() {
-      dailyBy[symbol] = { err: true, t: 0 };
-    });
+/* Listedeki coinlerin İlgi'si, ardından Spike'ı (spike istekleri İlgi bitince başlar: hangi coine bakılacağı ona bağlı). Sonuç: İlgi verisi alınamayan coinler. */
+function loadAll(list) {
+  return loadInterest(list).then(function(bad) {
+    return loadSpikes(list).then(function() { return bad; });
   });
 }
 
@@ -840,7 +760,7 @@ function loadDailyOnly(list) {
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 
 
-/* Kontrol: fiyatları, günlük trendi ve İlgi'yi yeniler. */
+/* Kontrol: fiyatları, İlgi'yi ve Spike'ı yeniler. */
 function moveCheck() {
   if (busy.move) return;
   if (!watch.length) { renderMove(); return; }
@@ -850,8 +770,8 @@ function moveCheck() {
   var tickErr = false;
   Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
     renderMove();
-    $("ms").textContent = "Trend, İlgi ve Spike kontrol ediliyor...";
-    return loadDaily(watch);
+    $("ms").textContent = "İlgi ve Spike kontrol ediliyor...";
+    return loadAll(watch);
   }).then(function(failed) {
     pruneStale();
     renderMove();
