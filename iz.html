@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>İz Testi</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.4 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:12px 8px 40px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 8px}
+.row{display:flex;gap:6px}
+select,button{height:44px;font-size:16px;border-radius:7px;border:1px solid #345;background:#1b2638;color:#eee;padding:4px 10px;flex:1}
+#go{background:#2a8;border:0;color:#fff;font-weight:600}
+button:disabled,select:disabled{opacity:.6}
+#s{margin:10px 2px;color:#9ab;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.card{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:10px;margin-top:8px}
+.card h2{font-size:14px;margin:0 0 6px}
+.big{font-size:16px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 4px;border-top:1px solid #1f2c42;text-align:right;white-space:nowrap}
+th{color:#9ab;font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left;color:#9ab;white-space:normal}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>İz Testi</h1>
+<div class="row"><button id="go" type="button">Başlat</button></div>
+<div id="s" role="status"></div>
+<div id="out"></div>
+<button id="copy" type="button" style="width:100%;margin-top:8px" hidden>Sonucu kopyala</button>
+<script>
+/* Soru: eski spike fiyatı (iz) gerçek bir referans mı? Fiyat ize geri gelince, sıradan bir fiyata göre daha sık mı geri dönüyor? 2 × 60 gün, 5 dakikalık kapanmış mumlar. Telefona kayıt yazmaz.
+   Spike tarayıcıdakiyle aynı: önceki 20 mum ortalamasının 5 katı ciro, en az %1 hareket, ortanca saatin en az %10'u. Önceki 4 saatte spike olmamalı (dalganın ilki).
+   İz: o mumun ortalama fiyatı (ciro ÷ miktar). Fiyat izden en az %5 uzaklaşır, spike'tan sonraki 48 saat içinde ilk kez geri değer; o an 24 saatlik ciro ≥ 10M$.
+   Sonuç: değdiği mum kapandıktan sonra 24 saat içinde izden önce geldiği yöne %2 dönerse "geri döndü", önce öteki yöne %2 geçerse "geçti". Aynı mumda ikisi birden: yarım. Değdiği mum zaten %2'den uzakta kapandıysa sayılmaz.
+   Eşitleme: mum ize ne kadar uzakta kapandıysa yazı turada beklenen dönüş payı ondan hesaplanır ve çıkarılır; %50 = yazı tura.
+   Kıyas: aynı spike'ın %4 ve %8 üstündeki ve altındaki sıradan fiyatlar, birebir aynı kurallarla. Her iz, spike'ı aynı yönde olan, aynı taraftan ve spike'tan benzer süre sonra değilen sıradan fiyatlarla eşleşir. */
+var HOSTS=["api.bybit.com","api.bytick.com"],PAR=8,HR=3600000,M5=300000,D1=86400000,MINVOL=10e6,LEV=50,DAYS=60,WARM=9,AWAY=.05,LIFE=576,D=.02,HOLD=288,QUIET=48,OFF=[.04,-.04,.08,-.08],NEED=.6;
+var RULES=[
+  {name:"50x altı, bütün izler",on:function(e){return!e.big}},
+  {name:"50x altı, güçlü spike izi (20x+)",on:function(e){return!e.big&&e.kat>=20}},
+  {name:"50x ve üzeri, bütün izler",on:function(e){return e.big}}
+];
+var NOT_COIN=["stock","commodity","forex","etf","xstocks","mstocks"];
+var EXCLUDE=["XAUTUSDT","PAXGUSDT","XAUUSDT","XAGUSDT","USDCUSDT","USDEUSDT","FDUSDUSDT","DAIUSDT","TUSDUSDT","PYUSDUSDT","USD1USDT","RLUSDUSDT","USDDUSDT","USDTBUSDT"];
+var $=function(i){return document.getElementById(i)},clock=0,good=HOSTS[0];
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function one(h,path){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
+  try{
+    var r=await fetch("https://"+h+path,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    var j=await r.json();
+    if(j.retCode!==0)throw new Error(j.retMsg||"API "+j.retCode);
+    if(Number(j.time)>0)clock=Number(j.time)-Date.now();
+    return j.result;
+  }finally{clearTimeout(t)}
+}
+async function get(path){
+  var err;
+  for(var a=0;a<4;a++){
+    var hs=[good].concat(HOSTS.filter(function(h){return h!==good}));
+    for(var i=0;i<hs.length;i++)try{var r=await one(hs[i],path);good=hs[i];return r}catch(e){err=e}
+    await sleep(1500*(a+1));
+  }
+  throw err;
+}
+async function pool(list,fn){
+  var n=0;
+  async function w(){while(n<list.length){var i=n++;await fn(list[i],i)}}
+  await Promise.all(Array.from({length:Math.min(PAR,list.length)},w));
+}
+async function coins(){
+  var out=[],cur="",seen={};
+  do{
+    seen[cur]=1;
+    var r=await get("/v5/market/instruments-info?category=linear&limit=1000"+(cur?"&cursor="+encodeURIComponent(cur):""));
+    (r.list||[]).forEach(function(x){
+      var lev=Number(x.leverageFilter&&x.leverageFilter.maxLeverage);
+      if(x.contractType==="LinearPerpetual"&&x.status==="Trading"&&/USDT$/.test(x.symbol)&&NOT_COIN.indexOf(String(x.symbolType||"").toLowerCase())<0&&EXCLUDE.indexOf(x.symbol)<0)out.push({s:x.symbol,big:lev>=LEV?1:0});
+    });
+    cur=r.nextPageCursor||"";
+  }while(cur&&!seen[cur]);
+  return out;
+}
+function kpath(s,iv,start,end,lim){return "/v5/market/kline?category=linear&symbol="+encodeURIComponent(s)+"&interval="+iv+"&start="+start+"&end="+end+"&limit="+lim}
+/* eskiden yeniye [açılış saati, açılış, yüksek, düşük, kapanış, ciro, miktar]; sadece kapanmış mumlar */
+async function klines(s,iv,ms,start,end){
+  var m=new Map();
+  for(var a=start;a<end;a+=1000*ms){
+    var r=await get(kpath(s,iv,a,Math.min(end,a+1000*ms)-1,1000));
+    (r.list||[]).forEach(function(c){var t=Number(c[0]);if(t>=start&&t+ms<=end)m.set(t,[t,+c[1],+c[2],+c[3],+c[4],+c[6],+c[5]])});
+  }
+  return Array.from(m.values()).sort(function(x,y){return x[0]-y[0]});
+}
+function roll(vals,n){ /* son n değerin ortancası (kendisi dahil); dolmadıysa null */
+  var w=[],out=[];
+  function pos(x){var a=0,b=w.length;while(a<b){var m=(a+b)>>1;if(w[m]<x)a=m+1;else b=m}return a}
+  vals.forEach(function(v,i){w.splice(pos(v),0,v);if(i>=n)w.splice(pos(vals[i-n]),1);out.push(i>=n-1?(n%2?w[n>>1]:(w[n/2-1]+w[n/2])/2):null)});
+  return out;
+}
+/* dalganın ilk spike'ları: [mum sırası, iz fiyatı, kaç kat] */
+function spikes(k){
+  var hs=new Map();k.forEach(function(c){var h=Math.floor(c[0]/HR);hs.set(h,(hs.get(h)||0)+c[5])});
+  var hk=Array.from(hs.keys()),mt=roll(hk.map(function(h){return hs.get(h)}),168),med=new Map();
+  hk.forEach(function(h,i){if(mt[i]!==null)med.set(h+1,mt[i])}); /* h+1 saatinde bilinen ortanca: h ve öncesi */
+  var out=[],sum=0,last=-1e9;
+  for(var i=0;i<k.length;i++){
+    var c=k[i],m=med.get(Math.floor(c[0]/HR));
+    if(i>=20&&c[0]-k[i-20][0]===20*M5&&sum>0&&m>0&&c[5]>=5*sum/20&&Math.abs(c[4]/c[1]-1)>=.01&&c[5]>=.1*m&&c[6]>0){
+      if(i-last>QUIET)out.push([i,c[5]/c[6],c[5]/(sum/20)]);
+      last=i;
+    }
+    sum+=c[5]-(i>=20?k[i-20][5]:0);
+  }
+  return out;
+}
+/* L fiyatına ilk geri dönüş; i: spike mumu */
+function touch(k,V,i,L){
+  var side=0,end=Math.min(k.length,i+1+LIFE);
+  for(var j=i+1;j<end;j++){
+    var c=k[j];
+    if(!side){var u=c[2]>=L*(1+AWAY),d=c[3]<=L*(1-AWAY);if(u&&d)return null;side=u?1:d?-1:0;continue}
+    if(side>0?c[3]>L:c[2]<L)continue;
+    if(V[j]<MINVOL||j+HOLD>=k.length||k[j+HOLD][0]-k[i][0]!==(j+HOLD-i)*M5)return null;
+    var p=side*(c[4]/L-1)/D; /* kapanışın yeri: -1 geçme sınırı, +1 dönme sınırı */
+    if(Math.abs(p)>=1)return null;
+    for(var q=j+1;q<=j+HOLD;q++){
+      var x=k[q],thru=side>0?x[3]<=L*(1-D):x[2]>=L*(1+D),back=side>0?x[2]>=L*(1+D):x[3]<=L*(1-D);
+      if(thru||back)return{t:c[0],side:side,y:(thru&&back?.5:thru?0:1)-p/2,w:q-j};
+    }
+    return{t:c[0],side:side,y:null,w:HOLD};
+  }
+  return null;
+}
+function events(k,big){
+  var V=[],v=0,out=[];
+  k.forEach(function(c,i){V.push(v);v+=c[5]-(i>=288?k[i-288][5]:0)}); /* mum açılırken bilinen 24 saatlik ciro */
+  spikes(k).forEach(function(s){
+    [0].concat(OFF).forEach(function(o){var e=touch(k,V,s[0],s[1]*(1+o));if(e){e.iz=o?0:1;e.kat=s[2];e.g=(e.side>0?'a':'b')+(k[s[0]][4]>=k[s[0]][1]?'y':'d')+Math.floor(2*Math.log2(1+(e.t-k[s[0]][0])/HR));e.big=big;out.push(e)}});
+  });
+  return out;
+}
+function median(a){a=a.slice().sort(function(x,y){return x-y});var m=a.length>>1;return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):null}
+/* her izin kıyası: aynı gruptaki (yön, spike yönü, geçen süre) sıradan fiyatların ortalaması; grupta 20'den az varsa iz sayılmaz */
+function match(ev){
+  var m={};ev.forEach(function(e){if(e.iz||e.y===null)return;var c=m[e.g]=m[e.g]||[0,0,[]];c[0]+=e.y;c[1]++;c[2].push(e.w)});
+  Object.keys(m).forEach(function(g){m[g][2]=median(m[g][2])});
+  return ev.filter(function(e){return e.iz&&e.y!==null&&m[e.g]&&m[e.g][1]>=20}).map(function(e){var c=m[e.g];return{t:e.t,side:e.side,y:e.y,c:c[0]/c[1],w:e.w,cw:c[2]}});
+}
+/* Fark (iz − sıradan) için %95 aralık: günler bütün olarak yeniden çekilir, coinler birlikte hareket ettiği için. */
+function range(ev){
+  var by={};ev.forEach(function(e){var h=Math.floor(e.t/D1),c=by[h]=by[h]||[0,0];c[0]+=e.y-e.c;c[1]++});
+  var hs=Object.values(by),out=[];
+  for(var r=0;r<2000&&hs.length;r++){
+    var a=0,b=0;for(var i=0;i<hs.length;i++){var x=hs[Math.floor(Math.random()*hs.length)];a+=x[0];b+=x[1]}
+    out.push(a/b);
+  }
+  out.sort(function(x,y){return x-y});
+  return out.length?[out[Math.floor(out.length*.025)],out[Math.floor(out.length*.975)]]:null;
+}
+function pc(v){return v===null?"—":"%"+(v*100).toFixed(1).replace(".",",")}
+/* hüküm baştan sabit: iki dönemde de fark şans payını aşmalı ve en az 3 puan olmalı (testin kendi sapması sahte veride 2 puana varıyor); işlemde kullanmak için geri dönüş en az %60 (±%2 hedef/stop, %0,40 maliyet) */
+function verdict(p){
+  if(p.some(function(x){return x.n<100||!x.ci}))return"örnek az";
+  if(p.every(function(x){return x.ci[0]>0&&x.y-x.c>=.03}))return p.every(function(x){return x.y>=NEED})?"iz tutuyor":"iz etkisi var ama masrafı karşılamaz";
+  if(p.every(function(x){return x.ci[1]<0}))return"iz tersine çalışıyor, daha kolay geçiliyor";
+  return"iz sıradan bir fiyat gibi";
+}
+function mean(a,f){return a.length?a.reduce(function(s,e){return s+f(e)},0)/a.length:null}
+/* E[dönem]: bütün olaylar */
+function analyze(E){
+  return RULES.map(function(R){
+    var ps=E.map(function(all){
+      var ev=all.filter(R.on);
+      var M=match(ev);
+      function g(f,side){return mean(M.filter(function(e){return!side||e.side===side}),function(e){return e[f]})}
+      return{n:M.length,m:ev.filter(function(e){return!e.iz&&e.y!==null}).length,y:g("y"),c:g("c"),ci:range(M),up:[g("y",1),g("c",1)],dn:[g("y",-1),g("c",-1)],w:[median(M.map(function(e){return e.w})),median(M.map(function(e){return e.cw}))]};
+    });
+    return{name:R.name,p:ps,verdict:verdict(ps)};
+  });
+}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function rows(s){
+  var a=s.p[0],b=s.p[1],p1=function(v){return(v*100).toFixed(1).replace(".",",")};
+  function two(l,f){return[l,f(a),f(b)]}
+  function vs(k){return function(x){return pc(x[k][0])+" / "+pc(x[k][1])}}
+  function dk(v){return v===null?"—":Math.round(v*5)+" dk"}
+  return[two("İze dönüş sayısı",function(x){return x.n}),two("Sıradan fiyata dönüş",function(x){return x.m}),two("İzde geri dönen",function(x){return pc(x.y)}),two("Sıradan fiyatta geri dönen (yazı tura %50)",function(x){return pc(x.c)}),
+    two("Fark, %95 aralık",function(x){return x.ci?p1(x.ci[0])+" / "+p1(x.ci[1]):"—"}),
+    two("Yukarıdan inince, iz / sıradan",vs("up")),two("Aşağıdan çıkınca, iz / sıradan",vs("dn")),
+    two("Karar süresi, iz / sıradan",function(x){return dk(x.w[0])+" / "+dk(x.w[1])})];
+}
+var text="";
+function show(A,coins,note){
+  var o=$("out");o.textContent="";text="İz testi · 2 × "+DAYS+" gün · 5 dakikalık mum · iz: spike ortalama fiyatı · %5 uzaklaşıp dönüş · ±%2 · "+coins;
+  A.forEach(function(s){
+    var d=el("div","card");d.appendChild(el("h2","",s.name+": "+s.verdict));text+="\n\n"+s.name+": "+s.verdict+" (son 60 gün | önceki 60 gün)";
+    var t=el("table"),h=el("tr");["","Son 60 gün","Önceki 60"].forEach(function(x){h.appendChild(el("th","",x))});t.appendChild(h);
+    rows(s).forEach(function(r){var tr=el("tr");r.forEach(function(x){tr.appendChild(el("td","",String(x)))});t.appendChild(tr);text+="\n  "+r[0]+": "+r[1]+" | "+r[2]});
+    d.appendChild(t);o.appendChild(d);
+  });
+  if(note)text+="\n"+note;
+  $("copy").hidden=false;$("copy").textContent="Sonucu kopyala";
+}
+async function run(){
+  $("go").disabled=true;$("copy").hidden=true;$("out").textContent="";
+  var lock=null,fail=[],E=[[],[]],used=[0,0],done=0;
+  try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+  try{
+    $("s").textContent="Coinler yükleniyor...";
+    var list=await coins(),end=Math.floor((Date.now()+clock)/HR)*HR,L=DAYS*D1,start=end-2*L-WARM*D1;
+    await pool(list,async function(c){
+      try{
+        /* hiçbir günü 5M$'a ulaşmayan coinde 24 saatlik ciro 10M$ olamaz: 5 dk mumları boşuna indirilmez */
+        var day=await klines(c.s,"D",D1,Math.floor(start/D1)*D1,Math.ceil(end/D1)*D1+D1);
+        if(day.some(function(d){return d[5]>=MINVOL/2})){
+          var k=await klines(c.s,"5",M5,start,end);used[c.big]++;
+          events(k,c.big).forEach(function(e){if(e.t>=end-L)E[0].push(e);else if(e.t>=end-2*L)E[1].push(e)});
+        }
+      }catch(e){fail.push(c.s)}
+      $("s").textContent="Coinler ölçülüyor "+(++done)+"/"+list.length;
+    });
+    if(!used[0]&&!used[1])throw new Error("Veri gelmedi");
+    var note=fail.length?fail.length+" coinde veri alınamadı":"";
+    show(analyze(E),used[0]+" coin 50x altı, "+used[1]+" coin 50x ve üzeri",note);
+    $("s").textContent="Bitti · "+new Date().toLocaleTimeString("tr-TR")+(note?" · "+note:"");
+  }catch(e){$("s").textContent="Test yapılamadı. "+(e&&e.message?e.message:e)}
+  try{if(lock)await lock.release()}catch(e){}
+  $("go").disabled=false;
+}
+$("go").addEventListener("click",run);
+$("copy").addEventListener("click",function(){
+  function ok(){$("copy").textContent="Kopyalandı"}
+  function old(){var t=el("textarea");t.value=text;document.body.appendChild(t);t.select();try{if(document.execCommand("copy"))ok()}catch(e){}t.remove()}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(ok,old);else old();
+});
+</script></body></html>
