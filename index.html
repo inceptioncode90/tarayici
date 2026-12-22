@@ -491,7 +491,8 @@ var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
 var LOOK_H = 48; /* 15 dk mumlarıyla kayan İlgi bu kadar geriye hesaplanır */
 /* Orijin bir kez bulununca saklanır, sonraki kontroller değiştirmez: originBy[coin] = { start, open, usd, avg, ilgi }.
    Silinir: coin listeden çıkınca ya da fiyat orijin mumunun açılışının %3 altında kapanınca. */
-var ORIGIN_KEY = "orijin_v1", originBy = restore(ORIGIN_KEY, {});
+try { localStorage.removeItem("orijin_v1"); } catch (e) {} /* eski kuralla (4 saat dinlenince yeni orijin) bulunanlar yeniden aranır */
+var ORIGIN_KEY = "orijin_v2", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
 var stayBy = restore(STAY_KEY, {});
@@ -705,20 +706,19 @@ function loadInterest(list) {
   }).then(function() { return bad; });
 }
 /* Spike (22 Aralık, orijin): kapanmış 3 dk mumda yukarı en az %1 hareket, önceki 20 mumun ortalamasının en az 5 katı ciro ve normal bir saatin (ortanca) en az %10'u.
-   Orijin: dalganın İlgi'yi 2x'e taşıyan ilk spike'ı.
+   Orijin: coinin İlgi'yi 2x'e taşıyan ilk spike'ı.
    İlgi burada mum kapanırkenki son 60 dakikanın cirosu ÷ ortanca saat. Eşikler sabittir, Min. kat ayarı orijini değiştirmez.
-   Bulunan orijin saklanır (originBy). Henüz saklanmamışsa aranırken dalga şu hâllerde biter, sonraki spike orijin olur: fiyat orijin mumunun açılışının %3 altında kapanırsa ya da İlgi 4 saat boyunca 2x'in altında kalırsa.
+   Bulunan orijin saklanır (originBy). Coin dinlenip yeniden vursa da orijin aynı kalır; sadece fiyat orijin mumunun açılışının %3 altında kapanırsa silinir, sonraki spike orijin olur.
    Sadece İlgi'si süren coinler için, coin başına tek istek (son 50 saat). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
-var spikeBy = {}, SPIKE_TF = 3, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_DROP = 0.03, WAVE_CALM = 4 * HOUR;
+var spikeBy = {}, SPIKE_TF = 3, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_DROP = 0.03;
 function findWave(bars, med) {
-  var list = bars.slice().reverse(), prev = 0, first = null, last = 0, il = []; /* prev: önceki 20 mumun (60 dk) cirosu */
+  var list = bars.slice().reverse(), prev = 0, first = null, il = []; /* prev: önceki 20 mumun (60 dk) cirosu */
   list.forEach(function(c, i) {
     var t = Number(c[0]), open = Number(c[1]), close = Number(c[4]), qty = Number(c[5]), usd = Number(c[6]), old = i >= SPIKE_AVG ? Number(list[i - SPIKE_AVG][6]) : 0;
     var n = i >= SPIKE_AVG ? prev - Number(list[i - SPIKE_AVG][6]) + usd : 0, ilgi = n / med; /* bu mum dahil son 60 dk */
     if (i >= SPIKE_AVG) {
       il.push(ilgi);
-      if (first && (close < first.open * (1 - WAVE_DROP) || t - last >= WAVE_CALM)) first = null;
-      if (ilgi >= WAVE_ILGI) last = t;
+      if (first && close < first.open * (1 - WAVE_DROP)) first = null;
       if (!first && prev > 0 && usd >= SPIKE_X * prev / SPIKE_AVG && usd >= SPIKE_MIN * med && close / open - 1 >= SPIKE_MOVE - 1e-9 && ilgi >= WAVE_ILGI) {
         first = { start: t, open: open, usd: usd, avg: qty > 0 ? usd / qty : close, ilgi: ilgi };
       }
