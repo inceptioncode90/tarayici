@@ -489,6 +489,11 @@ if (!Array.isArray(watch)) watch = [];
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
 var LOOK_H = 48; /* 15 dk mumlarıyla kayan İlgi bu kadar geriye hesaplanır */
+/* Orijin bir kez bulununca saklanır, sonraki kontroller değiştirmez: originBy[coin] = { start, open, usd, avg, ilgi }.
+   Silinir: coin listeden çıkınca ya da fiyat orijin mumunun açılışının %3 altında kapanınca. */
+var ORIGIN_KEY = "orijin_v1", originBy = restore(ORIGIN_KEY, {});
+if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
+Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
@@ -503,6 +508,8 @@ function removeWatch(symbol) {
   watch.splice(i, 1);
   delete stayBy[symbol];
   delete spikeBy[symbol];
+  delete originBy[symbol];
+  store(ORIGIN_KEY, originBy);
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
@@ -700,7 +707,7 @@ function loadInterest(list) {
 /* Spike (22 Aralık, orijin): kapanmış 3 dk mumda yukarı en az %1 hareket, önceki 20 mumun ortalamasının en az 5 katı ciro ve normal bir saatin (ortanca) en az %10'u.
    Orijin: dalganın İlgi'yi 2x'e taşıyan ilk spike'ı.
    İlgi burada mum kapanırkenki son 60 dakikanın cirosu ÷ ortanca saat. Eşikler sabittir, Min. kat ayarı orijini değiştirmez.
-   Dalga biter, sonraki spike yeni orijin olur: fiyat orijin mumunun açılışının %3 altında kapanırsa ya da İlgi 4 saat boyunca 2x'in altında kalırsa.
+   Bulunan orijin saklanır (originBy). Henüz saklanmamışsa aranırken dalga şu hâllerde biter, sonraki spike orijin olur: fiyat orijin mumunun açılışının %3 altında kapanırsa ya da İlgi 4 saat boyunca 2x'in altında kalırsa.
    Sadece İlgi'si süren coinler için, coin başına tek istek (son 50 saat). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
 var spikeBy = {}, SPIKE_TF = 3, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_DROP = 0.03, WAVE_CALM = 4 * HOUR;
 function findWave(bars, med) {
@@ -725,7 +732,18 @@ function findWave(bars, med) {
 function loadSpikes(list) {
   return pool(list.filter(function(s) { return hotOf(s); }), PAR, function(symbol) {
     return get(klinePath(symbol, String(SPIKE_TF), 1000)).then(function(r) {
-      spikeBy[symbol] = findWave(closedOf(r.list || [], SPIKE_TF * 60000), interestBy[symbol].med);
+      var bars = closedOf(r.list || [], SPIKE_TF * 60000), rec = findWave(bars, interestBy[symbol].med), o = originBy[symbol];
+      if (o) {
+        var drop = 0; /* orijinden sonra %3 altında kapanan son mum */
+        bars.forEach(function(c) { var t = Number(c[0]); if (t > o.start && t > drop && Number(c[4]) < o.open * (1 - WAVE_DROP)) drop = t; });
+        if (!drop) rec.first = o;
+        else if (rec.first && rec.first.start <= drop) rec.first = null;
+      }
+      if (watch.indexOf(symbol) >= 0) {
+        if (rec.first) originBy[symbol] = rec.first; else delete originBy[symbol];
+        store(ORIGIN_KEY, originBy);
+      }
+      spikeBy[symbol] = rec;
     }).catch(function() { spikeBy[symbol] = { err: true }; });
   });
 }
