@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>İlgi Her Yıl Testi</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.4 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:12px 8px 40px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 8px}
+.row{display:flex;gap:6px}
+select,button{height:44px;font-size:16px;border-radius:7px;border:1px solid #345;background:#1b2638;color:#eee;padding:4px 10px;flex:1}
+#go{background:#2a8;border:0;color:#fff;font-weight:600}
+button:disabled,select:disabled{opacity:.6}
+#s{margin:10px 2px;color:#9ab;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.card{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:10px;margin-top:8px}
+.card h2{font-size:14px;margin:0 0 6px}
+.big{font-size:16px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 4px;border-top:1px solid #1f2c42;text-align:right;white-space:nowrap}
+th{color:#9ab;font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left;color:#9ab;white-space:normal}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>İlgi Her Yıl Testi</h1>
+<div class="row"><button id="go" type="button">Başlat</button></div>
+<div id="s" role="status"></div>
+<div id="out"></div>
+<button id="copy" type="button" style="width:100%;margin-top:8px" hidden>Sonucu kopyala</button>
+<script>
+/* Soru: İlgi büyük hareketi son 4 yılın her birinde haber veriyor mu? 1 saatlik kapanmış mumlar. Telefona kayıt yazmaz.
+   Ölçü Sığ İlgi testiyle aynı ve yine 60 günlük parçalarla (büyük = coinin o 60 gündeki en hareketli %20'si); 6 parça bir yılı (360 gün) verir.
+   İlgi: saatin cirosu ÷ son 168 saatin ortancası. O anki 24 saatlik hacim ≥ 10M$. Kıyas: aynı coin, aynı 60 gün, günün aynı saati, İlgi sınırın altındayken.
+   Sakinken: o saat dahil son 6 saatin hiçbirinde mum boyu kendi ortancasının 2 katına çıkmamış; kıyas da böyle saatler. İlgi'nin bilgisi sadece "sert mum" bilgisi mi, bunu ayırır.
+   Kaldıraç ayrımı bugünkü kaldıraca göre. Bugün listede olmayan coinler yok. */
+var HOSTS=["api.bybit.com","api.bytick.com"],PAR=8,HR=3600000,MINVOL=10e6,LEV=50,TOP=.8,DAYS=60,PARTS=6,YEARS=4,WARM=192;
+function off(x){return function(f){return f.ilgi<x}}
+function calm(f){return f.ilgi>=4&&f.calm}
+function calmOff(f){return f.ilgi<4&&f.calm}
+var RULES=[
+  {big:0,name:"50x altı, İlgi 4x+",wait:4,on:function(f){return f.ilgi>=4},off:off(4)},
+  {big:0,name:"50x altı, İlgi 2x+",wait:4,on:function(f){return f.ilgi>=2},off:off(2)},
+  {big:0,name:"50x altı, sakinken İlgi 4x+",wait:4,on:calm,off:calmOff},
+  {big:1,name:"50x ve üzeri, İlgi 4x+",wait:4,on:function(f){return f.ilgi>=4},off:off(4)},
+  {big:1,name:"50x ve üzeri, İlgi 2x+",wait:4,on:function(f){return f.ilgi>=2},off:off(2)},
+  {big:1,name:"50x ve üzeri, sakinken İlgi 4x+",wait:4,on:calm,off:calmOff}
+];
+var NOT_COIN=["stock","commodity","forex","etf","xstocks","mstocks"];
+var EXCLUDE=["XAUTUSDT","PAXGUSDT","XAUUSDT","XAGUSDT","USDCUSDT","USDEUSDT","FDUSDUSDT","DAIUSDT","TUSDUSDT","PYUSDUSDT","USD1USDT","RLUSDUSDT","USDDUSDT","USDTBUSDT"];
+var $=function(i){return document.getElementById(i)},clock=0,good=HOSTS[0];
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function one(h,path){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
+  try{
+    var r=await fetch("https://"+h+path,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    var j=await r.json();
+    if(j.retCode!==0)throw new Error(j.retMsg||"API "+j.retCode);
+    if(Number(j.time)>0)clock=Number(j.time)-Date.now();
+    return j.result;
+  }finally{clearTimeout(t)}
+}
+async function get(path){
+  var err;
+  for(var a=0;a<4;a++){
+    var hs=[good].concat(HOSTS.filter(function(h){return h!==good}));
+    for(var i=0;i<hs.length;i++)try{var r=await one(hs[i],path);good=hs[i];return r}catch(e){err=e}
+    await sleep(1500*(a+1));
+  }
+  throw err;
+}
+async function pool(list,fn){
+  var n=0;
+  async function w(){while(n<list.length){var i=n++;await fn(list[i],i)}}
+  await Promise.all(Array.from({length:Math.min(PAR,list.length)},w));
+}
+async function coins(){
+  var out=[],cur="",seen={};
+  do{
+    seen[cur]=1;
+    var r=await get("/v5/market/instruments-info?category=linear&limit=1000"+(cur?"&cursor="+encodeURIComponent(cur):""));
+    (r.list||[]).forEach(function(x){
+      var lev=Number(x.leverageFilter&&x.leverageFilter.maxLeverage);
+      if(x.contractType==="LinearPerpetual"&&x.status==="Trading"&&/USDT$/.test(x.symbol)&&NOT_COIN.indexOf(String(x.symbolType||"").toLowerCase())<0&&EXCLUDE.indexOf(x.symbol)<0)out.push({s:x.symbol,big:lev>=LEV?1:0,t0:Math.floor((+x.launchTime||0)/HR)*HR});
+    });
+    cur=r.nextPageCursor||"";
+  }while(cur&&!seen[cur]);
+  return out;
+}
+function kpath(s,iv,start,end,lim){return "/v5/market/kline?category=linear&symbol="+encodeURIComponent(s)+"&interval="+iv+"&start="+start+"&end="+end+"&limit="+lim}
+/* eskiden yeniye [açılış saati, açılış, yüksek, düşük, kapanış, ciro]; sadece kapanmış mumlar */
+async function klines(s,iv,ms,start,end){
+  var m=new Map();
+  for(var a=start;a<end;a+=1000*ms){
+    var r=await get(kpath(s,iv,a,Math.min(end,a+1000*ms)-1,1000));
+    (r.list||[]).forEach(function(c){var t=Number(c[0]);if(t>=start&&t+ms<=end)m.set(t,[t,+c[1],+c[2],+c[3],+c[4],+c[6]])});
+  }
+  return Array.from(m.values()).sort(function(x,y){return x[0]-y[0]});
+}
+function roll(vals,n){ /* son n değerin ortancası (kendisi dahil); dolmadıysa null */
+  var w=[],out=[];
+  function pos(x){var a=0,b=w.length;while(a<b){var m=(a+b)>>1;if(w[m]<x)a=m+1;else b=m}return a}
+  vals.forEach(function(v,i){w.splice(pos(v),0,v);if(i>=n)w.splice(pos(vals[i-n]),1);out.push(i>=n-1?(n%2?w[n>>1]:(w[n/2-1]+w[n/2])/2):null)});
+  return out;
+}
+function features(k){
+  var tv=k.map(function(c){return c[5]}),rg=k.map(function(c){return(c[2]-c[3])/c[3]}),mt=roll(tv,168),mr=roll(rg,168),v=0,loud=-99;
+  return k.map(function(c,i){
+    v+=tv[i]-(i>=24?tv[i-24]:0);
+    var x=mt[i]>0?tv[i]/mt[i]:0;if(!(mr[i]>0)||rg[i]>=2*mr[i])loud=i;
+    return i<WARM||c[0]-k[i-WARM][0]!==WARM*HR||v<MINVOL?null:{ilgi:x,calm:i-loud>=6,own:rg[i],bull:c[4]>=c[1]?1:-1};
+  });
+}
+/* bir coin, bir kural, bir dönem [from,to): olaylar */
+function events(k,F,R,from,to){
+  var n=k.length,H=R.wait,mv=new Array(n).fill(null),all=[],ev=[],next=0;
+  for(var i=0;i<n;i++){
+    if(!F[i]||i+H>=n||k[i][0]<from||k[i+H][0]>=to||k[i+H][0]-k[i][0]!==H*HR)continue;
+    var e=k[i][4],m=0;for(var j=i+1;j<=i+H;j++)m=Math.max(m,k[j][2]-e,e-k[j][3]);
+    mv[i]=m/e;all.push(mv[i]);
+  }
+  if(all.length<72)return[];
+  all.sort(function(a,b){return a-b});
+  var lim=all[Math.floor(all.length*TOP)],ctl={};
+  for(i=0;i<n;i++)if(mv[i]!==null&&R.off(F[i])){var h=k[i][0]/HR%24,c=ctl[h]=ctl[h]||[0,0];c[1]++;if(mv[i]>=lim)c[0]++}
+  for(i=0;i<n;i++){
+    if(mv[i]===null||i<next||!R.on(F[i]))continue;
+    next=i+H;c=ctl[k[i][0]/HR%24];if(!c)continue;
+    ev.push({t:k[i][0],y:mv[i]>=lim?1:0,c:c[0]/c[1],mv:mv[i],own:F[i].own,dir:Math.sign((k[i+H][4]-k[i][4])*F[i].bull)});
+  }
+  return ev;
+}
+function median(a){a=a.slice().sort(function(x,y){return x-y});var m=a.length>>1;return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):null}
+/* Fark için %95 aralık: hareketlilik saatlerce sürdüğü ve coinlere birlikte yayıldığı için günler yeniden çekilir. */
+function range(ev){
+  var by={};ev.forEach(function(e){var h=Math.floor(e.t/86400000),c=by[h]=by[h]||[0,0];c[0]+=e.y-e.c;c[1]++});
+  var hs=Object.values(by),out=[];
+  for(var r=0;r<2000&&hs.length;r++){
+    var a=0,b=0;for(var i=0;i<hs.length;i++){var x=hs[Math.floor(Math.random()*hs.length)];a+=x[0];b+=x[1]}
+    out.push(a/b);
+  }
+  out.sort(function(x,y){return x-y});
+  return out.length?[out[Math.floor(out.length*.025)],out[Math.floor(out.length*.975)]]:null;
+}
+function pc(v){return v===null?"—":"%"+(v*100).toFixed(1).replace(".",",")}
+/* hüküm baştan sabit: örneği yeten her yılda fark şans payını aşmalı ve en az 1,5 kat olmalı */
+function verdict(p){
+  var q=p.filter(function(x){return x.n>=100&&x.ci&&x.c>0});
+  if(q.length<2)return"örnek az";
+  var ek=q.length<p.length?" ("+q.length+" yıl)":"";
+  if(q.every(function(x){return x.ci[0]>0}))return(q.every(function(x){return x.y/x.c>=1.5})?"her yıl haber veriyor":"her yıl var ama zayıf yıl da var")+ek;
+  return"yıldan yıla değişiyor"+ek;
+}
+function analyze(E){
+  function mean(a,f){return a.length?a.reduce(function(s,e){return s+f(e)},0)/a.length:null}
+  return RULES.map(function(R,q){
+    var ps=E[q].map(function(ev){
+      var dr=ev.filter(function(e){return e.dir});
+      return{n:ev.length,y:mean(ev,function(e){return e.y}),c:mean(ev,function(e){return e.c}),ci:range(ev),mv:median(ev.map(function(e){return e.mv})),own:median(ev.map(function(e){return e.own})),bad:mean(dr,function(e){return e.dir<0?1:0})};
+    });
+    return{name:R.name,wait:R.wait,dir:R.dir,p:ps,verdict:verdict(ps)};
+  });
+}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function rows(s){
+  function all(l,f){return[l].concat(s.p.map(function(x){return x.n?f(x):"—"}))}
+  function p0(v){return"%"+(v*100).toFixed(0)}
+  return[all("Örnek",function(x){return x.n}),all("Büyük hareket",function(x){return p0(x.y)}),all("İlgi yokken",function(x){return p0(x.c)}),
+    all("Kaç kat",function(x){return x.c>0?(x.y/x.c).toFixed(2).replace(".",",")+"x":"—"}),
+    all("Fark, en az",function(x){return x.ci?(x.ci[0]*100).toFixed(1).replace(".",","):"—"}),all("Fark, en çok",function(x){return x.ci?(x.ci[1]*100).toFixed(1).replace(".",","):"—"}),
+    all("4 saatte hareket",function(x){return pc(x.mv)}),all("4 saat sonra ters",function(x){return p0(x.bad)})];
+}
+function pc2(v){return v===null?"—":"%"+(v*100).toFixed(2).replace(".",",")}
+var text="",COLS=[];
+function show(A,coins,note){
+  var o=$("out");o.textContent="";text="İlgi her yıl testi · "+YEARS+" yıl · "+coins;
+  A.forEach(function(s){
+    var d=el("div","card");d.appendChild(el("h2","",s.name+": "+s.verdict));text+="\n\n"+s.name+": "+s.verdict+" ("+COLS.join(" | ")+")";
+    var t=el("table"),h=el("tr");[""].concat(COLS).forEach(function(x){h.appendChild(el("th","",x))});t.appendChild(h);
+    rows(s).forEach(function(r){var tr=el("tr");r.forEach(function(x){tr.appendChild(el("td","",String(x)))});t.appendChild(tr);text+="\n  "+r[0]+": "+r.slice(1).join(" | ")});
+    d.appendChild(t);o.appendChild(d);
+  });
+  if(note)text+="\n"+note;
+  $("copy").hidden=false;$("copy").textContent="Sonucu kopyala";
+}
+async function run(){
+  $("go").disabled=true;$("copy").hidden=true;$("out").textContent="";
+  var lock=null,fail=[],E=RULES.map(function(){return Array.from({length:YEARS},function(){return[]})}),used=[0,0],done=0;
+  try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+  try{
+    $("s").textContent="Coinler yükleniyor...";
+    var list=await coins(),end=Math.floor((Date.now()+clock)/HR)*HR,L=DAYS*86400000,start=end-YEARS*PARTS*L-(WARM+1)*HR;
+    COLS=[];for(var y=0;y<YEARS;y++)COLS.push(String(new Date(end-(y*PARTS+PARTS/2)*L).getUTCFullYear()));
+    await pool(list,async function(c){
+      try{
+        var k=await klines(c.s,"60",HR,Math.max(start,c.t0),end),F=features(k);
+        if(F.some(Boolean)){
+          used[c.big]++;
+          RULES.forEach(function(R,q){if(R.big===c.big)for(var z=0;z<YEARS*PARTS;z++)events(k,F,R,end-(z+1)*L,end-z*L).forEach(function(e){E[q][Math.floor(z/PARTS)].push(e)})});
+        }
+      }catch(e){fail.push(c.s)}
+      $("s").textContent="Coinler ölçülüyor "+(++done)+"/"+list.length;
+    });
+    if(!used[0]&&!used[1])throw new Error("Veri gelmedi");
+    var note=fail.length?fail.length+" coinde veri alınamadı":"";
+    show(analyze(E),used[0]+" coin 50x altı, "+used[1]+" coin 50x ve üzeri",note);
+    $("s").textContent="Bitti · "+new Date().toLocaleTimeString("tr-TR")+(note?" · "+note:"");
+  }catch(e){$("s").textContent="Test yapılamadı. "+(e&&e.message?e.message:e)}
+  try{if(lock)await lock.release()}catch(e){}
+  $("go").disabled=false;
+}
+$("go").addEventListener("click",run);
+$("copy").addEventListener("click",function(){
+  function ok(){$("copy").textContent="Kopyalandı"}
+  function old(){var t=el("textarea");t.value=text;document.body.appendChild(t);t.select();try{if(document.execCommand("copy"))ok()}catch(e){}t.remove()}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(ok,old);else old();
+});
+</script></body></html>
