@@ -647,10 +647,9 @@ function spikeLines(symbol) {
   if (!first) return [el("span", "sm", "– yok")];
   var p = t ? Number(t.lastPrice) : 0;
   if (p > 0) {
-    var dir = first.move > 0 ? 1 : -1, ch = p / first.avg - 1, l = el("span", "row");
+    var ch = p / first.avg - 1, l = el("span", "row");
     l.appendChild(el("span", "", "girişten beri "));
     l.appendChild(el("span", ch >= 0 ? "up" : "down", (ch >= 0 ? "+" : "-") + "%" + Math.abs(ch * 100).toFixed(1)));
-    l.appendChild(el("span", "", " · " + (ch * dir >= 0 ? "tutunuyor" : (p - first.open) * dir > 0 ? "eriyor" : "geri verdi")));
     out.push(l);
   }
   return out;
