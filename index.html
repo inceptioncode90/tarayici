@@ -387,12 +387,12 @@ var steps = {
     var m = num("oi", 2) * 1e6;
     return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
   },
-  /* İlgi: son kapanmış saatin cirosu, coinin 7 günlük ortanca saatinin en az Min. kat'ı */
+  /* İlgi (kayan saat): son 60 dakikanın cirosu, coinin 7 günlük ortanca saatinin en az Min. kat'ı */
   il: function(l) {
     var mult = ilMult();
     return scan(l, "İlgi aranıyor", function(x) {
-      return loadHours(x.symbol).then(function(rec) {
-        var a = rec.hours[0];
+      return loadRoll(x.symbol).then(function(rec) {
+        var a = rec.pts[0];
         if (!a) { noData++; return false; }
         if (a.ratio < mult) return false;
         x.il = a;
@@ -483,7 +483,7 @@ $("go").addEventListener("click", function() {
     list.forEach(function(x) {
       if (watch.indexOf(x.symbol) < 0) { watch.push(x.symbol); added++; }
       else if (all) return;
-      setStay(x.symbol, (x.il ? x.il.start + HOUR : srvNow()) + STAY_H * HOUR);
+      setStay(x.symbol, (x.il ? x.il.t : srvNow()) + STAY_H * HOUR);
     });
     store(WATCH_KEY, watch); store(STAY_KEY, stayBy);
     if (added) $("s").textContent += " · " + added + " coin listeye eklendi";
@@ -520,9 +520,10 @@ if (!Array.isArray(watch)) watch = [];
 })();
 
 /* Listede kalma süresi: stayBy[coin] = { t: çıkış saati }.
-   İlgi Min. kat'ı geçen saatin kapanışından sonra STAY_H saat (testin ölçtüğü süre); yenisi gelirse uzar.
+   Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
+var LOOK_H = 13; /* İlgi'nin başlangıcı en fazla bu kadar geriye aranır (1 dk mumlarında tek istek sınırı 1000) */
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
@@ -582,7 +583,7 @@ function oiText(symbol) {
   if (i && i.oi !== null) t += " " + (i.oi >= 0 ? "▲" : "▼") + "%" + Math.abs(i.oi * 100).toFixed(0) + " (24s)";
   return t;
 }
-/* sıralamada kullanılan İlgi: son kapanmış saat, kartta yazdığı hassasiyetle; değeri olmayan alta */
+/* sıralamada kullanılan İlgi: son 60 dakika, kartta yazdığı hassasiyetle; değeri olmayan alta */
 function ilgiKey(symbol) {
   var i = interestBy[symbol];
   if (!i || i.ratio === null || !isFinite(i.ratio)) return -1;
@@ -590,38 +591,60 @@ function ilgiKey(symbol) {
 }
 function katText(v) { return v < 0.1 ? v.toFixed(2) : v.toFixed(1); }
 function watchCmp(a, b) { return ilgiKey(b) - ilgiKey(a) || watch.indexOf(a) - watch.indexOf(b); }
-/* Son STAY_H kapanmış saat içinde İlgi'si Min. kat'ı geçen en yeni saat ({ start, ratio }); yoksa null.
+/* Son STAY_H saatte kayan İlgi'nin Min. kat'ı geçtiği en yeni an ({ t, ratio }); yoksa null.
    Kayıt tutulmaz, her seferinde mumlardan ve şimdiki ayardan bulunur. */
-function hotOf(symbol) {
+function hotIdx(symbol) {
   var i = interestBy[symbol], m = ilMult(), end = srvNow() - STAY_H * HOUR;
-  if (!i || !i.hours) return null;
-  for (var k = 0; k < i.hours.length; k++) if (i.hours[k].ratio >= m && i.hours[k].start + HOUR > end) return i.hours[k];
-  return null;
+  if (!i || !i.pts) return -1;
+  for (var k = 0; k < i.pts.length; k++) if (i.pts[k].ratio >= m && i.pts[k].t > end) return k;
+  return -1;
+}
+function hotOf(symbol) { var k = hotIdx(symbol); return k < 0 ? null : interestBy[symbol].pts[k]; }
+/* İlgi'nin kesintisiz sürdüğü dönemin başı: o ilk anın baktığı 60 dakikanın başlangıcı. Spike buradan itibaren aranır.
+   İlgi yoksa null; başlangıç LOOK_H saatten eskiyse 0. */
+function hotFrom(symbol) {
+  var k = hotIdx(symbol), m = ilMult();
+  if (k < 0) return null;
+  var p = interestBy[symbol].pts;
+  while (k + 1 < p.length && p[k + 1].ratio >= m) k++;
+  return k === p.length - 1 ? 0 : p[k].t - HOUR;
 }
 function ilMult() { return Math.max(1, num("ilMult", 4)); }
 /* İlgi satırı: yön yazılmaz (testte İlgi yön bilgisi vermedi) */
 function ilgiLine(symbol) {
   var i = interestBy[symbol], h = hotOf(symbol);
   if (!i || i.ratio === null) return null;
-  if (!h) return el("span", "sm", "– yok · son saat " + katText(i.ratio) + "x < " + ilMult() + "x");
-  return el("span", "", "⏳ " + katText(h.ratio) + "x · " + hhmm(h.start) + " mumu · bitiş " + hhmm(h.start + (1 + STAY_H) * HOUR)
-    + (h.start === i.hours[0].start ? "" : " · son saat " + katText(i.ratio) + "x"));
+  if (!h) return el("span", "sm", "– yok · son 1 saat " + katText(i.ratio) + "x < " + ilMult() + "x");
+  if (h === i.pts[0]) return el("span", "", "⏳ " + katText(h.ratio) + "x · son 1 saat");
+  return el("span", "", "⏳ " + katText(h.ratio) + "x · " + hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 1 saat " + katText(i.ratio) + "x");
 }
-/* Spike satırları: 1, 3 ve 5 dk'nın son SPIKE_H saatteki en yeni spike'ı; sadece bilgi (listeye coin sokmaz, sıralamaya girmez) */
+/* Spike satırları: İlgi'yi başlatan ilk 1, 3 ve 5 dk spike'ı ve o andan beri fiyat. Sadece bilgi (listeye coin sokmaz, sıralamaya girmez).
+   İlgi yoksa satır yazılmaz. */
 function spikeLines(symbol) {
-  var r = spikeBy[symbol], out = [];
-  if (!r) return [];
+  var r = spikeBy[symbol], from = hotFrom(symbol), out = [], first = null, t = tickers[symbol];
+  if (!r || from === null) return [];
   if (r.err) return [el("span", "muted", "veri alınamadı")];
+  if (!from) return [el("span", "sm", "– başlangıç " + LOOK_H + " saatten eski")];
   SPIKE_TF.forEach(function(n) {
-    var x = r[n];
-    if (!x || x.start + n * 60000 <= srvNow() - SPIKE_H * HOUR) return;
+    var x = r[n].filter(function(y) { return y.start + n * 60000 > from; })[0]; /* eskiden yeniye */
+    if (!x) return;
+    if (!first) first = x;
     var d = el("span", "row");
     d.appendChild(el("span", "", n + " dk "));
     d.appendChild(el("span", x.move > 0 ? "up" : "down", (x.move > 0 ? "▲" : "▼") + " %" + Math.abs(x.move * 100).toFixed(1)));
     d.appendChild(el("span", "", " · " + (x.kat >= 100 ? x.kat.toFixed(0) : x.kat.toFixed(1)) + "x · " + usdText(x.usd) + " · " + hhmm(x.start)));
     out.push(d);
   });
-  return out.length ? out : [el("span", "sm", "– yok")];
+  if (!first) return [el("span", "sm", "– yok")];
+  var p = t ? Number(t.lastPrice) : 0;
+  if (p > 0) {
+    var dir = first.move > 0 ? 1 : -1, ch = p / first.close - 1, l = el("span", "row");
+    l.appendChild(el("span", "", "o andan beri "));
+    l.appendChild(el("span", ch >= 0 ? "up" : "down", (ch >= 0 ? "+" : "-") + "%" + Math.abs(ch * 100).toFixed(1)));
+    l.appendChild(el("span", "", " · " + (ch * dir >= 0 ? "tutunuyor" : (p - first.open) * dir > 0 ? "eriyor" : "geri verdi")));
+    out.push(l);
+  }
+  return out;
 }
 function usdText(v) { return v >= 999500 ? (v / 1e6).toFixed(1) + "M$" : v >= 1000 ? (v / 1000).toFixed(0) + "K$" : v.toFixed(0) + "$"; }
 function volSpan(symbol) {
@@ -682,76 +705,90 @@ function todayTag(w) {
   if (!w || w.err || !w.live || w.live === w.trend) return null;
   return el("span", "muted", "ⓘ Bugün canlı: " + (w.live === "up" ? "▲" : w.live === "down" ? "▼" : "↔"));
 }
-/* İlgi = kapanmış saatin cirosu ÷ o saat dahil son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
+/* İlgi (22 Aralık: kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
+   60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
    AP değişimi = şimdiki açık pozisyon ÷ 24 saat önceki − 1 (Bybit open-interest, 1 saatlik).
-   hourBy[coin] = { h, hours: son STAY_H saat, yeniden eskiye { start, ratio } }: tarama ve liste aynı veriyi kullanır, saatte bir istek.
-   interestBy[coin] = { h, hours, ratio: son saat, oi }. */
-var interestBy = {}, hourBy = {};
+   hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
+   interestBy[coin] = { h: AP'nin saati, at, pts, ratio: şu an, med, oi }. */
+var interestBy = {}, hourBy = {}, rollBy = {}, Q = 900000;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
 function hourNow() { return Math.floor(srvNow() / HOUR) * HOUR; }
 function loadHours(symbol) {
   var h = hourNow(), old = hourBy[symbol];
   if (old && old.h === h) return Promise.resolve(old);
-  return get(klinePath(symbol, "60", 168 + STAY_H + 1)).then(function(r) {
-    var c = closedOf(r.list || [], HOUR), rec = { h: h, hours: [] };
-    for (var i = 0; i < STAY_H; i++) {
-      var w = c.slice(i, i + 168).map(function(x) { return Number(x[6]); }), med = median(w);
-      if (w.length < 24 || !(med > 0)) break;
-      rec.hours.push({ start: Number(c[i][0]), ratio: w[0] / med });
-    }
+  return get(klinePath(symbol, "60", 169)).then(function(r) {
+    var c = closedOf(r.list || [], HOUR), w = c.slice(0, 168).map(function(x) { return Number(x[6]); });
+    var rec = { h: h, med: w.length < 24 ? 0 : median(w) };
     /* son saatin mumu henüz gelmediyse saklanmaz, sonraki kontrolde yeniden istenir */
     if (c.length && Number(c[0][0]) === h - HOUR) hourBy[symbol] = rec;
+    return rec;
+  });
+}
+/* Kayan İlgi; 30 saniyeden yeniyse yeniden çekilmez (tarama ile ardından gelen kontrol aynı veriyi kullanır) */
+function loadRoll(symbol) {
+  var old = rollBy[symbol];
+  if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
+  return Promise.all([loadHours(symbol), get(klinePath(symbol, "15", LOOK_H * 4 + 5))]).then(function(res) {
+    var now = srvNow(), q = Math.floor(now / Q) * Q, by = {}, med = res[0].med, rec = { at: now, med: med, pts: [] };
+    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
+    function sum(last) { var s = 0; for (var i = 0; i < 4; i++) s += by[last - i * Q] || 0; return s; }
+    if (med > 0 && (res[1].list || []).length) {
+      rec.pts.push({ t: now, ratio: Math.max(sum(q), sum(q - Q)) / med });
+      for (var t = q; t > now - LOOK_H * HOUR; t -= Q) rec.pts.push({ t: t, ratio: sum(t - Q) / med });
+    }
+    rollBy[symbol] = rec;
     return rec;
   });
 }
 /* Sonuç: İlgi verisi alınamayan coinler. */
 function loadInterest(list) {
   var hour = hourNow(), bad = [];
-  var due = list.filter(function(s) { return !interestBy[s] || interestBy[s].h !== hour; });
-  return pool(due, PAR, function(symbol) {
-    var oiPath = "/v5/market/open-interest?category=linear&intervalTime=1h&limit=25&symbol=" + encodeURIComponent(symbol);
-    return Promise.all([loadHours(symbol).catch(function() { return null; }), get(oiPath).catch(function() { return null; })]).then(function(res) {
-      var rec = { h: hour, hours: [], ratio: null, oi: null };
+  return pool(list.slice(), PAR, function(symbol) {
+    var old = interestBy[symbol], oiPath = "/v5/market/open-interest?category=linear&intervalTime=1h&limit=25&symbol=" + encodeURIComponent(symbol);
+    var oiReq = old && old.h === hour ? null : get(oiPath).catch(function() { return null; });
+    return Promise.all([loadRoll(symbol).catch(function() { return null; }), oiReq]).then(function(res) {
+      /* gelmeyen verinin yerine eskisi korunur; AP bir saat boyunca yeniden istenmez */
+      var rec = old || { h: 0, at: 0, pts: [], ratio: null, med: 0, oi: null };
       if (!res[0]) bad.push(symbol);
-      else if (res[0].hours.length) { rec.hours = res[0].hours; rec.ratio = rec.hours[0].ratio; }
+      else { rec.at = res[0].at; rec.med = res[0].med; rec.pts = res[0].pts; rec.ratio = rec.pts.length ? rec.pts[0].ratio : null; }
       if (res[1]) {
         var o = res[1].list || [];
-        if (o.length >= 25 && Number(o[24].openInterest) > 0) rec.oi = Number(o[0].openInterest) / Number(o[24].openInterest) - 1;
+        rec.oi = o.length >= 25 && Number(o[24].openInterest) > 0 ? Number(o[0].openInterest) / Number(o[24].openInterest) - 1 : null;
+        rec.h = hour;
       }
-      /* mum verisi gelmediyse eski kayıt korunur ve saat işaretlenmez: sonraki kontrolde yeniden denenir */
-      if (!res[0]) { if (!interestBy[symbol]) { rec.h = 0; interestBy[symbol] = rec; } return; }
-      if (hourBy[symbol] !== res[0]) rec.h = 0;
       interestBy[symbol] = rec;
     });
   }).then(function() { return bad; });
 }
-/* Spike (22 Aralık): kapanmış N dakikalık mumda en az %1 hareket ve önceki 20 mumun ortalamasının en az 5 katı ciro (testlerdeki ölçü).
-   1 dk mumları bir kez çekilir, 3 ve 5 dk bunlardan toplanır (Bybit mumlarıyla aynı hizada).
-   spikeBy[coin] = { 1|3|5: en yeni spike { start, move, kat, usd } ya da null } ya da { err }. */
-var spikeBy = {}, SPIKE_TF = [1, 3, 5], SPIKE_H = 4, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20;
-function findSpike(bars, n, now) {
-  var ms = n * 60000, by = {}, first = Infinity;
+/* Spike (22 Aralık): kapanmış N dakikalık mumda en az %1 hareket ve önceki 20 mumun ortalamasının en az 5 katı ciro (testlerdeki ölçü);
+   ayrıca ciro normal bir saatin (ortanca) en az %10'u: ölü tahtadaki birkaç dolarlık oynama sayılmaz.
+   Önce İlgi, sonra spike: sadece İlgi'si süren coinlerde istenir. 1 dk mumları bir kez çekilir, 3 ve 5 dk bunlardan toplanır (Bybit mumlarıyla aynı hizada).
+   spikeBy[coin] = { 1|3|5: spike'lar, eskiden yeniye { start, open, close, move, kat, usd } } ya da { err }. */
+var spikeBy = {}, SPIKE_TF = [1, 3, 5], SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1;
+var SPIKE_BARS = (LOOK_H + 1) * 60 + (SPIKE_AVG + 2) * 5; /* en eski İlgi anının 60 dakikası + ortalama payı */
+function findSpikes(bars, n, now, minUsd) {
+  var ms = n * 60000, by = {}, first = Infinity, out = [];
   bars.forEach(function(c) { /* yeniden eskiye gelir */
     var t = Number(c[0]), k = Math.floor(t / ms) * ms, b = by[k];
-    if (!b) b = by[k] = { open: Number(c[1]), close: Number(c[4]), usd: 0 };
+    if (!b) b = by[k] = { close: Number(c[4]), usd: 0 };
     b.open = Number(c[1]); b.usd += Number(c[6]);
     if (t < first) first = t;
   });
-  var from = Math.ceil(first / ms) * ms; /* baştaki yarım mum sayılmaz */
-  for (var t = Math.floor(now / ms) * ms - ms; t + ms > now - SPIKE_H * HOUR && t - SPIKE_AVG * ms >= from; t -= ms) {
+  /* baştaki yarım mum sayılmaz */
+  for (var t = Math.ceil(first / ms) * ms + SPIKE_AVG * ms; t + ms <= now; t += ms) {
     var x = by[t], sum = 0;
-    if (!x) continue;
+    if (!x || x.usd < minUsd) continue;
     for (var i = 1; i <= SPIKE_AVG; i++) if (by[t - i * ms]) sum += by[t - i * ms].usd;
     var kat = sum > 0 ? x.usd / (sum / SPIKE_AVG) : 0, move = x.close / x.open - 1;
-    if (kat >= SPIKE_X && Math.abs(move) >= SPIKE_MOVE - 1e-9) return { start: t, move: move, kat: kat, usd: x.usd };
+    if (kat >= SPIKE_X && Math.abs(move) >= SPIKE_MOVE - 1e-9) out.push({ start: t, open: x.open, close: x.close, move: move, kat: kat, usd: x.usd });
   }
-  return null;
+  return out;
 }
 function loadSpikes(list) {
-  return pool(list.slice(), PAR, function(symbol) {
-    return get(klinePath(symbol, "1", SPIKE_H * 60 + (SPIKE_AVG + 2) * 5)).then(function(r) {
-      var now = srvNow(), bars = closedOf(r.list || [], 60000), rec = {};
-      SPIKE_TF.forEach(function(n) { rec[n] = findSpike(bars, n, now); });
+  return pool(list.filter(function(s) { return hotOf(s); }), PAR, function(symbol) {
+    return get(klinePath(symbol, "1", SPIKE_BARS)).then(function(r) {
+      var now = srvNow(), bars = closedOf(r.list || [], 60000), rec = {}, min = interestBy[symbol].med * SPIKE_MIN;
+      SPIKE_TF.forEach(function(n) { rec[n] = findSpikes(bars, n, now, min); });
       spikeBy[symbol] = rec;
     }).catch(function() { spikeBy[symbol] = { err: true }; });
   });
@@ -809,14 +846,14 @@ function moveCheck() {
 $("mgo").addEventListener("click", moveCheck);
 
 /* ---- Süresi dolanlar ----
-   İlgi gelen coinin süresi o saatin kapanışından STAY_H saat sonraya uzar; süresi dolan coin çıkar (stayBy).
+   İlgi süren coinin süresi son geçtiği andan STAY_H saat sonraya uzar; süresi dolan coin çıkar (stayBy).
    İlgi verisi alınamayan coin çıkarılmaz. */
 var pruned = [];
 function pruneStale() {
   watch.slice().forEach(function(s) {
     var h = hotOf(s), i = interestBy[s];
-    if (h) { setStay(s, h.start + (1 + STAY_H) * HOUR); return; }
-    if (!i || i.h !== hourNow()) return;
+    if (h) { setStay(s, h.t + STAY_H * HOUR); return; }
+    if (!i || srvNow() - i.at > Q) return; /* taze İlgi verisi yoksa karar verilmez */
     if (!stayBy[s]) { setStay(s, srvNow() + STAY_H * HOUR); return; }
     if (srvNow() >= stayBy[s].t) { pruned.push(s); removeWatch(s); }
   });
