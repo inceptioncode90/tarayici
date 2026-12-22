@@ -523,7 +523,7 @@ if (!Array.isArray(watch)) watch = [];
    Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
-var LOOK_H = 48; /* İlgi'nin başlangıcı en fazla bu kadar geriye aranır (15 dk mumlarıyla) */
+var LOOK_H = 48; /* patlama anı en fazla bu kadar geriye aranır (15 dk mumlarıyla) */
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
@@ -600,14 +600,20 @@ function hotIdx(symbol) {
   return -1;
 }
 function hotOf(symbol) { var k = hotIdx(symbol); return k < 0 ? null : interestBy[symbol].pts[k]; }
-/* İlgi'nin kesintisiz sürdüğü dönemin başı: o ilk anın baktığı 60 dakikanın başlangıcı. Spike buradan itibaren aranır.
-   İlgi yoksa null; başlangıç LOOK_H saatten eskiyse 0. */
+/* Patlama anı: İlgi'nin kesintisiz sürdüğü dönemde (en fazla LOOK_H saat) hacmin önceki 20 mumun ortalamasına göre en çok katladığı 15 dk mumunun başlangıcı.
+   İlk 4x anına bakılmaz: ölü tahtada küçük bir kıpırtı da 4x yapar, asıl patlama saatler sonra gelebilir. İlgi yoksa null. */
 function hotFrom(symbol) {
-  var k = hotIdx(symbol), m = ilMult();
+  var k = hotIdx(symbol), m = ilMult(), i = interestBy[symbol];
   if (k < 0) return null;
-  var p = interestBy[symbol].pts;
-  while (k + 1 < p.length && p[k + 1].ratio >= m) k++;
-  return k === p.length - 1 ? 0 : p[k].t - HOUR;
+  while (k + 1 < i.pts.length && i.pts[k + 1].ratio >= m) k++;
+  var best = null, top = 0;
+  for (var t = Math.floor(i.at / Q) * Q; t + Q > i.pts[k].t - HOUR; t -= Q) {
+    var sum = 0;
+    for (var j = 1; j <= SPIKE_AVG; j++) sum += i.by[t - j * Q] || 0;
+    var v = sum > 0 ? (i.by[t] || 0) / (sum / SPIKE_AVG) : 0;
+    if (v > top) { top = v; best = t; }
+  }
+  return best;
 }
 function ilMult() { return Math.max(1, num("ilMult", 4)); }
 /* İlgi satırı: yön yazılmaz (testte İlgi yön bilgisi vermedi) */
@@ -618,16 +624,16 @@ function ilgiLine(symbol) {
   if (h === i.pts[0]) return el("span", "", "⏳ " + katText(h.ratio) + "x · son 1 saat");
   return el("span", "", "⏳ " + katText(h.ratio) + "x · " + hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 1 saat " + katText(i.ratio) + "x");
 }
-/* Spike satırları: İlgi'yi başlatan ilk 1, 3 ve 5 dk spike'ı ve o andan beri fiyat. Sadece bilgi (listeye coin sokmaz, sıralamaya girmez).
+/* Spike satırları: İlgi'yi patlatan 1, 3 ve 5 dk spike'ı ve o andan beri fiyat. Sadece bilgi (listeye coin sokmaz, sıralamaya girmez).
    İlgi yoksa satır yazılmaz. */
 function spikeLines(symbol) {
   var r = spikeBy[symbol], from = hotFrom(symbol), out = [], first = null, t = tickers[symbol];
   if (!r || from === null) return [];
   if (r.err) return [el("span", "muted", "veri alınamadı")];
-  if (!from) return [el("span", "sm", "– başlangıç " + LOOK_H + " saatten eski")];
-  if (r.from !== from) return []; /* ayar değişti, yeni başlangıcın verisi henüz yok */
+  if (r.from !== from) return []; /* patlama anı değişti, yeni anın verisi henüz yok */
   SPIKE_TF.forEach(function(n) {
-    var x = r[n].filter(function(y) { return y.start + n * 60000 > from && y.start < from + HOUR; })[0]; /* eskiden yeniye */
+    var x = null; /* o 15 dakikanın ve bir öncekinin (patlama sınıra denk gelebilir) en çok katlayan spike'ı */
+    r[n].forEach(function(y) { if (y.start + n * 60000 > from - Q && y.start < from + Q && (!x || y.kat > x.kat)) x = y; });
     if (!x) return;
     if (!first) first = x;
     var d = el("span", "row");
@@ -715,8 +721,8 @@ function todayTag(w) {
 /* İlgi (22 Aralık: kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
    60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
    AP değişimi = şimdiki açık pozisyon ÷ 24 saat önceki − 1 (Bybit open-interest, 1 saatlik).
-   hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
-   interestBy[coin] = { h: AP'nin saati, at, pts, ratio: şu an, med, oi }. */
+   hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, med, by: 15 dk ciroları, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
+   interestBy[coin] = { h: AP'nin saati, at, by, pts, ratio: şu an, med, oi }. */
 var interestBy = {}, hourBy = {}, rollBy = {}, Q = 900000;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
 function hourNow() { return Math.floor(srvNow() / HOUR) * HOUR; }
@@ -735,8 +741,8 @@ function loadHours(symbol) {
 function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
-  return Promise.all([loadHours(symbol), get(klinePath(symbol, "15", LOOK_H * 4 + 5))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / Q) * Q, by = {}, med = res[0].med, rec = { at: now, med: med, pts: [] };
+  return Promise.all([loadHours(symbol), get(klinePath(symbol, "15", LOOK_H * 4 + 5 + SPIKE_AVG))]).then(function(res) {
+    var now = srvNow(), q = Math.floor(now / Q) * Q, by = {}, med = res[0].med, rec = { at: now, med: med, pts: [], by: by };
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
     function sum(last) { var s = 0; for (var i = 0; i < 4; i++) s += by[last - i * Q] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
@@ -755,9 +761,9 @@ function loadInterest(list) {
     var oiReq = old && old.h === hour ? null : get(oiPath).catch(function() { return null; });
     return Promise.all([loadRoll(symbol).catch(function() { return null; }), oiReq]).then(function(res) {
       /* gelmeyen verinin yerine eskisi korunur; AP bir saat boyunca yeniden istenmez */
-      var rec = old || { h: 0, at: 0, pts: [], ratio: null, med: 0, oi: null };
+      var rec = old || { h: 0, at: 0, by: {}, pts: [], ratio: null, med: 0, oi: null };
       if (!res[0]) bad.push(symbol);
-      else { rec.at = res[0].at; rec.med = res[0].med; rec.pts = res[0].pts; rec.ratio = rec.pts.length ? rec.pts[0].ratio : null; }
+      else { rec.at = res[0].at; rec.med = res[0].med; rec.pts = res[0].pts; rec.by = res[0].by; rec.ratio = rec.pts.length ? rec.pts[0].ratio : null; }
       if (res[1]) {
         var o = res[1].list || [];
         rec.oi = o.length >= 25 && Number(o[24].openInterest) > 0 ? Number(o[0].openInterest) / Number(o[24].openInterest) - 1 : null;
@@ -769,10 +775,10 @@ function loadInterest(list) {
 }
 /* Spike (22 Aralık): kapanmış N dakikalık mumda en az %1 hareket ve önceki 20 mumun ortalamasının en az 5 katı ciro (testlerdeki ölçü);
    ayrıca ciro normal bir saatin (ortanca) en az %10'u: ölü tahtadaki birkaç dolarlık oynama sayılmaz.
-   Önce İlgi, sonra spike: sadece İlgi'si süren coinlerde ve sadece İlgi'nin başladığı saat için istenir. 1 dk mumları bir kez çekilir, 3 ve 5 dk bunlardan toplanır (Bybit mumlarıyla aynı hizada).
-   spikeBy[coin] = { 1|3|5: spike'lar, eskiden yeniye { start, open, close, move, kat, usd }, from: baktığı başlangıç } ya da { err }. */
+   Önce İlgi, sonra spike: sadece İlgi'si süren coinlerde ve sadece patlama anının 15 dakikası için istenir. 1 dk mumları bir kez çekilir, 3 ve 5 dk bunlardan toplanır (Bybit mumlarıyla aynı hizada).
+   spikeBy[coin] = { 1|3|5: spike'lar, eskiden yeniye { start, open, close, move, kat, usd }, from: baktığı patlama anı } ya da { err }. */
 var spikeBy = {}, SPIKE_TF = [1, 3, 5], SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1;
-var SPIKE_PRE = (SPIKE_AVG + 2) * 5 * 60000; /* ortalama için başlangıçtan önce gereken süre */
+var SPIKE_PRE = (SPIKE_AVG + 2) * 5 * 60000; /* ortalama için patlama anından önce gereken süre */
 function findSpikes(bars, n, now, minUsd) {
   var ms = n * 60000, by = {}, first = Infinity, out = [];
   bars.forEach(function(c) { /* yeniden eskiye gelir */
@@ -794,8 +800,8 @@ function findSpikes(bars, n, now, minUsd) {
 function loadSpikes(list) {
   return pool(list.filter(function(s) { return hotOf(s); }), PAR, function(symbol) {
     var from = hotFrom(symbol);
-    if (!from) { spikeBy[symbol] = { from: 0 }; return Promise.resolve(); }
-    return get(klinePath(symbol, "1", 200) + "&start=" + Math.floor(from - SPIKE_PRE) + "&end=" + Math.ceil(from + HOUR + 5 * 60000)).then(function(r) {
+    if (from === null) { delete spikeBy[symbol]; return Promise.resolve(); }
+    return get(klinePath(symbol, "1", 200) + "&start=" + Math.floor(from - Q - SPIKE_PRE) + "&end=" + Math.ceil(from + Q + 5 * 60000)).then(function(r) {
       var now = srvNow(), bars = closedOf(r.list || [], 60000), rec = { from: from }, min = interestBy[symbol].med * SPIKE_MIN;
       SPIKE_TF.forEach(function(n) { rec[n] = findSpikes(bars, n, now, min); });
       spikeBy[symbol] = rec;
