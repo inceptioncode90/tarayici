@@ -54,7 +54,7 @@ summary b{white-space:nowrap}
 .set[open] > summary{margin-bottom:4px}
 .bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:48px;padding:2px 1px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .bar .btns button i{font-style:normal;font-size:17px;line-height:1.1}
-#b_set,#b_tools,#b_copy{color:#cfd8e3}
+#b_set,#b_tools{color:#cfd8e3}
 #b_set.sel,#b_tools.sel{background:#22304a;border-color:#2a8;color:#fff}
 .set.panel > summary{display:none}
 .set.panel:not([open]){display:none}
@@ -67,8 +67,6 @@ summary b{white-space:nowrap}
 .kv > .v > .row{width:100%}
 .kv:has(.spk){grid-template-columns:36px 1fr}
 .kv > .v > .spk{display:grid;grid-template-columns:repeat(5,auto);justify-content:start;column-gap:7px;row-gap:2px;font-size:12.5px;white-space:nowrap;max-width:100%}
-.bar .btns a{flex:1 1 0;height:48px;border:1px solid #345;border-radius:7px;background:#1b2638;color:#cfd8e3;text-decoration:none;font-size:11px;font-weight:600;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.bar .btns a i{font-style:normal;font-size:17px;line-height:1.1}
 </style>
 </head>
 <body>
@@ -93,7 +91,7 @@ summary b{white-space:nowrap}
 <div id="ms"></div>
 <div id="mo"></div>
 
-<div class="bar"><div class="btns"><button id="b_set" type="button"><i>⚙</i>Ayarlar</button><button id="b_tools" type="button"><i>🗑</i>Sil</button><button id="go" type="button"><i>🔍</i>Filtrele</button><button id="mgo" type="button"><i>⟳</i>Kontrol</button><button id="b_copy" type="button"><i>📋</i>Kopyala</button><a href="spike.html"><i>⚡</i>Spike</a></div></div>
+<div class="bar"><div class="btns"><button id="b_set" type="button"><i>⚙</i>Ayarlar</button><button id="b_tools" type="button"><i>🗑</i>Sil</button><button id="go" type="button"><i>🔍</i>Filtrele</button><button id="mgo" type="button"><i>⟳</i>Kontrol</button></div></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -361,37 +359,10 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
-/* ---- Sıralama (21 Aralık, sabit): İlgi + Oynaklık + AP ortak puanı; coin gizlenmez.
-   İlgi · Oynaklık = 24s aralık % ((tepe − dip) ÷ dip) · AP = 24s açık pozisyon değişiminin büyüklüğü (artış/düşüş aynı).
-   Her ölçüde listedeki sırası (1 = en büyük, eşitler aynı sıra, değeri olmayan en son); ağırlıklı ortalaması (İlgi 2 kat) küçük olan üstte.
-   Eşitse İlgi, sonra listeye giriş sırası. */
-var SORT_SEL = ["ilgi", "oyn", "ap"], SORT_W = { ilgi: 2, oyn: 1, ap: 1 }, SORT_WSUM = 4; /* İlgi 2 kat ağırlıklı */
-function rangePct(symbol) {
-  var x = tickers[symbol], h = x && Number(x.highPrice24h), l = x && Number(x.lowPrice24h);
-  return h > 0 && l > 0 && h >= l ? (h - l) / l * 100 : null;
-}
-function sortVal(k, symbol) {
-  var i = interestBy[symbol], v = null;
-  if (k === "ilgi") return ilgiKey(symbol);
-  if (k === "oyn") v = rangePct(symbol);
-  else if (k === "ap") v = i && i.oi !== null ? Math.abs(i.oi) : null;
-  return v === null || !isFinite(v) ? -1 : v;
-}
+/* ---- Sıralama ---- İlgisi süren (⏳) coinler üstte; iki grup da İlgi'ye göre, eşitse listeye giriş sırası. */
 function sortList(list) {
-  var sc = {};
-  list.forEach(function(s) { sc[s] = 0; });
-  SORT_SEL.forEach(function(k) {
-    var vals = list.map(function(s) { return sortVal(k, s); });
-    list.forEach(function(s, i) {
-      var v = vals[i], rank = 1;
-      if (v < 0) rank = list.length;
-      else vals.forEach(function(w) { if (w > v) rank++; });
-      sc[s] += rank * SORT_W[k] / SORT_WSUM;
-    });
-  });
-  /* İlgisi süren (⏳) coinler üstte; iki grup da kendi içinde puanla sıralanır */
   function live(s) { return hotOf(s) ? 1 : 0; }
-  return list.slice().sort(function(a, b) { return live(b) - live(a) || sc[a] - sc[b] || watchCmp(a, b); });
+  return list.slice().sort(function(a, b) { return live(b) - live(a) || watchCmp(a, b); });
 }
 
 $("go").addEventListener("click", function() {
@@ -532,12 +503,6 @@ function kvs() {
   Array.prototype.forEach.call(arguments, function(x) { if (x) b.appendChild(x); });
   return b;
 }
-/* AP değişimi yazısı (Hacim satırı); veri yoksa boş */
-function oiText(symbol) {
-  var i = interestBy[symbol], t = "";
-  if (i && i.oi !== null) t += " " + (i.oi >= 0 ? "▲" : "▼") + "%" + Math.abs(i.oi * 100).toFixed(0) + " (24s)";
-  return t;
-}
 /* sıralamada kullanılan İlgi: son 60 dakika, kartta yazdığı hassasiyetle; değeri olmayan alta */
 function ilgiKey(symbol) {
   var i = interestBy[symbol];
@@ -605,13 +570,7 @@ function dayHhmm(t) {
   return (a.toDateString() === y.toDateString() ? "dün" : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })) + " " + hhmm(t);
 }
 function usdText(v) { return v >= 999500 ? (v / 1e6).toFixed(1) + "M$" : v >= 1000 ? (v / 1000).toFixed(0) + "K$" : v.toFixed(0) + "$"; }
-function volSpan(symbol) {
-  var x = tickers[symbol];
-  if (!x) return null;
-  var r = rangePct(symbol);
-  return el("span", "sm", "24s " + mil(x.turnover24h) + " · AP " + mil(x.openInterestValue) + oiText(symbol) + (r === null ? "" : " · aralık %" + r.toFixed(1)));
-}
-/* Kontrol kartı: İlgi · Spike · Hacim. Hepsi bilgi, karar yok. (22 Aralık: Trend ve RSI çıktı, testlerde yön vermedi.) */
+/* Kontrol kartı: İlgi · Spike (orijin). Hepsi bilgi, karar yok. (22 Aralık: Trend ve RSI çıktı, testlerde yön vermedi.) */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
@@ -623,8 +582,7 @@ function renderMove() {
     d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); dropFallen(symbol); renderMove(); }));
     d.appendChild(kvs(
       sec("İlgi", ilgiArrow(symbol), ilgiLine(symbol)),
-      sec.apply(null, ["Spike"].concat(spikeLines(symbol))),
-      sec("Hacim", volSpan(symbol))));
+      sec.apply(null, ["Spike"].concat(spikeLines(symbol)))));
     $("mo").appendChild(d);
   });
 }
@@ -640,9 +598,8 @@ function loadTickers() {
 
 /* İlgi (22 Aralık: kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
    60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
-   AP değişimi = şimdiki açık pozisyon ÷ 24 saat önceki − 1 (Bybit open-interest, 1 saatlik).
    hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, med, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
-   interestBy[coin] = { h: AP'nin saati, at, pts, ratio: şu an, med, oi }. */
+   interestBy[coin] = { at, pts, ratio: şu an, med }. */
 var interestBy = {}, hourBy = {}, rollBy = {}, Q = 900000;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
 function hourNow() { return Math.floor(srvNow() / HOUR) * HOUR; }
@@ -675,21 +632,14 @@ function loadRoll(symbol) {
 }
 /* Sonuç: İlgi verisi alınamayan coinler. */
 function loadInterest(list) {
-  var hour = hourNow(), bad = [];
+  var bad = [];
   return pool(list.slice(), PAR, function(symbol) {
-    var old = interestBy[symbol], oiPath = "/v5/market/open-interest?category=linear&intervalTime=1h&limit=25&symbol=" + encodeURIComponent(symbol);
-    var oiReq = old && old.h === hour ? null : get(oiPath).catch(function() { return null; });
-    return Promise.all([loadRoll(symbol).catch(function() { return null; }), oiReq]).then(function(res) {
-      /* gelmeyen verinin yerine eskisi korunur; AP bir saat boyunca yeniden istenmez */
-      var rec = old || { h: 0, at: 0, pts: [], ratio: null, med: 0, oi: null };
-      if (!res[0]) bad.push(symbol);
-      else { rec.at = res[0].at; rec.med = res[0].med; rec.pts = res[0].pts; rec.ratio = rec.pts.length ? rec.pts[0].ratio : null; }
-      if (res[1]) {
-        var o = res[1].list || [];
-        rec.oi = o.length >= 25 && Number(o[24].openInterest) > 0 ? Number(o[0].openInterest) / Number(o[24].openInterest) - 1 : null;
-        rec.h = hour;
-      }
-      interestBy[symbol] = rec;
+    return loadRoll(symbol).then(function(r) {
+      interestBy[symbol] = { at: r.at, med: r.med, pts: r.pts, ratio: r.pts.length ? r.pts[0].ratio : null };
+    }, function() {
+      /* gelmeyen verinin yerine eskisi korunur */
+      bad.push(symbol);
+      if (!interestBy[symbol]) interestBy[symbol] = { at: 0, pts: [], ratio: null, med: 0 };
     });
   }).then(function() { return bad; });
 }
@@ -773,54 +723,16 @@ function moveCheck() {
   }).then(function(failed) {
     pruneStale();
     renderMove();
-    var gone = prunedText();
-    $("ms").textContent = "Spike güncelleniyor...";
-    return updatePanel().then(function(note) { return { failed: failed, end: gone + note }; });
-  }).then(function(x) {
-    var failed = x.failed;
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && watch.length && failed.length >= watch.length;
     $("ms").textContent = (none ? "Veri alınamadı · " : "Kontrol: ") + now()
       + (tickErr && !none ? " · fiyatlar alınamadı" : "")
-      + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "") + x.end;
+      + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
   }).catch(function(e) {
     $("ms").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
   }).then(function() { busy.move = false; lock("move", false); });
 }
 $("mgo").addEventListener("click", moveCheck);
-
-/* ---- Tek merkez (23 Aralık, kullanıcı kararı) ----
-   Hesabı sadece bu sayfa yapar. Filtrele ve Kontrol listeyi yeniledikten sonra spike dalgalarını da günceller; spike.html Bybit'e bağlanmaz, buradaki sonucu gösterir.
-   panel_v1 = { at, px: { coin: son fiyat }, rows: spike dalgaları, badSpike: verisi alınamayan coinler }. */
-var PANEL_KEY = "panel_v1", WAVE_HOT = 0.62;
-/* Tip başına TP ve stop (kullanıcı kararı, 23 Aralık). Sadece Android uygulamasının "Yeni orijin" bildirimi okur (kopru.js); emir açmaz, sonuç hesaplamaz. */
-var book = { rule: {
-  TP: { amiral: 0.03, elit: 0.06, orta: 0.12, sig: 0.24 },
-  STOP: { amiral: 0.015, elit: 0.03, orta: 0.05, sig: 0.05 }
-} };
-function spikeRow(symbol) {
-  var o = originBy[symbol], i = interestBy[symbol];
-  if (!i || !(i.med > 0)) return Promise.reject(new Error("veri yok"));
-  return loadSpikeBars(symbol, o.start - SPIKE_AVG * SPIKE_TF * 60000).then(function(bars) {
-    var x = waves(bars.slice().reverse(), i.med, o);
-    if (!x.list.length) throw new Error("veri yok");
-    x.s = symbol; x.tier = tierOf(symbol);
-    x.state = x.heat === null ? 3 : x.heat <= WAVE_REST ? 0 : x.heat <= WAVE_HOT ? 1 : 2; /* spike.html'deki STATE sırası */
-    return x;
-  });
-}
-/* Sonuç: durum satırına eklenecek yazı (sorun yoksa boş) */
-function updatePanel() {
-  var badSpike = [];
-  return pool(watch.filter(function(s) { return originBy[s]; }), 3, function(s) {
-    return spikeRow(s).catch(function() { badSpike.push(s); return null; });
-  }).then(function(rows) {
-    var px = {};
-    watch.forEach(function(s) { if (tickers[s]) px[s] = tickers[s].lastPrice; });
-    if (!staleTab) localStorage.setItem(PANEL_KEY, JSON.stringify({ at: Date.now(), px: px, rows: rows.filter(Boolean), badSpike: badSpike }));
-    return badSpike.length ? " · Spike verisi alınamadı: " + badSpike.join(", ") : "";
-  }).catch(function(e) { return " · Spike güncellenemedi (" + (e && e.message ? e.message : e) + ")"; });
-}
 
 /* ---- Süresi dolanlar ----
    İlgi süren coinin süresi son geçtiği andan STAY_H saat sonraya uzar; süresi dolan coin çıkar (stayBy).
@@ -843,7 +755,7 @@ function prunedText() {
   return t;
 }
 
-var LOCK = { move: ["go", "mgo", "mclear", "b_copy"], scan: ["go", "mgo", "mclear", "b_copy"].concat(fields) };
+var LOCK = { move: ["go", "mgo", "mclear"], scan: ["go", "mgo", "mclear"].concat(fields) };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* ---- Listeyi sil: o sayfanın listesini ve geçmişini boşaltır; diğer liste ve tarama ayarları değişmez. ---- */
@@ -852,106 +764,6 @@ $("mclear").addEventListener("click", function() {
   if (!confirm("Kontrol listesindeki " + watch.length + " coin silinsin mi?")) return;
   watch.slice().forEach(function(s) { removeWatch(s); dropFallen(s); });
   renderMove();
-});
-
-/* ---- Kopyala (23 Aralık) ----
-   Ölçüm için liste, orijinler, spike dalgaları ve fiyat geçmişini tek yazı olarak panoya kopyalar. Sadece okur: hiçbir kaydı değiştirmez, listeye coin sokmaz ya da çıkarmaz.
-   Orijin satırı: orijin mumundan sonraki 3 dk mumlarında ortalama fiyattan uzaklık: en yüksek, en düşük ve basamaklara ilk değiş saati. Aynı saat yazıyorsa ikisi aynı mumdadır, sırası bilinmez. */
-var COPY_UP = [3, 6, 8, 12, 24], COPY_DOWN = [1.5, 3, 5], COPY_H = 48, WAVE_REST = 0.38, copyText = "";
-/* Dalga modeli (kullanıcı kararı, 23 Aralık): orijin 1. dalgadır ve değişmez. İlgi = son 60 dakikanın (20 kapanmış 3 dk mumu) cirosu ÷ son 7 günün ortanca saatlik cirosu.
-   Kalan ısı = (İlgi − 1) ÷ (dalganın en yüksek İlgi'si − 1). %62 üstü Sıcak, %38-62 Soğuyor, %38 ve altı Dinlendi. Dalganın tepesi 2x'i geçmeden dinlenme aranmaz.
-   Dinlendikten sonra gelen spike yeni dalgayı başlatır (İlgi 4 saat içinde 2x'i geçmiş ve fiyat spike mumunun açılışının %3 altında kapanmamışsa); dinlenmeden gelen spike aynı dalgadır.
-   Alış payı (24 Aralık, kullanıcı kararı) = İlgi'nin tepe yaptığı 60 dakikada yükselen 3 dk mumlarının cirosu ÷ toplam ciro. Bybit mumda gerçek alış/satış vermez, mum yönü bunun tahminidir (doji ▲ sayılır). */
-function upUsd(c) { return Number(c[4]) >= Number(c[1]) ? Number(c[6]) : 0; }
-function waves(bars, med, o) {
-  var sum = 0, up = 0, list = [], w = null, rested = false, wait = [], ilgi = null;
-  bars.forEach(function(c, i) {
-    var t = Number(c[0]), open = Number(c[1]), close = Number(c[4]), qty = Number(c[5]), usd = Number(c[6]), prev = sum;
-    sum += usd - (i >= SPIKE_AVG ? Number(bars[i - SPIKE_AVG][6]) : 0);
-    up += upUsd(c) - (i >= SPIKE_AVG ? upUsd(bars[i - SPIKE_AVG]) : 0);
-    if (i < SPIKE_AVG) return;
-    ilgi = sum / med;
-    var buy = sum > 0 ? up / sum : null;
-    if (!w) { if (t >= o.start) { w = { start: o.start, avg: o.avg, peak: ilgi, buy: buy }; list.push(w); } return; }
-    if (rested) {
-      if (prev > 0 && usd >= SPIKE_X * prev / SPIKE_AVG && usd >= SPIKE_MIN * med && close / open - 1 >= SPIKE_MOVE - 1e-9) wait.push({ start: t, open: open, avg: qty > 0 ? usd / qty : close });
-      wait = wait.filter(function(x) { return t - x.start <= WAVE_BACK && close >= x.open * (1 - WAVE_DROP); });
-      if (wait.length && ilgi >= WAVE_ILGI) {
-        w = { start: wait[0].start, avg: wait[0].avg, peak: ilgi, buy: buy }; list.push(w); rested = false; wait = [];
-        return;
-      }
-    }
-    if (rested) return; /* dinlenen dalganın tepesi kapanır: sonradan gelen satış cirosu onu büyütmesin */
-    if (ilgi > w.peak) { w.peak = ilgi; w.buy = buy; }
-    else if (w.peak >= WAVE_ILGI && (ilgi - 1) / (w.peak - 1) <= WAVE_REST) rested = true;
-  });
-  var heat = w && w.peak >= WAVE_ILGI ? Math.max(0, (ilgi - 1) / (w.peak - 1)) : null;
-  return { list: list, ilgi: ilgi, heat: heat };
-}
-function stamp(t) { var d = new Date(t); function z(n) { return (n < 10 ? "0" : "") + n; } return z(d.getDate()) + "." + z(d.getMonth() + 1) + " " + z(d.getHours()) + ":" + z(d.getMinutes()); }
-function sPct(v) { return (v >= 0 ? "+" : "-") + Math.abs(v * 100).toFixed(1) + "%"; }
-/* asc: eskiden yeniye kapanmış 3 dk mumları */
-function originCopy(name, symbol, o, asc) {
-  var max = null, min = null, up = {}, down = {};
-  asc.forEach(function(c) {
-    var t = Number(c[0]), h = Number(c[2]) / o.avg - 1, l = Number(c[3]) / o.avg - 1;
-    if (t <= o.start) return;
-    if (!max || h > max.v) max = { v: h, t: t };
-    if (!min || l < min.v) min = { v: l, t: t };
-    COPY_UP.forEach(function(p) { if (!up[p] && h >= p / 100) up[p] = t; });
-    COPY_DOWN.forEach(function(p) { if (!down[p] && l <= -p / 100) down[p] = t; });
-  });
-  function steps(list, by, sign) { return list.filter(function(p) { return by[p]; }).map(function(p) { return sign + p + "% " + stamp(by[p]); }).join(", ") || "yok"; }
-  return name + ": " + priceText(o.avg, symbol) + " | " + stamp(o.start) + " | " + katText(o.ilgi) + "x | " + usdText(o.usd)
-    + (o.low ? " | %3 altına düştü " + stamp(o.low) : "")
-    + (max ? " | en yüksek " + sPct(max.v) + " " + stamp(max.t) + " | en düşük " + sPct(min.v) + " " + stamp(min.t) + " | ilk değiş: " + steps(COPY_UP, up, "+") + " / " + steps(COPY_DOWN, down, "-") : "");
-}
-function buyText(v) { return v.buy === null ? "" : " | alış %" + Math.round(v.buy * 100); }
-function coinCopy(symbol) {
-  var x = tickers[symbol], i = interestBy[symbol], o = originBy[symbol], old = fallenBy[symbol] || [], tier = tierOf(symbol), listed = watch.indexOf(symbol) >= 0;
-  var starts = old.concat(o ? [o] : []).map(function(y) { return y.start; });
-  var out = ["## " + symbol + " " + (tier ? tier[0] : "?") + (x ? " | " + x.lastPrice + " | 24s " + sPct(Number(x.price24hPcnt)) + " | hacim " + mil(x.turnover24h) + " | AP " + mil(x.openInterestValue) + oiText(symbol) : " | fiyat yok")
-    + (i && i.ratio !== null ? " | İlgi " + katText(i.ratio) + "x" : "") + (listed && stayBy[symbol] ? " | listeden çıkış " + stamp(stayBy[symbol].t) : "")];
-  var med = i ? i.med : 0;
-  return Promise.all([
-    starts.length ? loadSpikeBars(symbol, Math.min.apply(null, starts) - SPIKE_AVG * SPIKE_TF * 60000) : Promise.resolve([]),
-    get(klinePath(symbol, "60", COPY_H))
-  ]).then(function(res) {
-    var asc = res[0].slice().reverse();
-    out.push(o ? originCopy("Orijin", symbol, o, asc) : "Orijin: yok");
-    old.forEach(function(y) { out.push(originCopy("Düşen orijin", symbol, y, asc)); });
-    if (o && med > 0) {
-      var w = waves(asc.filter(function(c) { return Number(c[0]) >= o.start - SPIKE_AVG * SPIKE_TF * 60000; }), med, o);
-      w.list.forEach(function(v, k) {
-        if (k) out.push((k + 1) + ". spike: " + priceText(v.avg, symbol) + " | " + stamp(v.start) + " | tepe " + katText(v.peak) + "x | orijine " + katText(v.peak / w.list[0].peak) + "x | öncekine " + katText(v.peak / w.list[k - 1].peak) + "x" + buyText(v));
-        else out.push("Orijin dalgası: tepe " + katText(v.peak) + "x" + buyText(v) + (w.heat === null ? "" : " | kalan ısı %" + Math.round(w.heat * 100)));
-      });
-    }
-    var hours = (res[1].list || []).slice().reverse();
-    if (hours.length) out.push("Saatlik (yüksek/düşük/kapanış/ciro M$, ilki " + stamp(Number(hours[0][0])) + ", sonuncusu açık): " + hours.map(function(c) { return c[2] + "/" + c[3] + "/" + c[4] + "/" + (Number(c[6]) / 1e6).toFixed(2); }).join(" "));
-    return out.join("\n");
-  }).catch(function() { return out.join("\n") + "\nFiyat geçmişi alınamadı"; });
-}
-function putCopy(done) {
-  var p; try { p = navigator.clipboard.writeText(copyText); } catch (e) { p = Promise.reject(e); }
-  return p.then(function() { copyText = ""; $("ms").textContent = done; }, function() { $("ms").textContent = "Hazır, Kopyala'ya bir kez daha bas"; });
-}
-$("b_copy").addEventListener("click", function() {
-  if (busy.move) return;
-  /* telefon ilk seferde panoya izin vermediyse hazır yazı ikinci basışta hemen kopyalanır */
-  if (copyText) { putCopy("Kopyalandı · " + now()); return; }
-  var list = watch.slice();
-  if (!list.length) { $("ms").textContent = "Kopyalanacak kayıt yok"; return; }
-  busy.move = true; lock("move", true);
-  $("ms").textContent = "Kopya hazırlanıyor...";
-  Promise.all([loadTickers(), coinSet().catch(function() {})]).then(function() { return loadInterest(list); }).then(function() {
-    return pool(list, 3, coinCopy);
-  }).then(function(parts) {
-    copyText = ["VADELİ TARAYICI KAYDI v1 | " + stamp(srvNow()) + " | UTC" + (-new Date().getTimezoneOffset() >= 0 ? "+" : "") + -new Date().getTimezoneOffset() / 60 + " | Ön eleme " + $("h_pre").textContent + " | İlgi " + ilMult() + "x+"]
-      .concat(parts).join("\n");
-    return putCopy("Kopyalandı · " + list.length + " coin · " + now());
-  }).catch(function(e) { $("ms").textContent = "Kopyalanamadı. " + (e && e.message ? e.message : e); })
-    .then(function() { busy.move = false; lock("move", false); });
 });
 
 /* Sınırı olan kutular: yazılan sayı sınırın dışındaysa kutu sınıra düzelir; görünen = kullanılan. */
@@ -974,8 +786,40 @@ function togglePanel(id) {
 }
 Object.keys(PANELS).forEach(function(k) { $(PANELS[k]).addEventListener("click", function() { togglePanel(k); }); });
 
+/* ---- Android uygulaması köprüsü ----
+   Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Yeni orijini (mumu en fazla 1 saat önce kapanmış) bildirir; TP ve stop yazmaz (24 Aralık, kullanıcı kararı). */
+window.tarayiciKopru = {
+  kur: function() {
+    /* ilk kurulum: İlgi 3x ile başlar */
+    if (localStorage.getItem(SETTINGS_KEY) === null) { $("ilMult").value = "3"; $("ilMult").dispatchEvent(new Event("change", { bubbles: true })); }
+  },
+  mesgul: function() { return $("go").disabled || busy.move; },
+  basla: function() {
+    if (this.mesgul()) return "bekle";
+    $("go").click();
+    return "oldu";
+  },
+  durum: function() {
+    if (this.mesgul()) return "bekle";
+    var s = $("s").textContent, ms = $("ms").textContent;
+    if (/^Veri alınamadı/.test(s)) return JSON.stringify({ hata: s });
+    if (/^(Veri alınamadı|Kontrol başarısız|HATA)/.test(ms)) return JSON.stringify({ hata: ms });
+    var out = [];
+    Object.keys(originBy).forEach(function(c) {
+      var o = originBy[c], t = tierOf(c), x = tickers[c];
+      if (!o || srvNow() - o.start - SPIKE_TF * 60000 > HOUR) return;
+      out.push({
+        id: c + "|" + o.start,
+        baslik: "Yeni orijin: " + c.replace(/USDT$/, "") + (t ? " · " + t[0] : ""),
+        yazi: "Orijin " + priceText(o.avg, c) + " · " + hhmm(o.start) + " · İlgi " + katText(o.ilgi) + "x" + (x ? "\nŞimdi " + x.lastPrice : "")
+      });
+    });
+    return JSON.stringify({ coin: watch.length, yeni: out });
+  }
+};
+
 /* ---- Başlangıç ---- */
-try { localStorage.removeItem("defter_v1"); } catch (e) {} /* 24 Aralık: kaldırılan emir defterinin telefondaki kayıtları silinir (kullanıcı kararı) */
+try { ["defter_v1", "panel_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* 24 Aralık: kaldırılan emir defteri ve Spike sayfasının kayıtları silinir (kullanıcı kararı) */
 load();
 fixLimits();
 paint();
