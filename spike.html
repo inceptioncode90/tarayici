@@ -49,7 +49,7 @@ td{white-space:nowrap}
 <h1>Spike</h1>
 <div id="ms" style="margin:4px 2px"></div>
 <div id="mo"></div>
-<div class="bar"><div class="btns"><a href="./"><i>🔍</i>Tarayıcı</a><a href="defter.html"><i>📒</i>Defter</a></div></div>
+<div class="bar"><div class="btns"><a href="./"><i>🔍</i>Tarayıcı</a></div></div>
 <script>
 var $ = function(id) { return document.getElementById(id); };
 window.onerror = function(m, s, l, c) { $("ms").textContent = "HATA: " + m + " (" + l + ":" + c + ")"; };
@@ -107,7 +107,7 @@ function render() {
   $("ms").textContent = "Kontrol: " + new Date(p.at).toLocaleTimeString("tr-TR") + " · " + rows.length + " coin" + ((p.badSpike || []).length ? " · veri alınamadı: " + p.badSpike.join(", ") : "");
 }
 /* Tarayıcı yeni sonuç yazınca ya da sayfaya dönülünce ekran yenilenir */
-window.addEventListener("storage", function(e) { if (e.key === null || e.key === "panel_v1" || e.key === "defter_v1") render(); });
+window.addEventListener("storage", function(e) { if (e.key === null || e.key === "panel_v1") render(); });
 window.addEventListener("pageshow", render);
 document.addEventListener("visibilitychange", function() { if (!document.hidden) render(); });
 render();
