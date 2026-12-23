@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spike</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
+h1{font-size:16px;margin:2px 2px 6px}
+h2{font-size:13px;margin:10px 2px 0;color:#eee}h2 small{font-weight:normal;color:#789}
+input,select,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
+label{display:block;font-size:12px;color:#9ab}
+[hidden]{display:none!important}
+
+.tabs{display:flex;gap:4px;margin-bottom:6px}
+.tabs button{flex:1 1 auto;width:auto;min-width:0;padding:4px 3px;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+.tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
+
+.card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
+.card.off{opacity:.5}
+.on{position:absolute;right:10px;top:10px;z-index:1}
+summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padding:0 40px 0 10px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary b{white-space:nowrap}
+.hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.body,.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.body{padding:0 8px 8px}
+.box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px}
+.body3{grid-template-columns:1fr 1fr 1fr}
+.check3{display:flex;align-items:center;gap:5px;height:26px;font-size:13px;color:#cfd8e3}
+.check3 input{width:18px;height:18px;margin:0;accent-color:#2a8}
+.check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
+.bar .btns{display:flex;gap:4px;max-width:544px;margin:0 auto}
+#go,#mgo{background:#2a8;color:#fff;border:0}
+#go:disabled,#mgo:disabled{opacity:.6}
+#s,#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
+
+.r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
+.line{display:flex;justify-content:space-between;gap:8px}
+.line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
+.line span{align-self:center;white-space:nowrap}
+.line .sm{align-self:center;margin-right:auto}
+.line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
+.tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
+.stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
+.stat small{display:block;font-size:11px;color:#789}
+.stat b{font-size:15px;white-space:nowrap}
+.sm{font-size:11px;color:#789;overflow-wrap:anywhere}
+.tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
+.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#f96}.t-inov{color:#b8f}
+.r.off{display:none}
+.up{color:#3c8}
+.down{color:#e66}
+.muted{color:#9ab}
+.warn{color:#fc3;font-weight:bold}
+.rules{display:block}
+.rules > summary{height:auto;padding:0;font-size:13px;color:#9ab}
+.set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
+.set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
+.set[open] > summary{margin-bottom:4px}
+/* 21 Aralık: dört düğme alt çubukta tek satırda; Ayarlar ve Sil panelleri sayfanın başında açılır */
+.bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:48px;padding:2px 1px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bar .btns button i{font-style:normal;font-size:17px;line-height:1.1}
+#b_set,#b_tools{color:#cfd8e3}
+#b_set.sel,#b_tools.sel{background:#22304a;border-color:#2a8;color:#fff}
+.set.panel > summary{display:none}
+.set.panel:not([open]){display:none}
+.r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
+/* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
+.r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
+/* 20 Aralık: kart gövdesi iki sütun — solda bölüm adı, sağda bilgi */
+.kvs{margin-top:6px}
+.kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
+.kv + .kv{border-top:1px solid #1f2c42}
+.kv > .k{color:#7f8ea3;font-size:12px;line-height:1.55}
+.kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
+.kv > .v > .row{width:100%}
+.kv:has(.spk){grid-template-columns:36px 1fr}
+.kv > .v > .spk{display:grid;grid-template-columns:repeat(5,auto);justify-content:start;column-gap:7px;row-gap:2px;font-size:12.5px;white-space:nowrap;max-width:100%}
+.k2{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.k2 .stat b{font-size:14px}
+.st{font-size:12px;font-weight:600;padding:1px 7px;border:1px solid;border-radius:5px;white-space:nowrap}
+.lev{font-weight:600;color:#fc3}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:4px 3px;text-align:right;border-top:1px solid #1f2c42}th{font-size:11px;color:#789;font-weight:normal;border:0}
+td:first-child,th:first-child{text-align:left}
+.bar .btns a{flex:1 1 0;height:48px;border:1px solid #345;border-radius:7px;background:#1b2638;color:#cfd8e3;text-decoration:none;font-size:11px;font-weight:600;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bar .btns a i{font-style:normal;font-size:17px;line-height:1.1}
+.fold{font-weight:700}table{margin-top:4px}td{white-space:nowrap}
+</style>
+</head>
+<body>
+<h1>Spike</h1>
+<div id="ms" style="margin:4px 2px"></div>
+<div id="mo"></div>
+<div class="bar"><div class="btns"><a href="./"><i>🔍</i>Tarayıcı</a><a href="defter.html"><i>📒</i>Defter</a><button id="mgo" type="button"><i>⟳</i>Kontrol</button></div></div>
+<script>
+var HOSTS = ["api.bybit.com", "api.bytick.com"], PAR = 6;
+var $ = function(id) { return document.getElementById(id); };
+window.onerror = function(m, s, l, c) { $("ms").textContent = "HATA: " + m + " (" + l + ":" + c + ")"; };
+function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+function now() { return new Date().toLocaleTimeString("tr-TR"); }
+function restore(key, def) {
+  try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
+}
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+/* En fazla limit isteği aynı anda çalıştırır; sonuçlar list sırasıyla döner. fn hata fırlatmamalı. */
+function pool(list, limit, fn) {
+  var out = new Array(list.length), next = 0;
+  function worker() {
+    if (next >= list.length) return Promise.resolve();
+    var i = next++;
+    return Promise.resolve(fn(list[i], i)).then(function(r) { out[i] = r; }).then(worker);
+  }
+  var workers = [];
+  for (var w = 0; w < Math.min(limit, list.length); w++) workers.push(worker());
+  return Promise.all(workers).then(function() { return out; });
+}
+
+/* ---- Bybit API ---- */
+var clockOff = 0; /* Bybit saati - telefon saati (ms) */
+function srvNow() { return Date.now() + clockOff; }
+function fetchJson(url) {
+  return new Promise(function(resolve, reject) {
+    /* zaman aşımında istek gerçekten kapatılır (arka planda açık kalmaz) */
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var done = false, timer = setTimeout(function() {
+      fail(new Error("zaman aşımı"));
+      if (ctrl) try { ctrl.abort(); } catch (e) {}
+    }, 15000);
+    function fail(e) {
+      if (done) return;
+      done = true; clearTimeout(timer); reject(e);
+    }
+    fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(res) {
+      if (!res.ok) {
+        var e = new Error("HTTP " + res.status);
+        e.rate = res.status === 429;
+        throw e;
+      }
+      return res.json();
+    }).then(function(j) {
+      if (done) return;
+      if (j.retCode !== 0) {
+        var e = new Error(j.retMsg || "API hatası");
+        e.rate = j.retCode === 10006;
+        throw e;
+      }
+      /* Bybit her yanıtta kendi saatini gönderir: telefon saati kaymışsa mum açık/kapalı kararları şaşmasın */
+      var st = Number(j.time);
+      if (st > 0) clockOff = st - Date.now();
+      done = true; clearTimeout(timer); resolve(j.result);
+    }).catch(fail);
+  });
+}
+
+/* Önce en son çalışan adres, olmazsa diğeri; istek sınırına takılırsa bekleyip 3 kez daha dener. */
+var goodHost = HOSTS[0];
+function get(path, attempt) {
+  attempt = attempt || 0;
+  var order = [goodHost].concat(HOSTS.filter(function(h) { return h !== goodHost; }));
+  var i = 0, errs = [], limited = false;
+  function next() {
+    if (i >= order.length) {
+      if (limited && attempt < 3) return sleep(1000 * (attempt + 1)).then(function() { return get(path, attempt + 1); });
+      return Promise.reject(new Error(errs.join(" | ")));
+    }
+    var h = order[i++];
+    return fetchJson("https://" + h + path).then(function(r) { goodHost = h; return r; }, function(e) {
+      errs.push(h + ": " + (e && e.message ? e.message : e));
+      if (e && e.rate) limited = true;
+      return next();
+    });
+  }
+  return next();
+}
+
+/* ---- Dalga modeli (kullanıcı kararı, 23 Aralık) ----
+   Orijin 1. dalgadır, tarayıcının kaydından okunur ve değişmez.
+   İlgi = son 60 dakikanın (20 kapanmış 3 dk mumu) cirosu ÷ son 7 günün ortanca saatlik cirosu.
+   Kalan ısı = (İlgi − 1) ÷ (dalganın en yüksek İlgi'si − 1). %62 üstü Sıcak, %38-62 Soğuyor, %38 ve altı Dinlendi.
+   Dinlendikten sonra gelen spike yeni dalgayı başlatır (tarayıcıdaki gibi İlgi 4 saat içinde 2x'i geçmişse); dinlenmeden gelen spike aynı dalgadır.
+   Dalganın tepesi 2x'i geçmeden dinlenme aranmaz. Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki; 2x ve üstü katlanmış. */
+var HOT = 0.62, REST = 0.38, FOLD = 2, TF = 180000, HOUR = 3600000, N = 20;
+var SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_BACK = 4 * HOUR, SHOW = 5;
+var tickers = {}, rows = [], busy = false;
+function obj(k) { var v = restore(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
+function tierOf(s, t) {
+  if (!t || !(t.lev > 0)) return null;
+  return s === "BTCUSDT" || s === "ETHUSDT" ? ["Amiral", "amiral"] : t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
+}
+/* bars: eskiden yeniye kapanmış 3 dk mumları, orijinden en az 20 mum önce başlar */
+function waves(bars, med, o) {
+  var sum = 0, list = [], w = null, rested = false, wait = [], ilgi = null;
+  bars.forEach(function(c, i) {
+    var t = Number(c[0]), open = Number(c[1]), close = Number(c[4]), qty = Number(c[5]), usd = Number(c[6]), prev = sum;
+    sum += usd - (i >= N ? Number(bars[i - N][6]) : 0);
+    if (i < N) return;
+    ilgi = sum / med;
+    if (!w) { if (t >= o.start) { w = { start: o.start, avg: o.avg, peak: ilgi }; list.push(w); } return; }
+    if (rested) {
+      if (prev > 0 && usd >= SPIKE_X * prev / N && usd >= SPIKE_MIN * med && close / open - 1 >= SPIKE_MOVE - 1e-9) wait.push({ start: t, avg: qty > 0 ? usd / qty : close });
+      wait = wait.filter(function(x) { return t - x.start <= WAVE_BACK; });
+      if (wait.length && ilgi >= WAVE_ILGI) {
+        w = { start: wait[0].start, avg: wait[0].avg, peak: ilgi }; list.push(w); rested = false; wait = [];
+        return;
+      }
+    }
+    if (rested) return; /* dinlenen dalganın tepesi kapanır: sonradan gelen satış cirosu onu büyütmesin */
+    if (ilgi > w.peak) w.peak = ilgi;
+    else if (w.peak >= WAVE_ILGI && (ilgi - 1) / (w.peak - 1) <= REST) rested = true;
+  });
+  var heat = w && w.peak >= WAVE_ILGI ? Math.max(0, (ilgi - 1) / (w.peak - 1)) : null;
+  return { list: list, ilgi: ilgi, heat: heat };
+}
+function loadBars(s, from) {
+  var out = [];
+  function page(a) {
+    var end = a + 999 * TF;
+    return get("/v5/market/kline?category=linear&interval=3&limit=1000&start=" + a + "&end=" + end + "&symbol=" + encodeURIComponent(s)).then(function(d) {
+      out = out.concat((d.list || []).filter(function(c) { return Number(c[0]) + TF <= srvNow(); }).reverse());
+      return end + TF <= srvNow() ? page(end + TF) : out;
+    });
+  }
+  return page(from);
+}
+function loadMed(s) {
+  return get("/v5/market/kline?category=linear&interval=60&limit=169&symbol=" + encodeURIComponent(s)).then(function(d) {
+    var a = (d.list || []).filter(function(c) { return Number(c[0]) + HOUR <= srvNow(); }).slice(0, 168).map(function(c) { return Number(c[6]); }).sort(function(x, y) { return x - y; });
+    var m = a.length >> 1;
+    return a.length < 24 ? 0 : a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  });
+}
+function check() {
+  if (busy) return;
+  busy = true; $("mgo").disabled = true; $("ms").textContent = "Kontrol ediliyor...";
+  var org = obj("orijin_v3"), tier = obj("katman_v1"), watch = restore("takip_v1", []), bad = [];
+  var syms = Object.keys(org).filter(function(s) { return Array.isArray(watch) && watch.indexOf(s) >= 0 && org[s] && org[s].start > 0 && org[s].avg > 0; });
+  get("/v5/market/tickers?category=linear").then(function(d) {
+    tickers = {}; (d.list || []).forEach(function(x) { tickers[x.symbol] = x; });
+    return pool(syms, PAR, function(s) {
+      return Promise.all([loadMed(s), loadBars(s, org[s].start - N * TF)]).then(function(r) {
+        if (!(r[0] > 0)) throw new Error("veri yok");
+        var x = waves(r[1], r[0], org[s]);
+        if (!x.list.length) throw new Error("veri yok");
+        x.s = s; x.tier = tierOf(s, tier[s]); return x;
+      }).catch(function() { bad.push(s); return null; });
+    });
+  }).then(function(res) {
+    rows = res.filter(Boolean); render();
+    $("ms").textContent = "Kontrol: " + now() + " · " + rows.length + " coin" + (bad.length ? " · veri alınamadı: " + bad.join(", ") : "");
+  }).catch(function(e) { $("ms").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e); })
+    .then(function() { busy = false; $("mgo").disabled = false; });
+}
+
+/* ---- Ekran ---- */
+function kat(v) { return v < 0.1 ? v.toFixed(2) : v.toFixed(1); }
+function price(v, s) { var t = tickers[s], m = t ? /\.(\d+)$/.exec(String(t.lastPrice)) : null; return t ? v.toFixed(m ? m[1].length : 0) : String(Number(v.toPrecision(5))); }
+function when(t) {
+  var a = new Date(t), h = a.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return a.toDateString() === new Date(srvNow()).toDateString() ? h : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " " + h;
+}
+function state(r) { return r.heat === null ? 3 : r.heat <= REST ? 0 : r.heat <= HOT ? 1 : 2; }
+var STATE = [["Dinlendi", "up"], ["Soğuyor", "warn"], ["Sıcak", "down"], ["İlgi 2x altında", "muted"]];
+function card(r) {
+  var d = el("div", "r"), top = el("div", "line"), b = el("b", "", r.s.replace(/USDT$/, "")), t = tickers[r.s], st = STATE[state(r)];
+  if (r.tier) b.appendChild(el("span", "tier t-" + r.tier[1], r.tier[0]));
+  top.appendChild(b);
+  if (t) top.appendChild(el("span", "", t.lastPrice));
+  top.appendChild(el("span", "st " + st[1], st[0]));
+  d.appendChild(top);
+  var tb = el("table"), h = el("tr"), first = r.list[0];
+  ["", "Saat", "Fiyat", "İlgi tepe", "Katlanma"].forEach(function(x) { h.appendChild(el("th", "", x)); }); tb.appendChild(h);
+  r.list.forEach(function(w, i) {
+    if (i && i < r.list.length - SHOW) return;
+    var tr = el("tr"), f = w.peak / first.peak;
+    [i ? (i + 1) + ". spike" : "Orijin", when(w.start), price(w.avg, r.s), kat(w.peak) + "x"].forEach(function(x) { tr.appendChild(el("td", "", x)); });
+    tr.appendChild(el("td", !i ? "" : f >= FOLD ? "up fold" : f < 1 ? "muted" : "", i ? kat(f) + "x" : ""));
+    tb.appendChild(tr);
+  });
+  d.appendChild(tb);
+  d.appendChild(el("div", "sm", "Şimdi " + kat(r.ilgi) + "x" + (r.heat === null ? "" : " · kalan ısı %" + Math.round(r.heat * 100))));
+  return d;
+}
+function render() {
+  $("mo").textContent = "";
+  rows.slice().sort(function(a, b) { return state(a) - state(b) || b.ilgi - a.ilgi; }).forEach(function(r) { $("mo").appendChild(card(r)); });
+}
+$("mgo").addEventListener("click", check);
+check();
+
+</script>
+</body>
+</html>
