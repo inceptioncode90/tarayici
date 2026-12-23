@@ -9,11 +9,9 @@
 body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
 h1{font-size:16px;margin:2px 2px 6px}
 h2{font-size:13px;margin:10px 2px 0;color:#eee}
-h2 small{font-weight:normal;color:#789}
 input,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
 label{display:block;font-size:12px;color:#9ab}
-[hidden]{display:none!important}
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
 .card.off{opacity:.5}
 .on{position:absolute;right:10px;top:10px;z-index:1}
@@ -21,8 +19,7 @@ summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padd
 summary::-webkit-details-marker{display:none}
 summary b{white-space:nowrap}
 .hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.body{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.body{padding:0 8px 8px}
+.body{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}
 .body3{grid-template-columns:1fr 1fr 1fr}
 .check3{display:flex;align-items:center;gap:5px;height:26px;font-size:13px;color:#cfd8e3}
 .check3 input{width:18px;height:18px;margin:0;accent-color:#2a8}
@@ -35,7 +32,6 @@ summary b{white-space:nowrap}
 .line{display:flex;justify-content:space-between;gap:8px}
 .line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
 .line span{align-self:center;white-space:nowrap}
-.line .sm{align-self:center;margin-right:auto}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
@@ -44,7 +40,6 @@ summary b{white-space:nowrap}
 .t-orta{color:#5af}
 .t-sig{color:#f96}
 .t-inov{color:#b8f}
-.r.off{display:none}
 .low{font-size:11px;font-weight:600;padding:1px 6px;border:1px solid;border-radius:5px;color:#e66}
 .up{color:#3c8}
 .down{color:#e66}
@@ -120,12 +115,11 @@ function num(id, def) {
 }
 function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
 function now() { return new Date().toLocaleTimeString("tr-TR"); }
-function mil(v) { return (Number(v) / 1e6).toFixed(1) + "M"; }
-/* 20 Aralık: uygulama iki sekmede açıkken her sekme listeyi kendi hafızasından yazınca diğerinin eklediği coinleri siliyordu.
+/* Uygulama iki sekmede açıkken her sekme listeyi kendi hafızasından yazınca diğerinin eklediği coinleri siliyordu.
    Başka sekme kayıt değiştirince bu sekme eskimiş sayılır: artık yazmaz, ekrana gelince (ya da açıksa hemen) kayıtları yeniden okur. */
 var staleTab = false;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-/* 21 Aralık: Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
+/* Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
 var OWN_KEYS = ["ayar_v9", "katman_v1", "takip_v1", "liste_sure_v1", "orijin_v3", "orijin_dusen_v1"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
@@ -224,7 +218,7 @@ var coinCache = null, coinTime = 0;
    Coin listesi her yüklendiğinde telefonda saklanır; Kontrol de bunu kullanır. */
 var TIER_KEY = "katman_v1", tiers = restore(TIER_KEY, {});
 if (!tiers || typeof tiers !== "object" || Array.isArray(tiers)) tiers = {};
-/* 22 Aralık: kaldıraç sınırı kalktı (kullanıcı kararı): bütün coinler taramaya girer, 50x altı "Sığ" etiketi alır. */
+/* Bütün coinler taramaya girer, 50x altı "Sığ" etiketi alır. */
 function tierOf(symbol) {
   var t = tiers[symbol];
   if (!t) return null;
@@ -413,7 +407,7 @@ $("go").addEventListener("click", function() {
     $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
   }).then(function(ok) {
     lock("scan", false);
-    /* 21 Aralık (tek sayfa): taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi ve Spike'ı) */
+    /* taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi ve Spike'ı) */
     renderMove();
     if (ok) moveCheck();
   });
@@ -435,9 +429,7 @@ var LOOK_H = 48; /* 15 dk mumlarıyla kayan İlgi bu kadar geriye hesaplanır */
 var ORIGIN_KEY = "orijin_v3", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
-/* 23 Aralık: 50 saatlik aramayla bulunan orijinler bir kez silinir, 7 günlük aramayla yeniden bulunur */
-if (!restore("orijin_7gun_v1", false)) { originBy = {}; store(ORIGIN_KEY, originBy); store("orijin_7gun_v1", true); }
-/* %3 altına düşen orijinler (23 Aralık): fallenBy[coin] = [{ start, open, usd, avg, ilgi, low: düştüğü mumun kapanışı }], yeniden eskiye. Coin süresi dolup çıksa da 7 gün saklanır, dönünce kartında yine görünür; ✕ ve Listeyi sil siler. */
+/* %3 altına düşen orijinler: fallenBy[coin] = [{ start, open, usd, avg, ilgi, low: düştüğü mumun kapanışı }], yeniden eskiye. Coin süresi dolup çıksa da 7 gün saklanır, dönünce kartında yine görünür; ✕ ve Listeyi sil siler. */
 var FALLEN_KEY = "orijin_dusen_v1", fallenBy = restore(FALLEN_KEY, {});
 if (!fallenBy || typeof fallenBy !== "object" || Array.isArray(fallenBy)) fallenBy = {};
 Object.keys(fallenBy).forEach(function(s) {
@@ -454,7 +446,7 @@ function dropFallen(symbol) { delete fallenBy[symbol]; store(FALLEN_KEY, fallenB
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
-watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0) || stayBy[s].sq) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
+watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
 function setStay(symbol, t) { stayBy[symbol] = { t: t }; }
 
@@ -470,8 +462,8 @@ function removeWatch(symbol) {
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
-/* kart başı: sembol, fiyat, 24s %, ek butonlar, ✕ */
-function cardTop(symbol, extra, onDel) {
+/* kart başı: sembol, fiyat, 24s %, ✕ */
+function cardTop(symbol, onDel) {
   var x = tickers[symbol], top = el("div", "line");
   top.appendChild(symbolTitle(symbol));
   if (x) {
@@ -479,7 +471,6 @@ function cardTop(symbol, extra, onDel) {
     top.appendChild(el("span", "", x.lastPrice));
     top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
   }
-  if (extra) top.appendChild(extra);
   var del = el("button", "", "✕");
   del.type = "button";
   del.setAttribute("aria-label", symbol + " listeden çıkar");
@@ -570,7 +561,7 @@ function dayHhmm(t) {
   return (a.toDateString() === y.toDateString() ? "dün" : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })) + " " + hhmm(t);
 }
 function usdText(v) { return v >= 999500 ? (v / 1e6).toFixed(1) + "M$" : v >= 1000 ? (v / 1000).toFixed(0) + "K$" : v.toFixed(0) + "$"; }
-/* Kontrol kartı: İlgi · Spike (orijin). Hepsi bilgi, karar yok. (22 Aralık: Trend ve RSI çıktı, testlerde yön vermedi.) */
+/* Kontrol kartı: İlgi · Spike (orijin). Hepsi bilgi, karar yok. */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
@@ -579,7 +570,7 @@ function renderMove() {
   }
   sortList(watch).forEach(function(symbol) {
     var d = el("div", "r");
-    d.appendChild(cardTop(symbol, null, function() { removeWatch(symbol); dropFallen(symbol); renderMove(); }));
+    d.appendChild(cardTop(symbol, function() { removeWatch(symbol); dropFallen(symbol); renderMove(); }));
     d.appendChild(kvs(
       sec("İlgi", ilgiArrow(symbol), ilgiLine(symbol)),
       sec.apply(null, ["Spike"].concat(spikeLines(symbol)))));
@@ -596,7 +587,7 @@ function loadTickers() {
   });
 }
 
-/* İlgi (22 Aralık: kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
+/* İlgi (kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
    60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
    hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, med, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
    interestBy[coin] = { at, pts, ratio: şu an, med }. */
@@ -643,11 +634,11 @@ function loadInterest(list) {
     });
   }).then(function() { return bad; });
 }
-/* Spike (22 Aralık, orijin): kapanmış 3 dk mumda yukarı en az %1 hareket, önceki 20 mumun ortalamasının en az 5 katı ciro ve normal bir saatin (ortanca) en az %10'u.
+/* Spike (orijin): kapanmış 3 dk mumda yukarı en az %1 hareket, önceki 20 mumun ortalamasının en az 5 katı ciro ve normal bir saatin (ortanca) en az %10'u.
    Orijin: İlgi 2x'i geçince geriye bakılır, son 4 saatteki ilk spike orijindir (o spike'ta İlgi 2x olmayabilir). O 4 saatte spike yoksa 2x'in üstündeyken gelen ilk spike.
    İlgi burada mum kapanırkenki son 60 dakikanın cirosu ÷ ortanca saat. Eşikler sabittir, Min. kat ayarı orijini değiştirmez.
    Bulunan orijin saklanır (originBy). Coin dinlenip yeniden vursa da orijin aynı kalır; sadece fiyat orijin mumunun açılışının %3 altında kapanırsa "%3 altına düştü" etiketiyle kartta kalır (fallenBy), sonraki spike yeni orijin olur.
-   Sadece İlgi'si süren coinler için, kaydı olan coinde son bakılan mumdan bugüne okunur; orijini olmayan ya da orijini silinen coinde son 7 gün taranır (23 Aralık: listeden çıkıp dönen coin eski orijinini bulsun). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
+   Sadece İlgi'si süren coinler için, kaydı olan coinde son bakılan mumdan bugüne okunur; orijini olmayan ya da orijini silinen coinde son 7 gün taranır. spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
 var spikeBy = {}, SPIKE_TF = 3, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_DROP = 0.03, WAVE_BACK = 4 * HOUR;
 function findWave(bars, med) {
   var list = bars.slice().reverse(), prev = 0, first = null, il = [], early = []; /* early: son 4 saatin spike'ları, eskiden yeniye */ /* prev: önceki 20 mumun (60 dk) cirosu */
@@ -787,7 +778,7 @@ function togglePanel(id) {
 Object.keys(PANELS).forEach(function(k) { $(PANELS[k]).addEventListener("click", function() { togglePanel(k); }); });
 
 /* ---- Android uygulaması köprüsü ----
-   Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Yeni orijini (mumu en fazla 1 saat önce kapanmış) bildirir; TP ve stop yazmaz (24 Aralık, kullanıcı kararı). */
+   Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Yeni orijini (mumu en fazla 1 saat önce kapanmış) bildirir; TP ve stop yazmaz. */
 window.tarayiciKopru = {
   kur: function() {
     /* ilk kurulum: İlgi 3x ile başlar */
@@ -819,11 +810,11 @@ window.tarayiciKopru = {
 };
 
 /* ---- Başlangıç ---- */
-try { ["defter_v1", "panel_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* 24 Aralık: kaldırılan emir defteri ve Spike sayfasının kayıtları silinir (kullanıcı kararı) */
+try { ["defter_v1", "panel_v1", "orijin_7gun_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
 load();
 fixLimits();
 paint();
-/* 21 Aralık (tek sayfa): açılışta liste çizilir ve kendiliğinden kontrol edilir */
+/* açılışta liste çizilir ve kendiliğinden kontrol edilir */
 renderMove();
 if (watch.length) moveCheck();
 document.addEventListener("change", function() { fixLimits(); paint(); save(); });
