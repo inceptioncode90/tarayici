@@ -34,9 +34,9 @@ button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;b
 .bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:48px;padding:2px 1px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .bar .btns button i{font-style:normal;font-size:17px;line-height:1.1}
 .st{font-size:12px;font-weight:600;padding:1px 7px;border:1px solid;border-radius:5px;white-space:nowrap}
-table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{padding:4px 3px;text-align:right;border-top:1px solid #1f2c42}
-th{font-size:11px;color:#789;font-weight:normal;border:0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:4px 2px;text-align:right;border-top:1px solid #1f2c42}
+th{font-size:10px;color:#789;font-weight:normal;border:0}
 td:first-child,th:first-child{text-align:left}
 .bar .btns a{flex:1 1 0;height:48px;border:1px solid #345;border-radius:7px;background:#1b2638;color:#cfd8e3;text-decoration:none;font-size:11px;font-weight:600;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .bar .btns a i{font-style:normal;font-size:17px;line-height:1.1}
@@ -141,7 +141,7 @@ function get(path, attempt) {
    İlgi = son 60 dakikanın (20 kapanmış 3 dk mumu) cirosu ÷ son 7 günün ortanca saatlik cirosu.
    Kalan ısı = (İlgi − 1) ÷ (dalganın en yüksek İlgi'si − 1). %62 üstü Sıcak, %38-62 Soğuyor, %38 ve altı Dinlendi.
    Dinlendikten sonra gelen spike yeni dalgayı başlatır (tarayıcıdaki gibi: İlgi 4 saat içinde 2x'i geçmiş ve fiyat spike mumunun açılışının %3 altında kapanmamışsa); dinlenmeden gelen spike aynı dalgadır.
-   Dalganın tepesi 2x'i geçmeden dinlenme aranmaz. Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki; 2x ve üstü katlanmış. */
+   Dalganın tepesi 2x'i geçmeden dinlenme aranmaz. Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki (Orijine) ve ÷ bir önceki dalganınki (Öncekine); ikisi yan yana yazılır, 2x ve üstü katlanmış. */
 var HOT = 0.62, REST = 0.38, FOLD = 2, TF = 180000, HOUR = 3600000, N = 20;
 var SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_BACK = 4 * HOUR, WAVE_DROP = 0.03, SHOW = 5;
 var tickers = {}, rows = [], busy = false;
@@ -231,12 +231,15 @@ function card(r) {
   top.appendChild(el("span", "st " + st[1], st[0]));
   d.appendChild(top);
   var tb = el("table"), h = el("tr"), first = r.list[0];
-  ["", "Saat", "Fiyat", "İlgi tepe", "Katlanma"].forEach(function(x) { h.appendChild(el("th", "", x)); }); tb.appendChild(h);
+  ["", "Saat", "Fiyat", "İlgi tepe", "Orijine", "Öncekine"].forEach(function(x) { h.appendChild(el("th", "", x)); }); tb.appendChild(h);
   r.list.forEach(function(w, i) {
     if (i && i < r.list.length - SHOW) return;
-    var tr = el("tr"), f = w.peak / first.peak;
+    var tr = el("tr");
     [i ? (i + 1) + ". spike" : "Orijin", when(w.start), price(w.avg, r.s), kat(w.peak) + "x"].forEach(function(x) { tr.appendChild(el("td", "", x)); });
-    tr.appendChild(el("td", !i ? "" : f >= FOLD ? "up fold" : f < 1 ? "muted" : "", i ? kat(f) + "x" : ""));
+    [first, r.list[i - 1]].forEach(function(x) {
+      var f = i ? w.peak / x.peak : 0;
+      tr.appendChild(el("td", !i ? "" : f >= FOLD ? "up fold" : f < 1 ? "muted" : "", i ? kat(f) + "x" : ""));
+    });
     tb.appendChild(tr);
   });
   d.appendChild(tb);
