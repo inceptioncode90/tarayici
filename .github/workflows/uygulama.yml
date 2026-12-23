@@ -1,0 +1,42 @@
+name: Android uygulamasi
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/uygulama.yml"]
+permissions:
+  contents: read
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: android/derle.sh ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: android/cikti/tarayici.apk }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Sanal telefonda dene
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: android/dene.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ekran, path: ekran.png, if-no-files-found: ignore }
+  yayinla:
+    needs: derle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create v${{ github.run_number }} tarayici.apk --repo ${{ github.repository }} --title "Tarayıcı uygulaması ${{ github.run_number }}" --notes "Android kurulum dosyası"
