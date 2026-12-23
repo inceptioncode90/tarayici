@@ -63,7 +63,8 @@ function el(tag, cls, text) {
   return e;
 }
 /* Bu sayfa hesap yapmaz: tarayıcının (index.html) Filtrele ya da Kontrol'de yazdığı panel_v1 kaydını gösterir. Dalga modeli orada anlatılır.
-   Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki (Orijine) ve ÷ bir önceki dalganınki (Öncekine); 2x ve üstü katlanmış. */
+   Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki (Orijine) ve ÷ bir önceki dalganınki (Öncekine); 2x ve üstü katlanmış.
+   Alış = İlgi tepesindeki cironun yükselen mumlardaki payı. Katlanan dalga, alış %50'nin üstündeyse yeşil, değilse kırmızı (24 Aralık, kullanıcı kararı). */
 var FOLD = 2, SHOW = 5, tickers = {};
 
 /* ---- Ekran ---- */
@@ -82,14 +83,16 @@ function card(r) {
   top.appendChild(el("span", "st " + st[1], st[0]));
   d.appendChild(top);
   var tb = el("table"), h = el("tr"), first = r.list[0];
-  ["", "Saat", "Fiyat", "İlgi tepe", "Orijine", "Öncekine"].forEach(function(x) { h.appendChild(el("th", "", x)); }); tb.appendChild(h);
+  ["", "Saat", "Fiyat", "İlgi", "Alış", "Orijine", "Öncekine"].forEach(function(x) { h.appendChild(el("th", "", x)); }); tb.appendChild(h);
   r.list.forEach(function(w, i) {
     if (i && i < r.list.length - SHOW) return;
     var tr = el("tr");
     [i ? (i + 1) + ". spike" : "Orijin", when(w.start), price(w.avg, r.s), kat(w.peak) + "x"].forEach(function(x) { tr.appendChild(el("td", "", x)); });
+    var has = typeof w.buy === "number", buyer = has && w.buy > 0.5;
+    tr.appendChild(el("td", !has ? "" : buyer ? "up" : "down", has ? "%" + Math.round(w.buy * 100) : ""));
     [first, r.list[i - 1]].forEach(function(x) {
       var f = i ? w.peak / x.peak : 0;
-      tr.appendChild(el("td", !i ? "" : f >= FOLD ? "up fold" : f < 1 ? "muted" : "", i ? kat(f) + "x" : ""));
+      tr.appendChild(el("td", !i ? "" : f >= FOLD ? (!has ? "fold" : buyer ? "up fold" : "down fold") : f < 1 ? "muted" : "", i ? kat(f) + "x" : ""));
     });
     tb.appendChild(tr);
   });

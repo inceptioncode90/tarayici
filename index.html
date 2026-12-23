@@ -860,25 +860,29 @@ $("mclear").addEventListener("click", function() {
 var COPY_UP = [3, 6, 8, 12, 24], COPY_DOWN = [1.5, 3, 5], COPY_H = 48, WAVE_REST = 0.38, copyText = "";
 /* Dalga modeli (kullanıcı kararı, 23 Aralık): orijin 1. dalgadır ve değişmez. İlgi = son 60 dakikanın (20 kapanmış 3 dk mumu) cirosu ÷ son 7 günün ortanca saatlik cirosu.
    Kalan ısı = (İlgi − 1) ÷ (dalganın en yüksek İlgi'si − 1). %62 üstü Sıcak, %38-62 Soğuyor, %38 ve altı Dinlendi. Dalganın tepesi 2x'i geçmeden dinlenme aranmaz.
-   Dinlendikten sonra gelen spike yeni dalgayı başlatır (İlgi 4 saat içinde 2x'i geçmiş ve fiyat spike mumunun açılışının %3 altında kapanmamışsa); dinlenmeden gelen spike aynı dalgadır. */
+   Dinlendikten sonra gelen spike yeni dalgayı başlatır (İlgi 4 saat içinde 2x'i geçmiş ve fiyat spike mumunun açılışının %3 altında kapanmamışsa); dinlenmeden gelen spike aynı dalgadır.
+   Alış payı (24 Aralık, kullanıcı kararı) = İlgi'nin tepe yaptığı 60 dakikada yükselen 3 dk mumlarının cirosu ÷ toplam ciro. Bybit mumda gerçek alış/satış vermez, mum yönü bunun tahminidir (doji ▲ sayılır). */
+function upUsd(c) { return Number(c[4]) >= Number(c[1]) ? Number(c[6]) : 0; }
 function waves(bars, med, o) {
-  var sum = 0, list = [], w = null, rested = false, wait = [], ilgi = null;
+  var sum = 0, up = 0, list = [], w = null, rested = false, wait = [], ilgi = null;
   bars.forEach(function(c, i) {
     var t = Number(c[0]), open = Number(c[1]), close = Number(c[4]), qty = Number(c[5]), usd = Number(c[6]), prev = sum;
     sum += usd - (i >= SPIKE_AVG ? Number(bars[i - SPIKE_AVG][6]) : 0);
+    up += upUsd(c) - (i >= SPIKE_AVG ? upUsd(bars[i - SPIKE_AVG]) : 0);
     if (i < SPIKE_AVG) return;
     ilgi = sum / med;
-    if (!w) { if (t >= o.start) { w = { start: o.start, avg: o.avg, peak: ilgi }; list.push(w); } return; }
+    var buy = sum > 0 ? up / sum : null;
+    if (!w) { if (t >= o.start) { w = { start: o.start, avg: o.avg, peak: ilgi, buy: buy }; list.push(w); } return; }
     if (rested) {
       if (prev > 0 && usd >= SPIKE_X * prev / SPIKE_AVG && usd >= SPIKE_MIN * med && close / open - 1 >= SPIKE_MOVE - 1e-9) wait.push({ start: t, open: open, avg: qty > 0 ? usd / qty : close });
       wait = wait.filter(function(x) { return t - x.start <= WAVE_BACK && close >= x.open * (1 - WAVE_DROP); });
       if (wait.length && ilgi >= WAVE_ILGI) {
-        w = { start: wait[0].start, avg: wait[0].avg, peak: ilgi }; list.push(w); rested = false; wait = [];
+        w = { start: wait[0].start, avg: wait[0].avg, peak: ilgi, buy: buy }; list.push(w); rested = false; wait = [];
         return;
       }
     }
     if (rested) return; /* dinlenen dalganın tepesi kapanır: sonradan gelen satış cirosu onu büyütmesin */
-    if (ilgi > w.peak) w.peak = ilgi;
+    if (ilgi > w.peak) { w.peak = ilgi; w.buy = buy; }
     else if (w.peak >= WAVE_ILGI && (ilgi - 1) / (w.peak - 1) <= WAVE_REST) rested = true;
   });
   var heat = w && w.peak >= WAVE_ILGI ? Math.max(0, (ilgi - 1) / (w.peak - 1)) : null;
@@ -902,6 +906,7 @@ function originCopy(name, symbol, o, asc) {
     + (o.low ? " | %3 altına düştü " + stamp(o.low) : "")
     + (max ? " | en yüksek " + sPct(max.v) + " " + stamp(max.t) + " | en düşük " + sPct(min.v) + " " + stamp(min.t) + " | ilk değiş: " + steps(COPY_UP, up, "+") + " / " + steps(COPY_DOWN, down, "-") : "");
 }
+function buyText(v) { return v.buy === null ? "" : " | alış %" + Math.round(v.buy * 100); }
 function coinCopy(symbol) {
   var x = tickers[symbol], i = interestBy[symbol], o = originBy[symbol], old = fallenBy[symbol] || [], tier = tierOf(symbol), listed = watch.indexOf(symbol) >= 0;
   var starts = old.concat(o ? [o] : []).map(function(y) { return y.start; });
@@ -918,8 +923,8 @@ function coinCopy(symbol) {
     if (o && med > 0) {
       var w = waves(asc.filter(function(c) { return Number(c[0]) >= o.start - SPIKE_AVG * SPIKE_TF * 60000; }), med, o);
       w.list.forEach(function(v, k) {
-        if (k) out.push((k + 1) + ". spike: " + priceText(v.avg, symbol) + " | " + stamp(v.start) + " | tepe " + katText(v.peak) + "x | orijine " + katText(v.peak / w.list[0].peak) + "x | öncekine " + katText(v.peak / w.list[k - 1].peak) + "x");
-        else out.push("Orijin dalgası: tepe " + katText(v.peak) + "x" + (w.heat === null ? "" : " | kalan ısı %" + Math.round(w.heat * 100)));
+        if (k) out.push((k + 1) + ". spike: " + priceText(v.avg, symbol) + " | " + stamp(v.start) + " | tepe " + katText(v.peak) + "x | orijine " + katText(v.peak / w.list[0].peak) + "x | öncekine " + katText(v.peak / w.list[k - 1].peak) + "x" + buyText(v));
+        else out.push("Orijin dalgası: tepe " + katText(v.peak) + "x" + buyText(v) + (w.heat === null ? "" : " | kalan ısı %" + Math.round(w.heat * 100)));
       });
     }
     var hours = (res[1].list || []).slice().reverse();
