@@ -28,7 +28,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
-/** Sitenin tek kopyası: ekranda da arka planda da aynı sayfa çalışır, böylece defter ve liste tek yerde kalır.
+/** Sitenin tek kopyası: ekranda da arka planda da aynı sayfa çalışır, böylece liste tek yerde kalır.
     Hesap yapmaz; sitenin kendi Filtrele düğmesine basar ve sitenin bulduğu yeni orijinleri bildirir. */
 class Motor {
     static final String TAG = "Tarayici", SITE = "https://inceptioncode90.github.io/tarayici/";
@@ -75,7 +75,7 @@ class Motor {
     }
     boolean anaSayfa() { String u = w.getUrl(); return u != null && (u.equals(SITE) || u.startsWith(SITE + "index.html") || u.startsWith(SITE + "?") || u.startsWith(SITE + "#")); }
 
-    /** Kullanıcı ekrandayken sayfa yenilenmez; Defter ya da Spike açıksa o tur atlanır. */
+    /** Kullanıcı ekrandayken sayfa yenilenmez; Spike açıksa o tur atlanır. */
     void tara(Bitti b) {
         if (suruyor) { b.ol("önceki tarama sürüyor"); return; }
         if (gorunur && !anaSayfa()) { b.ol("sayfa açık, sonraki turda taranacak"); return; }
