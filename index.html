@@ -67,6 +67,8 @@ summary b{white-space:nowrap}
 .kv > .v > .row{width:100%}
 .kv:has(.spk){grid-template-columns:36px 1fr}
 .kv > .v > .spk{display:grid;grid-template-columns:repeat(5,auto);justify-content:start;column-gap:7px;row-gap:2px;font-size:12.5px;white-space:nowrap;max-width:100%}
+.bar .btns a{flex:1 1 0;height:48px;border:1px solid #345;border-radius:7px;background:#1b2638;color:#cfd8e3;text-decoration:none;font-size:11px;font-weight:600;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bar .btns a i{font-style:normal;font-size:17px;line-height:1.1}
 </style>
 </head>
 <body>
@@ -91,7 +93,7 @@ summary b{white-space:nowrap}
 <div id="ms"></div>
 <div id="mo"></div>
 
-<div class="bar"><div class="btns"><button id="b_set" type="button"><i>⚙</i>Ayarlar</button><button id="b_tools" type="button"><i>🗑</i>Sil</button><button id="go" type="button"><i>🔍</i>Filtrele</button><button id="mgo" type="button"><i>⟳</i>Kontrol</button><button id="b_copy" type="button"><i>📋</i>Kopyala</button></div></div>
+<div class="bar"><div class="btns"><button id="b_set" type="button"><i>⚙</i>Ayarlar</button><button id="b_tools" type="button"><i>🗑</i>Sil</button><button id="go" type="button"><i>🔍</i>Filtrele</button><button id="mgo" type="button"><i>⟳</i>Kontrol</button><button id="b_copy" type="button"><i>📋</i>Kopyala</button><a href="defter.html"><i>📒</i>Defter</a></div></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
