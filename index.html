@@ -495,6 +495,8 @@ var LOOK_H = 48; /* 15 dk mumlarıyla kayan İlgi bu kadar geriye hesaplanır */
 var ORIGIN_KEY = "orijin_v3", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
+/* 23 Aralık: 50 saatlik aramayla bulunan orijinler bir kez silinir, 7 günlük aramayla yeniden bulunur */
+if (!restore("orijin_7gun_v1", false)) { originBy = {}; store(ORIGIN_KEY, originBy); store("orijin_7gun_v1", true); }
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
@@ -709,7 +711,7 @@ function loadInterest(list) {
    Orijin: İlgi 2x'i geçince geriye bakılır, son 4 saatteki ilk spike orijindir (o spike'ta İlgi 2x olmayabilir). O 4 saatte spike yoksa 2x'in üstündeyken gelen ilk spike.
    İlgi burada mum kapanırkenki son 60 dakikanın cirosu ÷ ortanca saat. Eşikler sabittir, Min. kat ayarı orijini değiştirmez.
    Bulunan orijin saklanır (originBy). Coin dinlenip yeniden vursa da orijin aynı kalır; sadece fiyat orijin mumunun açılışının %3 altında kapanırsa silinir, sonraki spike orijin olur.
-   Sadece İlgi'si süren coinler için, coin başına tek istek (son 50 saat). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
+   Sadece İlgi'si süren coinler için, kaydı olan coinde son 50 saat okunur; orijini olmayan coinde son 7 gün taranır (23 Aralık: listeden çıkıp dönen coin eski orijinini bulsun). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
 var spikeBy = {}, SPIKE_TF = 3, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_DROP = 0.03, WAVE_BACK = 4 * HOUR;
 function findWave(bars, med) {
   var list = bars.slice().reverse(), prev = 0, first = null, il = [], early = []; /* early: son 4 saatin spike'ları, eskiden yeniye */ /* prev: önceki 20 mumun (60 dk) cirosu */
@@ -729,10 +731,18 @@ function findWave(bars, med) {
   var a = il[il.length - 1], b = il[il.length - 6];
   return { first: first, trend: !(b > 0) ? null : a >= b * 1.1 ? 1 : a <= b * 0.9 ? -1 : 0 };
 }
+var ORIGIN_DAYS = 7;
+/* 3 dk mumları, yeniden eskiye */
+function loadSpikeBars(symbol) {
+  var ms = SPIKE_TF * 60000, last = Math.floor(srvNow() / ms) * ms, from = last - ORIGIN_DAYS * 24 * HOUR, pages = [];
+  if (originBy[symbol]) return get(klinePath(symbol, String(SPIKE_TF), 1000)).then(function(r) { return r.list || []; });
+  for (var end = last; end >= from; end -= 1000 * ms) pages.push(klinePath(symbol, String(SPIKE_TF), 1000) + "&start=" + Math.max(from, end - 999 * ms) + "&end=" + end);
+  return pool(pages, 2, function(p) { return get(p); }).then(function(res) { return res.reduce(function(a, r) { return a.concat(r.list || []); }, []); });
+}
 function loadSpikes(list) {
   return pool(list.filter(function(s) { return hotOf(s); }), PAR, function(symbol) {
-    return get(klinePath(symbol, String(SPIKE_TF), 1000)).then(function(r) {
-      var bars = closedOf(r.list || [], SPIKE_TF * 60000), rec = findWave(bars, interestBy[symbol].med), o = originBy[symbol];
+    return loadSpikeBars(symbol).then(function(raw) {
+      var bars = closedOf(raw, SPIKE_TF * 60000), rec = findWave(bars, interestBy[symbol].med), o = originBy[symbol];
       if (o) {
         var drop = 0; /* orijinden sonra %3 altında kapanan son mum */
         bars.forEach(function(c) { var t = Number(c[0]); if (t > o.start && t > drop && Number(c[4]) < o.open * (1 - WAVE_DROP)) drop = t; });
