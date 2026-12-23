@@ -49,13 +49,10 @@ td{white-space:nowrap}
 <h1>Spike</h1>
 <div id="ms" style="margin:4px 2px"></div>
 <div id="mo"></div>
-<div class="bar"><div class="btns"><a href="./"><i>🔍</i>Tarayıcı</a><a href="defter.html"><i>📒</i>Defter</a><button id="mgo" type="button"><i>⟳</i>Kontrol</button></div></div>
+<div class="bar"><div class="btns"><a href="./"><i>🔍</i>Tarayıcı</a><a href="defter.html"><i>📒</i>Defter</a></div></div>
 <script>
-var HOSTS = ["api.bybit.com", "api.bytick.com"], PAR = 6;
 var $ = function(id) { return document.getElementById(id); };
 window.onerror = function(m, s, l, c) { $("ms").textContent = "HATA: " + m + " (" + l + ":" + c + ")"; };
-function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
-function now() { return new Date().toLocaleTimeString("tr-TR"); }
 function restore(key, def) {
   try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
 }
@@ -65,166 +62,20 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
-/* En fazla limit isteği aynı anda çalıştırır; sonuçlar list sırasıyla döner. fn hata fırlatmamalı. */
-function pool(list, limit, fn) {
-  var out = new Array(list.length), next = 0;
-  function worker() {
-    if (next >= list.length) return Promise.resolve();
-    var i = next++;
-    return Promise.resolve(fn(list[i], i)).then(function(r) { out[i] = r; }).then(worker);
-  }
-  var workers = [];
-  for (var w = 0; w < Math.min(limit, list.length); w++) workers.push(worker());
-  return Promise.all(workers).then(function() { return out; });
-}
-
-/* ---- Bybit API ---- */
-var clockOff = 0; /* Bybit saati - telefon saati (ms) */
-function srvNow() { return Date.now() + clockOff; }
-function fetchJson(url) {
-  return new Promise(function(resolve, reject) {
-    /* zaman aşımında istek gerçekten kapatılır (arka planda açık kalmaz) */
-    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    var done = false, timer = setTimeout(function() {
-      fail(new Error("zaman aşımı"));
-      if (ctrl) try { ctrl.abort(); } catch (e) {}
-    }, 15000);
-    function fail(e) {
-      if (done) return;
-      done = true; clearTimeout(timer); reject(e);
-    }
-    fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(res) {
-      if (!res.ok) {
-        var e = new Error("HTTP " + res.status);
-        e.rate = res.status === 429;
-        throw e;
-      }
-      return res.json();
-    }).then(function(j) {
-      if (done) return;
-      if (j.retCode !== 0) {
-        var e = new Error(j.retMsg || "API hatası");
-        e.rate = j.retCode === 10006;
-        throw e;
-      }
-      /* Bybit her yanıtta kendi saatini gönderir: telefon saati kaymışsa mum açık/kapalı kararları şaşmasın */
-      var st = Number(j.time);
-      if (st > 0) clockOff = st - Date.now();
-      done = true; clearTimeout(timer); resolve(j.result);
-    }).catch(fail);
-  });
-}
-
-/* Önce en son çalışan adres, olmazsa diğeri; istek sınırına takılırsa bekleyip 3 kez daha dener. */
-var goodHost = HOSTS[0];
-function get(path, attempt) {
-  attempt = attempt || 0;
-  var order = [goodHost].concat(HOSTS.filter(function(h) { return h !== goodHost; }));
-  var i = 0, errs = [], limited = false;
-  function next() {
-    if (i >= order.length) {
-      if (limited && attempt < 3) return sleep(1000 * (attempt + 1)).then(function() { return get(path, attempt + 1); });
-      return Promise.reject(new Error(errs.join(" | ")));
-    }
-    var h = order[i++];
-    return fetchJson("https://" + h + path).then(function(r) { goodHost = h; return r; }, function(e) {
-      errs.push(h + ": " + (e && e.message ? e.message : e));
-      if (e && e.rate) limited = true;
-      return next();
-    });
-  }
-  return next();
-}
-
-/* ---- Dalga modeli (kullanıcı kararı, 23 Aralık) ----
-   Orijin 1. dalgadır, tarayıcının kaydından okunur ve değişmez.
-   İlgi = son 60 dakikanın (20 kapanmış 3 dk mumu) cirosu ÷ son 7 günün ortanca saatlik cirosu.
-   Kalan ısı = (İlgi − 1) ÷ (dalganın en yüksek İlgi'si − 1). %62 üstü Sıcak, %38-62 Soğuyor, %38 ve altı Dinlendi.
-   Dinlendikten sonra gelen spike yeni dalgayı başlatır (tarayıcıdaki gibi: İlgi 4 saat içinde 2x'i geçmiş ve fiyat spike mumunun açılışının %3 altında kapanmamışsa); dinlenmeden gelen spike aynı dalgadır.
-   Dalganın tepesi 2x'i geçmeden dinlenme aranmaz. Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki (Orijine) ve ÷ bir önceki dalganınki (Öncekine); ikisi yan yana yazılır, 2x ve üstü katlanmış. */
-var HOT = 0.62, REST = 0.38, FOLD = 2, TF = 180000, HOUR = 3600000, N = 20;
-var SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_BACK = 4 * HOUR, WAVE_DROP = 0.03, SHOW = 5;
-var tickers = {}, rows = [], busy = false;
-function obj(k) { var v = restore(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
-function tierOf(s, t) {
-  if (!t || !(t.lev > 0)) return null;
-  return s === "BTCUSDT" || s === "ETHUSDT" ? ["Amiral", "amiral"] : t.lev >= 75 ? ["Elit", "elit"] : t.lev >= 50 ? ["Orta", "orta"] : ["Sığ", "sig"];
-}
-/* bars: eskiden yeniye kapanmış 3 dk mumları, orijinden en az 20 mum önce başlar */
-function waves(bars, med, o) {
-  var sum = 0, list = [], w = null, rested = false, wait = [], ilgi = null;
-  bars.forEach(function(c, i) {
-    var t = Number(c[0]), open = Number(c[1]), close = Number(c[4]), qty = Number(c[5]), usd = Number(c[6]), prev = sum;
-    sum += usd - (i >= N ? Number(bars[i - N][6]) : 0);
-    if (i < N) return;
-    ilgi = sum / med;
-    if (!w) { if (t >= o.start) { w = { start: o.start, avg: o.avg, peak: ilgi }; list.push(w); } return; }
-    if (rested) {
-      if (prev > 0 && usd >= SPIKE_X * prev / N && usd >= SPIKE_MIN * med && close / open - 1 >= SPIKE_MOVE - 1e-9) wait.push({ start: t, open: open, avg: qty > 0 ? usd / qty : close });
-      wait = wait.filter(function(x) { return t - x.start <= WAVE_BACK && close >= x.open * (1 - WAVE_DROP); });
-      if (wait.length && ilgi >= WAVE_ILGI) {
-        w = { start: wait[0].start, avg: wait[0].avg, peak: ilgi }; list.push(w); rested = false; wait = [];
-        return;
-      }
-    }
-    if (rested) return; /* dinlenen dalganın tepesi kapanır: sonradan gelen satış cirosu onu büyütmesin */
-    if (ilgi > w.peak) w.peak = ilgi;
-    else if (w.peak >= WAVE_ILGI && (ilgi - 1) / (w.peak - 1) <= REST) rested = true;
-  });
-  var heat = w && w.peak >= WAVE_ILGI ? Math.max(0, (ilgi - 1) / (w.peak - 1)) : null;
-  return { list: list, ilgi: ilgi, heat: heat };
-}
-function loadBars(s, from) {
-  var out = [];
-  function page(a) {
-    var end = a + 999 * TF;
-    return get("/v5/market/kline?category=linear&interval=3&limit=1000&start=" + a + "&end=" + end + "&symbol=" + encodeURIComponent(s)).then(function(d) {
-      out = out.concat((d.list || []).filter(function(c) { return Number(c[0]) + TF <= srvNow(); }).reverse());
-      return end + TF <= srvNow() ? page(end + TF) : out;
-    });
-  }
-  return page(from);
-}
-function loadMed(s) {
-  return get("/v5/market/kline?category=linear&interval=60&limit=169&symbol=" + encodeURIComponent(s)).then(function(d) {
-    var a = (d.list || []).filter(function(c) { return Number(c[0]) + HOUR <= srvNow(); }).slice(0, 168).map(function(c) { return Number(c[6]); }).sort(function(x, y) { return x - y; });
-    var m = a.length >> 1;
-    return a.length < 24 ? 0 : a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-  });
-}
-function check() {
-  if (busy) return;
-  busy = true; $("mgo").disabled = true; $("ms").textContent = "Kontrol ediliyor...";
-  var org = obj("orijin_v3"), tier = obj("katman_v1"), watch = restore("takip_v1", []), bad = [];
-  var syms = Object.keys(org).filter(function(s) { return Array.isArray(watch) && watch.indexOf(s) >= 0 && org[s] && org[s].start > 0 && org[s].avg > 0; });
-  get("/v5/market/tickers?category=linear").then(function(d) {
-    tickers = {}; (d.list || []).forEach(function(x) { tickers[x.symbol] = x; });
-    return pool(syms, PAR, function(s) {
-      return Promise.all([loadMed(s), loadBars(s, org[s].start - N * TF)]).then(function(r) {
-        if (!(r[0] > 0)) throw new Error("veri yok");
-        var x = waves(r[1], r[0], org[s]);
-        if (!x.list.length) throw new Error("veri yok");
-        x.s = s; x.tier = tierOf(s, tier[s]); return x;
-      }).catch(function() { bad.push(s); return null; });
-    });
-  }).then(function(res) {
-    rows = res.filter(Boolean); render();
-    $("ms").textContent = "Kontrol: " + now() + " · " + rows.length + " coin" + (bad.length ? " · veri alınamadı: " + bad.join(", ") : "");
-  }).catch(function(e) { $("ms").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e); })
-    .then(function() { busy = false; $("mgo").disabled = false; });
-}
+/* Bu sayfa hesap yapmaz: tarayıcının (index.html) Filtrele ya da Kontrol'de yazdığı panel_v1 kaydını gösterir. Dalga modeli orada anlatılır.
+   Katlanma = dalganın en yüksek İlgi'si ÷ orijin dalgasınınki (Orijine) ve ÷ bir önceki dalganınki (Öncekine); 2x ve üstü katlanmış. */
+var FOLD = 2, SHOW = 5, tickers = {};
 
 /* ---- Ekran ---- */
 function kat(v) { return v < 0.1 ? v.toFixed(2) : v.toFixed(1); }
 function price(v, s) { var t = tickers[s], m = t ? /\.(\d+)$/.exec(String(t.lastPrice)) : null; return t ? v.toFixed(m ? m[1].length : 0) : String(Number(v.toPrecision(5))); }
 function when(t) {
   var a = new Date(t), h = a.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  return a.toDateString() === new Date(srvNow()).toDateString() ? h : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " " + h;
+  return a.toDateString() === new Date().toDateString() ? h : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " " + h;
 }
-function state(r) { return r.heat === null ? 3 : r.heat <= REST ? 0 : r.heat <= HOT ? 1 : 2; }
 var STATE = [["Dinlendi", "up"], ["Soğuyor", "warn"], ["Sıcak", "down"], ["İlgi 2x altında", "muted"]];
 function card(r) {
-  var d = el("div", "r"), top = el("div", "line"), b = el("b", "", r.s.replace(/USDT$/, "")), t = tickers[r.s], st = STATE[state(r)];
+  var d = el("div", "r"), top = el("div", "line"), b = el("b", "", r.s.replace(/USDT$/, "")), t = tickers[r.s], st = STATE[r.state];
   if (r.tier) b.appendChild(el("span", "tier t-" + r.tier[1], r.tier[0]));
   top.appendChild(b);
   if (t) top.appendChild(el("span", "", t.lastPrice));
@@ -247,12 +98,19 @@ function card(r) {
   return d;
 }
 function render() {
-  $("mo").textContent = "";
-  rows.slice().sort(function(a, b) { return state(a) - state(b) || b.ilgi - a.ilgi; }).forEach(function(r) { $("mo").appendChild(card(r)); });
+  var p = restore("panel_v1", null), watch = restore("takip_v1", []);
+  $("mo").textContent = ""; tickers = {};
+  if (!p || !Array.isArray(p.rows)) { $("ms").textContent = "Henüz kontrol yok"; return; }
+  Object.keys(p.px || {}).forEach(function(s) { tickers[s] = { lastPrice: p.px[s] }; });
+  var rows = p.rows.filter(function(r) { return Array.isArray(watch) && watch.indexOf(r.s) >= 0; });
+  rows.sort(function(a, b) { return a.state - b.state || b.ilgi - a.ilgi; }).forEach(function(r) { $("mo").appendChild(card(r)); });
+  $("ms").textContent = "Kontrol: " + new Date(p.at).toLocaleTimeString("tr-TR") + " · " + rows.length + " coin" + ((p.badSpike || []).length ? " · veri alınamadı: " + p.badSpike.join(", ") : "");
 }
-$("mgo").addEventListener("click", check);
-document.addEventListener("visibilitychange", function() { if (!document.hidden) check(); });
-check();
+/* Tarayıcı yeni sonuç yazınca ya da sayfaya dönülünce ekran yenilenir */
+window.addEventListener("storage", function(e) { if (e.key === null || e.key === "panel_v1" || e.key === "defter_v1") render(); });
+window.addEventListener("pageshow", render);
+document.addEventListener("visibilitychange", function() { if (!document.hidden) render(); });
+render();
 </script>
 </body>
 </html>
