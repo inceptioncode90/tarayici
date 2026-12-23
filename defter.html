@@ -8,86 +8,44 @@
 *{box-sizing:border-box}
 body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
 h1{font-size:16px;margin:2px 2px 6px}
-h2{font-size:13px;margin:10px 2px 0;color:#eee}h2 small{font-weight:normal;color:#789}
-input,select,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
-input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
-label{display:block;font-size:12px;color:#9ab}
+h2{font-size:13px;margin:10px 2px 0;color:#eee}
+h2 small{font-weight:normal;color:#789}
+button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
 [hidden]{display:none!important}
-
-.tabs{display:flex;gap:4px;margin-bottom:6px}
-.tabs button{flex:1 1 auto;width:auto;min-width:0;padding:4px 3px;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
-.tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
-
-.card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
-.card.off{opacity:.5}
-.on{position:absolute;right:10px;top:10px;z-index:1}
-summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padding:0 40px 0 10px;cursor:pointer}
-summary::-webkit-details-marker{display:none}
-summary b{white-space:nowrap}
-.hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.body,.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.body{padding:0 8px 8px}
+.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px}
-.body3{grid-template-columns:1fr 1fr 1fr}
-.check3{display:flex;align-items:center;gap:5px;height:26px;font-size:13px;color:#cfd8e3}
-.check3 input{width:18px;height:18px;margin:0;accent-color:#2a8}
-.check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
-
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
 .bar .btns{display:flex;gap:4px;max-width:544px;margin:0 auto}
-#go,#mgo{background:#2a8;color:#fff;border:0}
-#go:disabled,#mgo:disabled{opacity:.6}
-#s,#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
-
+#mgo{background:#2a8;color:#fff;border:0}
+#mgo:disabled{opacity:.6}
+#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
 .line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
 .line span{align-self:center;white-space:nowrap}
 .line .sm{align-self:center;margin-right:auto}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
-.tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
 .stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
 .stat small{display:block;font-size:11px;color:#789}
 .stat b{font-size:15px;white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
-.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#f96}.t-inov{color:#b8f}
-.r.off{display:none}
+.t-amiral{color:#fc3}
+.t-elit{color:#3c8}
+.t-orta{color:#5af}
+.t-sig{color:#f96}
 .up{color:#3c8}
 .down{color:#e66}
-.muted{color:#9ab}
 .warn{color:#fc3;font-weight:bold}
-.rules{display:block}
-.rules > summary{height:auto;padding:0;font-size:13px;color:#9ab}
-.set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
-.set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
-.set[open] > summary{margin-bottom:4px}
-/* 21 Aralık: dört düğme alt çubukta tek satırda; Ayarlar ve Sil panelleri sayfanın başında açılır */
 .bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:48px;padding:2px 1px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .bar .btns button i{font-style:normal;font-size:17px;line-height:1.1}
-#b_set,#b_tools{color:#cfd8e3}
-#b_set.sel,#b_tools.sel{background:#22304a;border-color:#2a8;color:#fff}
-.set.panel > summary{display:none}
-.set.panel:not([open]){display:none}
-.r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
-/* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
-.r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
-/* 20 Aralık: kart gövdesi iki sütun — solda bölüm adı, sağda bilgi */
-.kvs{margin-top:6px}
-.kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
-.kv + .kv{border-top:1px solid #1f2c42}
-.kv > .k{color:#7f8ea3;font-size:12px;line-height:1.55}
-.kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
-.kv > .v > .row{width:100%}
-.kv:has(.spk){grid-template-columns:36px 1fr}
-.kv > .v > .spk{display:grid;grid-template-columns:repeat(5,auto);justify-content:start;column-gap:7px;row-gap:2px;font-size:12.5px;white-space:nowrap;max-width:100%}
 .k2{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
 .k2 .stat b{font-size:14px}
 .st{font-size:12px;font-weight:600;padding:1px 7px;border:1px solid;border-radius:5px;white-space:nowrap}
 .lev{font-weight:600;color:#fc3}
 table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{padding:4px 3px;text-align:right;border-top:1px solid #1f2c42}th{font-size:11px;color:#789;font-weight:normal;border:0}
+td,th{padding:4px 3px;text-align:right;border-top:1px solid #1f2c42}
+th{font-size:11px;color:#789;font-weight:normal;border:0}
 td:first-child,th:first-child{text-align:left}
 .bar .btns a{flex:1 1 0;height:48px;border:1px solid #345;border-radius:7px;background:#1b2638;color:#cfd8e3;text-decoration:none;font-size:11px;font-weight:600;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .bar .btns a i{font-style:normal;font-size:17px;line-height:1.1}
@@ -255,15 +213,17 @@ function sync(sc, t) {
   /* silinmiş bitenler, orijini de gidince tamamen atılır */
   recs = recs.filter(function(r) { var o = sc.org[r.s]; return !r.hid || (o && o.start === r.o); });
 }
+/* emir, bitişinden önce başlayan bütün mumlar kapanıp işlendikten sonra iptal olur */
+function expire(r) { if (r.st === "bekliyor" && Math.ceil(r.cur / TF) * TF >= r.until) { r.st = "iptal"; r.et = r.until; } }
 function feed(r) {
   if (r.st !== "bekliyor" && r.st !== "acik") return Promise.resolve();
   var from = Math.ceil(r.cur / TF) * TF, end = from + 999 * TF;
-  if (from + TF > srvNow()) { if (r.st === "bekliyor" && srvNow() >= r.until) { r.st = "iptal"; r.et = r.until; } return Promise.resolve(); }
+  if (from + TF > srvNow()) { expire(r); return Promise.resolve(); }
   return get("/v5/market/kline?category=linear&interval=3&limit=1000&start=" + from + "&end=" + end + "&symbol=" + encodeURIComponent(r.s)).then(function(d) {
     var b = (d.list || []).filter(function(c) { return Number(c[0]) + TF <= srvNow(); }).reverse();
     step(r, b);
     if (end + TF <= srvNow()) { r.cur = Math.max(r.cur, end + TF); return feed(r); }
-    if (r.st === "bekliyor" && srvNow() >= r.until) { r.st = "iptal"; r.et = r.until; }
+    expire(r);
   });
 }
 function check() {
@@ -295,9 +255,9 @@ function card(r) {
   if (t) top.appendChild(el("span", "", t.lastPrice));
   top.appendChild(el("span", "lev", r.lev + "x"));
   d.appendChild(top);
-  var e = r.fill || r.e, g = el("div", "k2");
+  var e = r.fill || r.e, tp = r.tp || e * (1 + TP[r.tier]), g = el("div", "k2");
   g.appendChild(stat("Giriş", price(e, r.s)));
-  g.appendChild(stat("TP " + pct(TP[r.tier]).replace(".0", ""), price(r.tp || e * (1 + TP[r.tier]), r.s), "up"));
+  g.appendChild(stat("TP " + pct(tp / e - 1).replace(".0", ""), price(tp, r.s), "up"));
   var stop = r.stop || e * (1 - STOP[r.tier]);
   g.appendChild(stat("Stop " + pct(stop / e - 1), price(stop, r.s), stop > e ? "up" : "down"));
   var v = r.st === "bitti" ? r.r : r.st === "acik" ? live(r) : null, p = t ? Number(t.lastPrice) : 0;
@@ -347,7 +307,6 @@ $("clr").addEventListener("click", function() {
   a.forEach(function(r) { r.hid = true; }); save(); render();
 });
 render(); check();
-
 </script>
 </body>
 </html>
