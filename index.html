@@ -800,7 +800,7 @@ var book = (function() {
 var TP = { amiral: 0.03, elit: 0.06, orta: 0.12, sig: 0.24 }, STOP = { amiral: 0.015, elit: 0.03, orta: 0.05, sig: 0.05 }, PULL_AT = 0.08;
 var FIX_LEV = { amiral: 30, elit: 25, orta: 15, sig: 10 };
 var FEE = 0.0011; /* giriş + çıkış komisyonu, fiyatın yüzdesi; funding hesaba katılmaz */
-var TF = 180000, KEY = "defter_v1";
+var TF = 180000, KEY = "defter_v1", WAIT = 3 * 24 * 3600000; /* orijin emri en az 3 gün bekler (kullanıcı kararı, 23 Aralık) */
 /* kayıt: { m: yoksa "a", s, o: orijin saati, tier, lev, e: limit, st: bekliyor|acik|bitti|iptal, at, cur: sıradaki mum, until, fill, ft, peak, stop, tp, half, r: sonuç, et, why, hid } */
 var recs = [];
 function tierKey(s, t) {
@@ -834,7 +834,8 @@ function step(r, bars) {
     if (r.peak / r.fill - 1 >= PULL_AT - 1e-9) r.stop = Math.max(r.stop, (r.fill + r.peak) / 2);
   });
 }
-function extend(r, sc) { /* coin listede kaldıkça emir bekler */
+function extend(r, sc) { /* orijin emri konduğu andan en az 3 gün, coin listede kaldıkça daha da uzun bekler */
+  if (r.m !== "b" && r.st === "bekliyor") r.until = Math.max(r.until, r.at + WAIT);
   var o = sc.org[r.s], y = sc.stay[r.s];
   if (r.m !== "b" && r.st === "bekliyor" && o && o.start === r.o && y && y.t > r.until) r.until = y.t;
 }
@@ -851,8 +852,8 @@ function sync(sc, t) {
     if (!same(now) && !open(now)) { var at = a ? a.at : t; recs.push({ m: "b", s: s, o: o.start, tier: k, lev: lev, e: 0, st: "bekliyor", at: at, cur: at, until: 0 }); }
     if (a) {
       if (a.st === "bekliyor" || a.st === "iptal") a.lev = lev;
-      if (a.st === "iptal") { a.st = "bekliyor"; a.at = a.cur = t; a.until = y.t; a.hid = false; }
-    } else if (!open(mine)) recs.push({ m: "a", s: s, o: o.start, tier: k, lev: lev, e: o.avg, st: "bekliyor", at: t, cur: t, until: y.t });
+      if (a.st === "iptal") { a.st = "bekliyor"; a.at = a.cur = t; a.until = Math.max(y.t, t + WAIT); a.hid = false; }
+    } else if (!open(mine)) recs.push({ m: "a", s: s, o: o.start, tier: k, lev: lev, e: o.avg, st: "bekliyor", at: t, cur: t, until: Math.max(y.t, t + WAIT) });
   });
   /* silinmiş bitenler, orijini de gidince tamamen atılır */
   recs = recs.filter(function(r) { var o = sc.org[r.s]; return !r.hid || (o && o.start === r.o); });
