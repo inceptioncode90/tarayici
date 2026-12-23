@@ -793,7 +793,7 @@ $("mgo").addEventListener("click", moveCheck);
 var PANEL_KEY = "panel_v1", WAVE_HOT = 0.62;
 var book = (function() {
 /* ---- Kurallar (kullanıcı kararı, 23 Aralık) ----
-   Her orijin için iki ayrı parasız Long tutulur: m "a" (Orijin) = orijin fiyatında limit; m "b" (Hemen) = coin deftere girdiği andan sonraki ilk 3 dk mumunun açılışı. TP, stop ve kaldıraç ikisinde aynı.
+   Her orijin için iki ayrı parasız Long tutulur: m "a" (Orijin) = orijin fiyatında limit; m "b" (Hemen) = orijin bulunduğu andan sonraki ilk 3 dk mumunun açılışı; sadece orijin mumu en fazla 1 saat önce kapandıysa açılır, eski orijinde sadece limit bekler. TP, stop ve kaldıraç ikisinde aynı.
    Stop coin tipine göre: Amiral %1,5 · Elit %3 · Orta ve Sığ %5. TP'de pozisyonun yarısı kapanır, yarısı koşar.
    En yüksek kâr %8'e varınca stop, girişle en yüksek fiyatın ortasına çekilir ve fiyat yükseldikçe yukarı gelir (aşağı inmez).
    Kaldıraç: Amiral 30x, Elit 25x, Orta 15x, Sığ 10x; coinin maksimumunu aşmaz. */
@@ -801,6 +801,8 @@ var TP = { amiral: 0.03, elit: 0.06, orta: 0.12, sig: 0.24 }, STOP = { amiral: 0
 var FIX_LEV = { amiral: 30, elit: 25, orta: 15, sig: 10 };
 var FEE = 0.0011; /* giriş + çıkış komisyonu, fiyatın yüzdesi; funding hesaba katılmaz */
 var TF = 180000, KEY = "defter_v1", WAIT = 3 * 24 * 3600000; /* orijin emri en az 3 gün bekler (kullanıcı kararı, 23 Aralık) */
+var FRESH = 3600000;
+function fresh(start, at) { return at - start - TF <= FRESH; }
 /* kayıt: { m: yoksa "a", s, o: orijin saati, tier, lev, e: limit, st: bekliyor|acik|bitti|iptal, at, cur: sıradaki mum, until, fill, ft, peak, stop, tp, half, r: sonuç, et, why, hid } */
 var recs = [];
 function tierKey(s, t) {
@@ -849,7 +851,8 @@ function sync(sc, t) {
     var a = same(mine);
     mine.forEach(function(r) { if (r.st === "bekliyor" && r.o !== o.start) { r.st = "iptal"; r.et = t; } });
     /* limit kaydı daha önce açılmışsa Hemen kaydı onun açıldığı andan başlar */
-    if (!same(now) && !open(now)) { var at = a ? a.at : t; recs.push({ m: "b", s: s, o: o.start, tier: k, lev: lev, e: 0, st: "bekliyor", at: at, cur: at, until: 0 }); }
+    var at = a ? a.at : t;
+    if (!same(now) && !open(now) && fresh(o.start, at)) { recs.push({ m: "b", s: s, o: o.start, tier: k, lev: lev, e: 0, st: "bekliyor", at: at, cur: at, until: 0 }); }
     if (a) {
       if (a.st === "bekliyor" || a.st === "iptal") a.lev = lev;
       if (a.st === "iptal") { a.st = "bekliyor"; a.at = a.cur = t; a.until = Math.max(y.t, t + WAIT); a.hid = false; }
@@ -891,7 +894,8 @@ function run() {
     return { recs: recs, bad: bad };
   });
 }
-function load() { var a = restore(KEY, []); return Array.isArray(a) ? a.filter(Boolean) : []; }
+/* 23 Aralık: orijin eskiyken açılmış Hemen kayıtları defterden çıkar */
+function load() { var a = restore(KEY, []); return Array.isArray(a) ? a.filter(function(r) { return r && (r.m !== "b" || fresh(r.o, r.at)); }) : []; }
 function active() { return load().some(function(r) { return r.st === "acik" || r.st === "bekliyor"; }); }
 return { run: run, active: active, rule: { TP: TP, STOP: STOP, FEE: FEE } };
 })();
