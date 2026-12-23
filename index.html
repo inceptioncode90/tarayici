@@ -8,16 +8,12 @@
 *{box-sizing:border-box}
 body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
 h1{font-size:16px;margin:2px 2px 6px}
-h2{font-size:13px;margin:10px 2px 0;color:#eee}h2 small{font-weight:normal;color:#789}
-input,select,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
+h2{font-size:13px;margin:10px 2px 0;color:#eee}
+h2 small{font-weight:normal;color:#789}
+input,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
 label{display:block;font-size:12px;color:#9ab}
 [hidden]{display:none!important}
-
-.tabs{display:flex;gap:4px;margin-bottom:6px}
-.tabs button{flex:1 1 auto;width:auto;min-width:0;padding:4px 3px;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
-.tabs button.sel{background:#2a8;border-color:#2a8;color:#fff;font-weight:600}
-
 .card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
 .card.off{opacity:.5}
 .on{position:absolute;right:10px;top:10px;z-index:1}
@@ -25,55 +21,43 @@ summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padd
 summary::-webkit-details-marker{display:none}
 summary b{white-space:nowrap}
 .hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.body,.box{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.body{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .body{padding:0 8px 8px}
-.box{background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px;padding:8px}
 .body3{grid-template-columns:1fr 1fr 1fr}
 .check3{display:flex;align-items:center;gap:5px;height:26px;font-size:13px;color:#cfd8e3}
 .check3 input{width:18px;height:18px;margin:0;accent-color:#2a8}
-.check{display:flex;align-items:center;gap:6px;align-self:end;height:38px}
-
 .bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
 .bar .btns{display:flex;gap:4px;max-width:544px;margin:0 auto}
 #go,#mgo{background:#2a8;color:#fff;border:0}
 #go:disabled,#mgo:disabled{opacity:.6}
 #s,#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
-
 .r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
 .line{display:flex;justify-content:space-between;gap:8px}
 .line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
 .line span{align-self:center;white-space:nowrap}
 .line .sm{align-self:center;margin-right:auto}
 .line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
-.tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:6px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;margin:6px 0}
-.stat{background:#0d1420;border-radius:6px;padding:4px 2px;text-align:center}
-.stat small{display:block;font-size:11px;color:#789}
-.stat b{font-size:15px;white-space:nowrap}
 .sm{font-size:11px;color:#789;overflow-wrap:anywhere}
 .tier{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:5px;vertical-align:middle}
-.t-amiral{color:#fc3}.t-elit{color:#3c8}.t-orta{color:#5af}.t-sig{color:#f96}.t-inov{color:#b8f}
+.t-amiral{color:#fc3}
+.t-elit{color:#3c8}
+.t-orta{color:#5af}
+.t-sig{color:#f96}
+.t-inov{color:#b8f}
 .r.off{display:none}
 .up{color:#3c8}
 .down{color:#e66}
 .muted{color:#9ab}
-.warn{color:#fc3;font-weight:bold}
-.rules{display:block}
-.rules > summary{height:auto;padding:0;font-size:13px;color:#9ab}
 .set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
 .set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
 .set[open] > summary{margin-bottom:4px}
-/* 21 Aralık: dört düğme alt çubukta tek satırda; Ayarlar ve Sil panelleri sayfanın başında açılır */
 .bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:48px;padding:2px 1px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .bar .btns button i{font-style:normal;font-size:17px;line-height:1.1}
 #b_set,#b_tools{color:#cfd8e3}
 #b_set.sel,#b_tools.sel{background:#22304a;border-color:#2a8;color:#fff}
 .set.panel > summary{display:none}
 .set.panel:not([open]){display:none}
-.r .tags.wrap,.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
-/* 20 Aralık (okunaklılık): bölümler ince çizgiyle ayrılır; renk kuralı: yeşil/kırmızı = yön, sarı = uyarı, gerisi nötr */
-.r .tags.wrap{padding-bottom:4px;border-bottom:1px solid #1f2c42}
-/* 20 Aralık: kart gövdesi iki sütun — solda bölüm adı, sağda bilgi */
+.row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
 .kvs{margin-top:6px}
 .kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
 .kv + .kv{border-top:1px solid #1f2c42}
@@ -119,10 +103,8 @@ var EXCLUDE = ["XAUTUSDT", "PAXGUSDT", "XAUUSDT", "XAGUSDT",
 var $ = function(id) { return document.getElementById(id); };
 
 /* ---- Yardımcılar ---- */
-/* Hata yazısı sadece o an açık olan ekranın durum satırına yazılır. */
 function showError(msg) {
-  var id = "ms";
-  $(id).textContent = msg;
+  $("ms").textContent = msg;
 }
 window.onerror = function(msg, src, line, col) { showError("HATA: " + msg + " (" + line + ":" + col + ")"); };
 window.addEventListener("unhandledrejection", function(ev) {
@@ -143,7 +125,7 @@ function mil(v) { return (Number(v) / 1e6).toFixed(1) + "M"; }
 var staleTab = false;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* 21 Aralık: Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
-var OWN_KEYS = ["ayar_v9", "katman_v1", "takip_v1", "liste_sure_v1"];
+var OWN_KEYS = ["ayar_v9", "katman_v1", "takip_v1", "liste_sure_v1", "orijin_v3"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
@@ -314,7 +296,6 @@ function load() {
   fields.forEach(function(f) {
     var e = $(f);
     if (v[f] === undefined) return;
-    if (e.options && !Array.prototype.some.call(e.options, function(o) { return o.value === String(v[f]); })) return;
     if (e.type === "checkbox") e.checked = v[f]; else e.value = v[f];
   });
 }
@@ -380,9 +361,8 @@ function runSteps(ids, list, log) {
 /* ---- Sıralama (21 Aralık, sabit): İlgi + Oynaklık + AP ortak puanı; coin gizlenmez.
    İlgi · Oynaklık = 24s aralık % ((tepe − dip) ÷ dip) · AP = 24s açık pozisyon değişiminin büyüklüğü (artış/düşüş aynı).
    Her ölçüde listedeki sırası (1 = en büyük, eşitler aynı sıra, değeri olmayan en son); ağırlıklı ortalaması (İlgi 2 kat) küçük olan üstte.
-   Eşitse İlgi, sonra listeye giriş sırası. Katman süzgeci ve seçilebilir sıralama kaldırıldı (eski kayıtları silinir). */
+   Eşitse İlgi, sonra listeye giriş sırası. */
 var SORT_SEL = ["ilgi", "oyn", "ap"], SORT_W = { ilgi: 2, oyn: 1, ap: 1 }, SORT_WSUM = 4; /* İlgi 2 kat ağırlıklı */
-["katman_suzgec_v1", "siralama_v1", "siralama_v2"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
 function rangePct(symbol) {
   var x = tickers[symbol], h = x && Number(x.highPrice24h), l = x && Number(x.lowPrice24h);
   return h > 0 && l > 0 && h >= l ? (h - l) / l * 100 : null;
@@ -471,27 +451,13 @@ var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
 var tickers = {}, busy = { move: false };
 if (!Array.isArray(watch)) watch = [];
-/* 21 Aralık: düşen bıçak ayrı uygulamaya (bicak.html) taşındı. Bıçaktan gelmiş coinler Hareket'ten silinir, eski bıçak kayıtları atılır. */
-(function() {
-  var keys = ["bicak_bekleme_v1", "bicak_patlama_v1", "bicak_dilim_v1", "bicak_olcu_v1", "bicak_bekleme_eski_v1"], gone = {};
-  ["bicak_bekleme_v1", "bicak_patlama_v1"].forEach(function(k) {
-    var o = restore(k, {});
-    if (o && typeof o === "object" && !Array.isArray(o)) Object.keys(o).forEach(function(s) { gone[s] = true; });
-  });
-  var before = watch.length;
-  watch = watch.filter(function(s) { return !gone[s]; });
-  if (watch.length !== before) store("takip_v1", watch);
-  keys.forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
-})();
-
 /* Listede kalma süresi: stayBy[coin] = { t: çıkış saati }.
    Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
 var LOOK_H = 48; /* 15 dk mumlarıyla kayan İlgi bu kadar geriye hesaplanır */
-/* Orijin bir kez bulununca saklanır, sonraki kontroller değiştirmez: originBy[coin] = { start, open, usd, avg, ilgi }.
+/* Orijin bir kez bulununca saklanır, sonraki kontroller değiştirmez: originBy[coin] = { start, open, usd, avg, ilgi, seen: silinme kuralının buraya kadar bakıldığı an }.
    Silinir: coin listeden çıkınca ya da fiyat orijin mumunun açılışının %3 altında kapanınca. */
-["orijin_v1", "orijin_v2"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} }); /* eski kurallarla bulunanlar yeniden aranır */
 var ORIGIN_KEY = "orijin_v3", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
@@ -655,8 +621,8 @@ function loadTickers() {
 /* İlgi (22 Aralık: kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
    60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
    AP değişimi = şimdiki açık pozisyon ÷ 24 saat önceki − 1 (Bybit open-interest, 1 saatlik).
-   hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, med, by: 15 dk ciroları, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
-   interestBy[coin] = { h: AP'nin saati, at, by, pts, ratio: şu an, med, oi }. */
+   hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, med, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
+   interestBy[coin] = { h: AP'nin saati, at, pts, ratio: şu an, med, oi }. */
 var interestBy = {}, hourBy = {}, rollBy = {}, Q = 900000;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
 function hourNow() { return Math.floor(srvNow() / HOUR) * HOUR; }
@@ -676,7 +642,7 @@ function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
   return Promise.all([loadHours(symbol), get(klinePath(symbol, "15", LOOK_H * 4 + 5))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / Q) * Q, by = {}, med = res[0].med, rec = { at: now, med: med, pts: [], by: by };
+    var now = srvNow(), q = Math.floor(now / Q) * Q, by = {}, med = res[0].med, rec = { at: now, med: med, pts: [] };
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
     function sum(last) { var s = 0; for (var i = 0; i < 4; i++) s += by[last - i * Q] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
@@ -695,9 +661,9 @@ function loadInterest(list) {
     var oiReq = old && old.h === hour ? null : get(oiPath).catch(function() { return null; });
     return Promise.all([loadRoll(symbol).catch(function() { return null; }), oiReq]).then(function(res) {
       /* gelmeyen verinin yerine eskisi korunur; AP bir saat boyunca yeniden istenmez */
-      var rec = old || { h: 0, at: 0, by: {}, pts: [], ratio: null, med: 0, oi: null };
+      var rec = old || { h: 0, at: 0, pts: [], ratio: null, med: 0, oi: null };
       if (!res[0]) bad.push(symbol);
-      else { rec.at = res[0].at; rec.med = res[0].med; rec.pts = res[0].pts; rec.by = res[0].by; rec.ratio = rec.pts.length ? rec.pts[0].ratio : null; }
+      else { rec.at = res[0].at; rec.med = res[0].med; rec.pts = res[0].pts; rec.ratio = rec.pts.length ? rec.pts[0].ratio : null; }
       if (res[1]) {
         var o = res[1].list || [];
         rec.oi = o.length >= 25 && Number(o[24].openInterest) > 0 ? Number(o[0].openInterest) / Number(o[24].openInterest) - 1 : null;
@@ -711,7 +677,7 @@ function loadInterest(list) {
    Orijin: İlgi 2x'i geçince geriye bakılır, son 4 saatteki ilk spike orijindir (o spike'ta İlgi 2x olmayabilir). O 4 saatte spike yoksa 2x'in üstündeyken gelen ilk spike.
    İlgi burada mum kapanırkenki son 60 dakikanın cirosu ÷ ortanca saat. Eşikler sabittir, Min. kat ayarı orijini değiştirmez.
    Bulunan orijin saklanır (originBy). Coin dinlenip yeniden vursa da orijin aynı kalır; sadece fiyat orijin mumunun açılışının %3 altında kapanırsa silinir, sonraki spike orijin olur.
-   Sadece İlgi'si süren coinler için, kaydı olan coinde son 50 saat okunur; orijini olmayan coinde son 7 gün taranır (23 Aralık: listeden çıkıp dönen coin eski orijinini bulsun). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
+   Sadece İlgi'si süren coinler için, kaydı olan coinde son bakılan mumdan bugüne okunur; orijini olmayan ya da orijini silinen coinde son 7 gün taranır (23 Aralık: listeden çıkıp dönen coin eski orijinini bulsun). spikeBy[coin] = { first: { start, open, usd, avg, ilgi } ya da null, trend: İlgi oku } ya da { err }. */
 var spikeBy = {}, SPIKE_TF = 3, SPIKE_X = 5, SPIKE_MOVE = 0.01, SPIKE_AVG = 20, SPIKE_MIN = 0.1, WAVE_ILGI = 2, WAVE_DROP = 0.03, WAVE_BACK = 4 * HOUR;
 function findWave(bars, med) {
   var list = bars.slice().reverse(), prev = 0, first = null, il = [], early = []; /* early: son 4 saatin spike'ları, eskiden yeniye */ /* prev: önceki 20 mumun (60 dk) cirosu */
@@ -732,28 +698,30 @@ function findWave(bars, med) {
   return { first: first, trend: !(b > 0) ? null : a >= b * 1.1 ? 1 : a <= b * 0.9 ? -1 : 0 };
 }
 var ORIGIN_DAYS = 7;
-/* 3 dk mumları, yeniden eskiye */
-function loadSpikeBars(symbol) {
-  var ms = SPIKE_TF * 60000, last = Math.floor(srvNow() / ms) * ms, from = last - ORIGIN_DAYS * 24 * HOUR, pages = [];
-  if (originBy[symbol]) return get(klinePath(symbol, String(SPIKE_TF), 1000)).then(function(r) { return r.list || []; });
+/* from'dan şimdiye kapanmış 3 dk mumları, yeniden eskiye */
+function loadSpikeBars(symbol, from) {
+  var ms = SPIKE_TF * 60000, last = Math.floor(srvNow() / ms) * ms, pages = [];
+  from = Math.floor(from / ms) * ms;
   for (var end = last; end >= from; end -= 1000 * ms) pages.push(klinePath(symbol, String(SPIKE_TF), 1000) + "&start=" + Math.max(from, end - 999 * ms) + "&end=" + end);
-  return pool(pages, 2, function(p) { return get(p); }).then(function(res) { return res.reduce(function(a, r) { return a.concat(r.list || []); }, []); });
+  return pool(pages, 2, function(p) { return get(p); }).then(function(res) { return closedOf(res.reduce(function(a, r) { return a.concat(r.list || []); }, []), ms); });
 }
 function loadSpikes(list) {
   return pool(list.filter(function(s) { return hotOf(s); }), PAR, function(symbol) {
-    return loadSpikeBars(symbol).then(function(raw) {
-      var bars = closedOf(raw, SPIKE_TF * 60000), rec = findWave(bars, interestBy[symbol].med), o = originBy[symbol];
-      if (o) {
-        var drop = 0; /* orijinden sonra %3 altında kapanan son mum */
-        bars.forEach(function(c) { var t = Number(c[0]); if (t > o.start && t > drop && Number(c[4]) < o.open * (1 - WAVE_DROP)) drop = t; });
-        if (!drop) rec.first = o;
-        else if (rec.first && rec.first.start <= drop) rec.first = null;
-      }
-      if (watch.indexOf(symbol) >= 0) {
-        if (rec.first) originBy[symbol] = rec.first; else delete originBy[symbol];
-        store(ORIGIN_KEY, originBy);
-      }
-      spikeBy[symbol] = rec;
+    var o = originBy[symbol], med = interestBy[symbol].med;
+    function search() { return loadSpikeBars(symbol, srvNow() - ORIGIN_DAYS * 24 * HOUR).then(function(bars) { return { bars: bars, rec: findWave(bars, med) }; }); }
+    /* kayıtlı orijin: son bakılan mumdan beri %3 altında kapanış var mı; varsa orijin baştan aranır. 3 saat İlgi oku için gerekir. */
+    var job = !o ? search() : loadSpikeBars(symbol, Math.min(o.seen || o.start, srvNow() - 3 * HOUR)).then(function(bars) {
+      if (bars.some(function(c) { return Number(c[0]) > o.start && Number(c[4]) < o.open * (1 - WAVE_DROP); })) return search();
+      var rec = findWave(bars, med);
+      rec.first = o;
+      return { bars: bars, rec: rec };
+    });
+    return job.then(function(x) {
+      if (x.rec.first && x.bars.length) x.rec.first.seen = Number(x.bars[0][0]);
+      if (watch.indexOf(symbol) < 0) return; /* kontrol sürerken listeden çıkarılmış */
+      if (x.rec.first) originBy[symbol] = x.rec.first; else delete originBy[symbol];
+      store(ORIGIN_KEY, originBy);
+      spikeBy[symbol] = x.rec;
     }).catch(function() { spikeBy[symbol] = { err: true }; });
   });
 }
@@ -766,7 +734,6 @@ function loadAll(list) {
 
 /* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
-
 
 /* Kontrol: fiyatları, İlgi'yi ve Spike'ı yeniler. */
 function moveCheck() {
@@ -823,20 +790,16 @@ $("mclear").addEventListener("click", function() {
   if (busy.move || !watch.length) return;
   if (!confirm("Kontrol listesindeki " + watch.length + " coin silinsin mi?")) return;
   watch.slice().forEach(removeWatch);
- 
   renderMove();
 });
 
-
 /* Sınırı olan kutular: yazılan sayı sınırın dışındaysa kutu sınıra düzelir; görünen = kullanılan. */
 function fixLimits() {
-  document.querySelectorAll("input[data-min],input[data-max]").forEach(function(e) {
+  document.querySelectorAll("input[data-min]").forEach(function(e) {
     var raw = String(e.value).replace(",", ".");
     if (raw === "" || !isFinite(Number(raw))) return;
     var v = Number(raw);
-    if (e.dataset.int) v = Math.round(v);
-    if (e.dataset.min !== undefined) v = Math.max(Number(e.dataset.min), v);
-    if (e.dataset.max !== undefined) v = Math.min(Number(e.dataset.max), v);
+    v = Math.max(Number(e.dataset.min), v);
     if (v !== Number(raw)) e.value = v;
   });
 }
@@ -851,8 +814,6 @@ function togglePanel(id) {
 Object.keys(PANELS).forEach(function(k) { $(PANELS[k]).addEventListener("click", function() { togglePanel(k); }); });
 
 /* ---- Başlangıç ---- */
-/* 21 Aralık: Senkron kaldırıldı (sinyal yok, sadece radar); eski Senkron, patlama, daralma ve uyumsuzluk kayıtları silinir */
-["senkron_giris_v1", "senkron_aday_giris_v1", "takip_patlama_v1", "daralma_bekleme_v1", "momentum_gorulen_v2"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
 load();
 fixLimits();
 paint();
