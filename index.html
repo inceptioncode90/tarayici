@@ -396,7 +396,7 @@ store(STAY_KEY, stayBy);
 var ORIGIN_KEY = "orijin_v4", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
-/* Baraj: coinin elemeden geçip listeye girdiği andaki fiyat, barajBy[coin] = { t, p }. Coin listeden çıkınca orijinle birlikte silinir: Makas hep aynı dönemin iki fiyatını kıyaslar. */
+/* Baraj: coinin elemeden geçip listeye girdiği andaki fiyat, barajBy[coin] = { t, p }. Coin listeden çıkınca orijinle birlikte silinir. Yalnızca bilgi: şartlara girmez. */
 var BARAJ_KEY = "baraj_v1", barajBy = restore(BARAJ_KEY, {});
 if (!barajBy || typeof barajBy !== "object" || Array.isArray(barajBy)) barajBy = {};
 Object.keys(barajBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete barajBy[s]; });
@@ -505,20 +505,20 @@ function fiyatLine(symbol, ad, fiyat, t) {
   }
   return d;
 }
-/* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Barajı ya da orijini olmayan coinde çıkmaz.
-   Makas, Taze ve Üstünde son orijine bakar. Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
-   İlgi artıyor: şu anki İlgi hem Min. kat'ın altında değil hem 15 dakika öncekinden büyük. Verisi gelmeyen şart "–". */
+/* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Orijini olmayan coinde çıkmaz.
+   Makas, Taze ve Üstünde son orijine bakar. Makas: şu anki fiyatın ona uzaklığı; şimdi girilse %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
+   İlgi artıyor: şu anki İlgi Min. kat'ın altında değil, 15 dakika öncekinden büyük ve fiyat da 15 dakika öncekinden yüksek (satışla büyüyen hacim sayılmaz). Verisi gelmeyen şart "–". */
 var MAKAS = 5.3;
 function sonOrijin(symbol) { var o = originBy[symbol]; return o && (o.son || o); }
 function sartlar(symbol) {
-  var o = sonOrijin(symbol), b = barajBy[symbol], x = tickers[symbol], i = interestBy[symbol];
-  if (!o || !b) return null;
-  var m = Number(((b.p / o.avg - 1) * 100).toFixed(1)), a = i && i.pts && i.pts[0];
+  var o = sonOrijin(symbol), x = tickers[symbol], i = interestBy[symbol];
+  if (!o) return null;
+  var a = i && i.pts && i.pts[0];
   var e = a && i.pts.filter(function(p) { return p.t <= a.t - Q; })[0];
-  return [["Makas " + (m < 0 ? "-" : "") + "%" + Math.abs(m).toFixed(1), m <= MAKAS],
+  return [["Makas", x ? Number(((Number(x.lastPrice) / o.avg - 1) * 100).toFixed(1)) <= MAKAS : null],
    ["Taze", srvNow() - o.t <= GUN],
    ["Üstünde", x ? Number(x.lastPrice) > o.avg : null],
-   ["İlgi artıyor", e ? a.ratio >= ilMult() && a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]];
+   ["İlgi artıyor", e && a.p && e.p ? a.p > e.p && a.ratio >= ilMult() && a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]];
 }
 function tikSay(symbol) { return (sartlar(symbol) || []).filter(function(s) { return s[1]; }).length; }
 function sartLine(symbol) {
@@ -567,7 +567,7 @@ function loadTickers() {
 
 /* İlgi (kayan 15 dk) = son 15 dakikanın cirosu ÷ son 7 günün kapanmış 15 dk mumlarının ortanca cirosu (tek pompa ortancayı bozmasın).
    Son 15 dakika 3 dk mumlarından toplanır: son 5 kapanmış mum ya da son 4 + açık mum, hangisi büyükse (ikisi de 15 dakikayı aşmaz).
-   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
+   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio, p: o andaki fiyat }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
    interestBy[coin] = { at, pts, ratio: şu an }. */
 var interestBy = {}, normBy = {}, rollBy = {}, Q = 900000, BAR = 180000, BARS = 5, NORM_N = 7 * 96;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
@@ -590,14 +590,14 @@ function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
   return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", STAY_H * HOUR / BAR + BARS + 1))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
-    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
+    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, kapanis = {}, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
+    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); kapanis[Number(c[0])] = Number(c[4]); });
     function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
       /* kapanmış 5 mum büyükse o 15 dakika q'da bitmiştir: kontrol anı yazılsaydı bitiş saati sonra geri kayardı */
       var acik = sum(q), kapali = sum(q - BAR);
-      rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med });
-      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med });
+      rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med, p: kapanis[q] || kapanis[q - BAR] });
+      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med, p: kapanis[t - BAR] });
     }
     rollBy[symbol] = rec;
     return rec;
