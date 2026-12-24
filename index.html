@@ -300,7 +300,7 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
-/* ---- Sıralama ---- İlgisi süren (⏳) coinler üstte; iki grup da İlgi'ye göre, eşitse listeye giriş sırası. */
+/* ---- Sıralama ---- İlgisi süren (⏳) coinler üstte; iki grup da kartta yazan İlgi'ye göre büyükten küçüğe, eşitse listeye giriş sırası. */
 function sortList(list) {
   function live(s) { return hotOf(s) ? 1 : 0; }
   return list.slice().sort(function(a, b) { return live(b) - live(a) || watchCmp(a, b); });
@@ -407,11 +407,11 @@ function cardTop(symbol, onDel) {
   return top;
 }
 
-/* sıralamada kullanılan İlgi: son 60 dakika, kartta yazdığı hassasiyetle; değeri olmayan alta */
+/* sıralamada kullanılan İlgi: kartta kalın yazan sayının aynısı (ilgiLine); değeri olmayan alta */
 function ilgiKey(symbol) {
   var i = interestBy[symbol];
   if (!i || i.ratio === null || !isFinite(i.ratio)) return -1;
-  return Number(katText(i.ratio));
+  return Number(katText((hotOf(symbol) || i).ratio));
 }
 function katText(v) { return v < 0.1 ? v.toFixed(2) : v.toFixed(1); }
 function watchCmp(a, b) { return ilgiKey(b) - ilgiKey(a) || watch.indexOf(a) - watch.indexOf(b); }
