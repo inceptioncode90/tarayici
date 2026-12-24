@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.service.notification.StatusBarNotification;
 import android.util.Log;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -53,8 +54,22 @@ public class Nobet extends Service {
     }
     static void bildir(Context c, String kimlik, String baslik, String yazi) {
         kanallar(c);
-        c.getSystemService(NotificationManager.class).notify(kimlik, 10, yap(c, COIN, baslik, yazi).setAutoCancel(true).build());
+        NotificationManager n = c.getSystemService(NotificationManager.class);
+        yerAc(n);
+        n.notify(kimlik, 10, yap(c, COIN, baslik, yazi).setAutoCancel(true).build());
         Log.i(Motor.TAG, "bildirim: " + baslik);
+    }
+
+    /** Android uygulama başına 50 bildirimden sonrasını göstermez: 40'a ulaşınca en eski coin bildirimi silinir. */
+    private static void yerAc(NotificationManager n) {
+        StatusBarNotification eski = null;
+        int sayi = 0;
+        for (StatusBarNotification s : n.getActiveNotifications()) {
+            if (s.getTag() == null) continue; /* sürekli duran servis bildirimi */
+            sayi++;
+            if (eski == null || s.getPostTime() < eski.getPostTime()) eski = s;
+        }
+        if (sayi >= 40) n.cancel(eski.getTag(), eski.getId());
     }
 
     private void durum(String yazi) {
