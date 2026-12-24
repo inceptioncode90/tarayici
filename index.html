@@ -578,18 +578,29 @@ function mumlar15(k, uc) {
 }
 /* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan ilk yeşil 15 dk mumu.
    Sakin saatlerin küçük mumu sayılmasın diye mumun cirosu İlgi'yle aynı ölçüyü de geçer: 7 günlük ortanca × Min. kat (enAz).
-   Bakış son kapanmış haftanın açılışından başlar (Bybit haftası pazartesi 00:00 UTC), yani 7-14 gün. */
+   Bakış son kapanmış haftanın açılışından başlar (Bybit haftası pazartesi 00:00 UTC), yani 7-14 gün.
+   Hacim süzgeci açıksa coinin ölü günlerine bakılmaz: 24 saatlik cironun Hacim sınırını ilk geçtiği mumdan 24 saat geriye gidilir, arama oradan başlar.
+   Coin haftanın başında zaten sınırın üstündeyse arama haftanın başından başlar. */
 var GUN = 24 * HOUR, ORIJIN_N = 20, eskiBy = {};
 function haftaBasi() { return Math.floor((srvNow() - 4 * GUN) / (7 * GUN)) * 7 * GUN + 4 * GUN - 7 * GUN; }
 /* 7 günden eski mumlar: yalnızca listedeki, orijini olmayan coin için, haftada bir istek (en çok 1000 mum; kalanı eldeki 7 günde var) */
 function loadEski(symbol, bas) {
-  var e = eskiBy[symbol], ilk = bas - ORIJIN_N * Q;
+  var e = eskiBy[symbol], ilk = bas - GUN; /* 24 saatlik ciro ve önceki 20 mum için bir gün öncesinden */
   if (e && e.bas === bas) return Promise.resolve(e.k);
   return get(klinePath(symbol, "15", 1000) + "&start=" + ilk + "&end=" + (ilk + 999 * Q)).then(function(r) {
     var k = mumlar15(closedOf(r.list || [], Q), []);
     eskiBy[symbol] = { bas: bas, k: k };
     return k;
   });
+}
+function aramaBasi(k, bas, hacim) {
+  if (!(hacim > 0) || !k.length) return bas;
+  for (var i = 0, p = 0, top = 0; i < k.length; i++) {
+    top += k[i].ciro;
+    while (k[p].t <= k[i].t - GUN) top -= k[p++].ciro;
+    if (k[i].t >= bas && top >= hacim) return Math.max(bas, k[i].t + Q - GUN);
+  }
+  return Math.max(bas, k[k.length - 1].t + Q - GUN); /* sınır kapanmış mumlarda henüz geçilmedi: son 24 saat */
 }
 function orijinBul(k, bas, enAz) {
   for (var i = ORIJIN_N, j; i < k.length; i++) {
@@ -606,7 +617,8 @@ function orijinleriBul() {
   return pool(watch.filter(function(s) { return !originBy[s] && rollBy[s] && hotOf(s); }), PAR, function(s) {
     return loadEski(s, bas).then(function(eski) {
       var yeni = rollBy[s].k, son = eski.length ? eski[eski.length - 1].t : 0;
-      var o = orijinBul(eski.concat(yeni.filter(function(x) { return x.t > son; })), bas, ilMult() * rollBy[s].med);
+      var k = eski.concat(yeni.filter(function(x) { return x.t > son; }));
+      var o = orijinBul(k, aramaBasi(k, bas, $("on_vol").checked ? num("min", 10) * 1e6 : 0), ilMult() * rollBy[s].med);
       if (o && watch.indexOf(s) >= 0) originBy[s] = o;
     }).catch(function() {});
   }).then(function() { store(ORIGIN_KEY, originBy); });
