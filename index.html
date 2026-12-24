@@ -277,7 +277,7 @@ var steps = {
     var m = num("oi", 2) * 1e6;
     return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
   },
-  /* İlgi (kayan saat): son 60 dakikanın cirosu, coinin 7 günlük ortanca saatinin en az Min. kat'ı */
+  /* İlgi (kayan 15 dk): son 15 dakikanın cirosu, coinin 7 günlük ortanca 15 dakikasının en az Min. kat'ı */
   il: function(l) {
     var mult = ilMult();
     return scan(l, "İlgi aranıyor", function(x) {
@@ -321,7 +321,7 @@ $("go").addEventListener("click", function() {
     log.push(String(list.length));
     return runSteps(ids, list, log);
   }).then(function(list) {
-    /* İlgi açık taramada listedeki coinlerin de son saatlerine bakılır (arada ilgisi yükselmiş olabilir) */
+    /* İlgi açık taramada listedeki coinlerin de İlgi'sine bakılır (arada ilgisi yükselmiş olabilir) */
     if (ids.indexOf("il") < 0) return list;
     $("s").textContent = "Liste kontrol ediliyor...";
     return loadInterest(watch).then(function(bad) { bad.forEach(function(s) { failBy[s] = true; }); return list; });
@@ -371,7 +371,6 @@ if (!Array.isArray(watch)) watch = [];
    Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
-var LOOK_H = 48; /* 15 dk mumlarıyla kayan İlgi bu kadar geriye hesaplanır */
 var stayBy = restore(STAY_KEY, {});
 if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
@@ -431,9 +430,9 @@ function ilgiLine(symbol) {
   if (!i || i.ratio === null) return null;
   var d = el("div", h ? "ilgi" : "ilgi yok");
   d.appendChild(el("b", "", "İlgi " + katText((h || i).ratio) + "x"));
-  d.appendChild(el("span", "", !h ? "son 1 saat · eşiğin altında"
-    : h === i.pts[0] ? "son 1 saat"
-    : hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 1 saat " + katText(i.ratio) + "x"));
+  d.appendChild(el("span", "", !h ? "son 15 dk · eşiğin altında"
+    : h === i.pts[0] ? "son 15 dk"
+    : hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 15 dk " + katText(i.ratio) + "x"));
   return d;
 }
 /* Kontrol kartı: İlgi. Bilgi, karar yok. */
@@ -462,21 +461,22 @@ function loadTickers() {
   });
 }
 
-/* İlgi (kayan saat) = son 60 dakikanın cirosu ÷ son 168 kapanmış saatin ortanca cirosu (tek pompa saati bozmasın).
-   60 dakika 15 dk mumlarından toplanır: son 4 kapanmış mum ya da son 3 + açık mum, hangisi büyükse (ikisi de 60 dakikayı aşmaz).
-   hourBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 15 dk'lık kapanışlar (LOOK_H saat).
+/* İlgi (kayan 15 dk) = son 15 dakikanın cirosu ÷ son 7 günün kapanmış 15 dk mumlarının ortanca cirosu (tek pompa ortancayı bozmasın).
+   Son 15 dakika 3 dk mumlarından toplanır: son 5 kapanmış mum ya da son 4 + açık mum, hangisi büyükse (ikisi de 15 dakikayı aşmaz).
+   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
    interestBy[coin] = { at, pts, ratio: şu an }. */
-var interestBy = {}, hourBy = {}, rollBy = {}, Q = 900000;
+var interestBy = {}, normBy = {}, rollBy = {}, Q = 900000, BAR = 180000, BARS = 5, NORM_N = 7 * 96;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
 function hourNow() { return Math.floor(srvNow() / HOUR) * HOUR; }
-function loadHours(symbol) {
-  var h = hourNow(), old = hourBy[symbol];
+function loadNorm(symbol) {
+  var h = hourNow(), old = normBy[symbol];
   if (old && old.h === h) return Promise.resolve(old);
-  return get(klinePath(symbol, "60", 169)).then(function(r) {
-    var c = closedOf(r.list || [], HOUR), w = c.slice(0, 168).map(function(x) { return Number(x[6]); });
-    var rec = { h: h, med: w.length < 24 ? 0 : median(w) };
-    /* son saatin mumu henüz gelmediyse saklanmaz, sonraki kontrolde yeniden istenir */
-    if (c.length && Number(c[0][0]) === h - HOUR) hourBy[symbol] = rec;
+  return get(klinePath(symbol, "15", NORM_N + 1)).then(function(r) {
+    var c = closedOf(r.list || [], Q), w = c.slice(0, NORM_N).map(function(x) { return Number(x[6]); });
+    /* en az 1 günlük mum yoksa normal hesaplanmaz */
+    var rec = { h: h, med: w.length < 96 ? 0 : median(w) };
+    /* son mum henüz gelmediyse saklanmaz, sonraki kontrolde yeniden istenir */
+    if (c.length && Number(c[0][0]) >= h - Q) normBy[symbol] = rec;
     return rec;
   });
 }
@@ -484,15 +484,15 @@ function loadHours(symbol) {
 function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
-  return Promise.all([loadHours(symbol), get(klinePath(symbol, "15", LOOK_H * 4 + 5))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / Q) * Q, by = {}, med = res[0].med, rec = { at: now, pts: [] };
+  return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", STAY_H * HOUR / BAR + BARS + 1))]).then(function(res) {
+    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, rec = { at: now, pts: [] };
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
-    function sum(last) { var s = 0; for (var i = 0; i < 4; i++) s += by[last - i * Q] || 0; return s; }
+    function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
-      /* kapanmış 4 mum büyükse o saat q'da bitmiştir: kontrol anı yazılsaydı bitiş saati sonra geri kayardı */
-      var acik = sum(q), kapali = sum(q - Q);
+      /* kapanmış 5 mum büyükse o 15 dakika q'da bitmiştir: kontrol anı yazılsaydı bitiş saati sonra geri kayardı */
+      var acik = sum(q), kapali = sum(q - BAR);
       rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med });
-      for (var t = q; t > now - LOOK_H * HOUR; t -= Q) rec.pts.push({ t: t, ratio: sum(t - Q) / med });
+      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med });
     }
     rollBy[symbol] = rec;
     return rec;
