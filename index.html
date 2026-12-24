@@ -87,18 +87,29 @@ function num(id, def) {
   return raw === "" || !isFinite(v) ? def : v;
 }
 function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
-function now() { return new Date().toLocaleTimeString("tr-TR"); }
+function now() { return new Date(srvNow()).toLocaleTimeString("tr-TR"); }
 /* Uygulama iki sekmede açıkken her sekme listeyi kendi hafızasından yazınca diğerinin eklediği coinleri siliyordu.
-   Başka sekme kayıt değiştirince bu sekme eskimiş sayılır: artık yazmaz, ekrana gelince (ya da açıksa hemen) kayıtları yeniden okur. */
-var staleTab = false;
+   Başka sekme kayıt değiştirince bu sekme eskimiş sayılır: artık yazmaz, ekrana gelince sayfa yenilenir; zaten ekrandaysa kayıtlar yerinde okunur (syncTab). */
+var staleTab = false, syncTimer = 0;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
 var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
-  if (!document.hidden) location.reload();
+  if (!document.hidden) { clearTimeout(syncTimer); syncTimer = setTimeout(syncTab, 100); }
 });
+/* İki pencere aynı anda ekrandayken: diğerinin kayıtları okunur, hiçbir şey yazılmaz. Yazılsaydı iki pencere birbirini durmadan yenilerdi.
+   Tarama ya da kontrol sürüyorsa bitince yapılır. */
+function syncTab() {
+  if (!staleTab || document.hidden || $("go").disabled) return;
+  staleTab = false;
+  load(); fixLimits();
+  watch = restore(WATCH_KEY, []); if (!Array.isArray(watch)) watch = [];
+  stayBy = restore(STAY_KEY, {}); if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
+  renderMove();
+  if (watch.length) Promise.all([loadTickers().catch(function() {}), loadInterest(watch)]).then(renderMove);
+}
 document.addEventListener("visibilitychange", function() { if (!document.hidden && staleTab) location.reload(); });
 function restore(key, def) {
   try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; }
@@ -344,6 +355,7 @@ $("go").addEventListener("click", function() {
   }).then(function(ok) {
     lock("scan", false);
     /* taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi'si) */
+    if (staleTab && !document.hidden) { $("s").textContent += "\nListe diğer pencerede değişti, bu taramanın sonucu kaydedilmedi."; syncTab(); return; }
     renderMove();
     if (ok) moveCheck();
   });
@@ -477,7 +489,9 @@ function loadRoll(symbol) {
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
     function sum(last) { var s = 0; for (var i = 0; i < 4; i++) s += by[last - i * Q] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
-      rec.pts.push({ t: now, ratio: Math.max(sum(q), sum(q - Q)) / med });
+      /* kapanmış 4 mum büyükse o saat q'da bitmiştir: kontrol anı yazılsaydı bitiş saati sonra geri kayardı */
+      var acik = sum(q), kapali = sum(q - Q);
+      rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med });
       for (var t = q; t > now - LOOK_H * HOUR; t -= Q) rec.pts.push({ t: t, ratio: sum(t - Q) / med });
     }
     rollBy[symbol] = rec;
@@ -512,7 +526,7 @@ function moveCheck() {
     renderMove();
     $("ms").textContent = "İlgi kontrol ediliyor...";
     return loadInterest(watch);
-  }).then(function(failed) {
+  }).then(dropDelisted).then(function(failed) {
     pruneStale();
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
@@ -522,13 +536,13 @@ function moveCheck() {
       + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
   }).catch(function(e) {
     $("ms").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
-  }).then(function() { busy.move = false; lock("move", false); });
+  }).then(function() { busy.move = false; lock("move", false); syncTab(); });
 }
 $("mgo").addEventListener("click", moveCheck);
 
 /* ---- Süresi dolanlar ----
    İlgi süren coinin süresi son geçtiği andan STAY_H saat sonraya uzar; süresi dolan coin çıkar (stayBy).
-   İlgi verisi alınamayan coin çıkarılmaz. */
+   İlgi verisi alınamayan coin çıkarılmaz; tek istisna dropDelisted. */
 var pruned = [];
 function pruneStale() {
   watch.slice().forEach(function(s) {
@@ -539,6 +553,16 @@ function pruneStale() {
     if (srvNow() >= stayBy[s].t) { pruned.push(s); removeWatch(s); }
   });
   store(STAY_KEY, stayBy);
+}
+/* Süresi dolmuş ve verisi gelmeyen coin, ancak Bybit'in o an yeniden çekilen listesinde de yoksa çıkar.
+   Liste gelmezse ya da eksik görünürse (BTC yoksa) hiçbir coin çıkmaz: geçici kesinti sağlam coini silmesin. Sonuç: hâlâ listede olan, verisi alınamayan coinler. */
+function dropDelisted(failed) {
+  var sus = failed.filter(function(s) { return !hotOf(s) && stayBy[s] && srvNow() >= stayBy[s].t; });
+  if (!sus.length) return failed;
+  return loadCoinSet().then(function(set) {
+    if (!set.BTCUSDT) return;
+    sus.forEach(function(s) { if (!set[s] && watch.indexOf(s) >= 0) { pruned.push(s); removeWatch(s); } });
+  }).catch(function() {}).then(function() { return failed.filter(function(s) { return watch.indexOf(s) >= 0; }); });
 }
 function prunedText() {
   if (!pruned.length) return "";
@@ -558,8 +582,9 @@ $("mclear").addEventListener("click", function() {
   renderMove();
 });
 
-/* Sınırı olan kutular: yazılan sayı sınırın dışındaysa kutu sınıra düzelir; görünen = kullanılan. */
+/* Boş bırakılan kutuya varsayılan yazılır; sınırı olan kutu sınırın dışındaysa sınıra düzelir: görünen = kullanılan. */
 function fixLimits() {
+  document.querySelectorAll("#settings input[type=number]").forEach(function(e) { if (e.value === "") e.value = e.defaultValue; });
   document.querySelectorAll("input[data-min]").forEach(function(e) {
     var raw = String(e.value).replace(",", ".");
     if (raw === "" || !isFinite(Number(raw))) return;
@@ -607,7 +632,11 @@ fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
 renderMove();
 if (watch.length) moveCheck();
-document.addEventListener("change", function() { fixLimits(); save(); });
+document.addEventListener("change", function(e) {
+  fixLimits(); save();
+  /* eşik değişince kartlar hemen yenilenir; kısa bekleme, kutudan doğrudan ✕'e basılınca basışın kaybolmaması için */
+  if (e.target.id === "ilMult" && watch.length) setTimeout(renderMove, 300);
+});
 </script>
 </body>
 </html>
