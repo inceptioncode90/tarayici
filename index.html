@@ -392,7 +392,7 @@ if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
-/* Orijin bir kez bulununca saklanır ve değişmez: originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet }. Coin listeden çıkınca silinir. */
+/* Orijin iki katmandır: originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet, son: { t, avg } }. İlk (t, avg) bir kez bulununca değişmez; son, yeni vuruş gelince yenilenir. Coin listeden çıkınca ikisi de silinir. */
 var ORIGIN_KEY = "orijin_v4", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
@@ -506,11 +506,12 @@ function fiyatLine(symbol, ad, fiyat, t) {
   return d;
 }
 /* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Barajı ya da orijini olmayan coinde çıkmaz.
-   Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
+   Makas, Taze ve Üstünde son orijine bakar. Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
    İlgi artıyor: şu anki İlgi hem Min. kat'ın altında değil hem 15 dakika öncekinden büyük. Verisi gelmeyen şart "–". */
 var MAKAS = 5.3;
+function sonOrijin(symbol) { var o = originBy[symbol]; return o && (o.son || o); }
 function sartlar(symbol) {
-  var o = originBy[symbol], b = barajBy[symbol], x = tickers[symbol], i = interestBy[symbol];
+  var o = sonOrijin(symbol), b = barajBy[symbol], x = tickers[symbol], i = interestBy[symbol];
   if (!o || !b) return null;
   var m = Number(((b.p / o.avg - 1) * 100).toFixed(1)), a = i && i.pts && i.pts[0];
   var e = a && i.pts.filter(function(p) { return p.t <= a.t - Q; })[0];
@@ -545,7 +546,9 @@ function renderMove() {
     var satir = ilgiLine(symbol);
     if (satir) d.appendChild(satir);
     var o = originBy[symbol], b = barajBy[symbol];
-    if (o) d.appendChild(fiyatLine(symbol, "Orijin", o.avg, o.t));
+    var iki = o && o.son && o.son.t !== o.t;
+    if (o) d.appendChild(fiyatLine(symbol, iki ? "İlk orijin" : "Orijin", o.avg, o.t));
+    if (iki) d.appendChild(fiyatLine(symbol, "Son orijin", o.son.avg, o.son.t));
     if (b) d.appendChild(fiyatLine(symbol, "Baraj", b.p, b.t));
     var sart = sartLine(symbol);
     if (sart) d.appendChild(sart);
@@ -614,7 +617,7 @@ function mumlar15(k, uc) {
   }
   return out;
 }
-/* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan ilk yeşil 15 dk mumu.
+/* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan yeşil 15 dk mumu. Bunların ilki ve sonuncusu alınır.
    Sakin saatlerin küçük mumu sayılmasın diye mumun cirosu İlgi'yle aynı ölçüyü de geçer: 7 günlük ortanca × Min. kat (enAz).
    Bakış her zaman son 7 gündür: haftanın gününe göre değişmez.
    Hacim süzgeci açıksa coinin ölü günlerine bakılmaz: 24 saatlik cironun Hacim sınırını ilk geçtiği mumdan 24 saat geriye gidilir, arama oradan başlar.
@@ -629,21 +632,28 @@ function aramaBasi(k, bas, hacim) {
   }
   return Math.max(bas, k[k.length - 1].t + Q - GUN); /* sınır kapanmış mumlarda henüz geçilmedi: son 24 saat */
 }
+/* Sonuç: şartı geçen ilk mum { t, avg, son: sonuncusu }; yoksa null. */
 function orijinBul(k, bas, enAz) {
+  var ilk = null;
   for (var i = ORIJIN_N, j; i < k.length; i++) {
     var x = k[i], govde = x.c - x.o;
     if (x.t < bas || x.ciro < enAz || govde <= 0 || !(x.adet > 0)) continue;
     for (j = i - ORIJIN_N; j < i; j++) if (Math.abs(k[j].c - k[j].o) >= govde || k[j].ciro >= x.ciro) break;
-    if (j === i) return { t: x.t, avg: x.ciro / x.adet };
+    if (j < i) continue;
+    if (!ilk) ilk = { t: x.t, avg: x.ciro / x.adet };
+    ilk.son = { t: x.t, avg: x.ciro / x.adet };
   }
-  return null;
+  return ilk;
 }
 function orijinleriBul() {
   var bas = srvNow() - 7 * GUN, hacim = $("on_vol").checked ? num("min", 10) * 1e6 : 0;
   watch.forEach(function(s) {
-    if (originBy[s] || !rollBy[s] || !hotOf(s)) return;
+    var v = originBy[s];
+    if (!rollBy[s] || !(rollBy[s].med > 0) || (!v && !hotOf(s))) return;
     var k = rollBy[s].k, o = orijinBul(k, aramaBasi(k, bas, hacim), ilMult() * rollBy[s].med);
-    if (o) originBy[s] = o;
+    if (!o) return;
+    if (!v) originBy[s] = o;
+    else if (o.son.t > sonOrijin(s).t) v.son = o.son;
   });
   store(ORIGIN_KEY, originBy);
 }
