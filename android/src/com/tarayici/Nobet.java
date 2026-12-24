@@ -18,7 +18,7 @@ import java.util.Locale;
 
 /** Uygulamayı arka planda ayakta tutan sessiz bildirimli servis. */
 public class Nobet extends Service {
-    static final String ORIJIN = "orijin", SESSIZ = "nobet";
+    static final String COIN = "coin", SESSIZ = "nobet";
     private static PowerManager.WakeLock kilit;
 
     static void baslat(Context c, boolean tara) {
@@ -41,7 +41,7 @@ public class Nobet extends Service {
 
     static void kanallar(Context c) {
         NotificationManager n = c.getSystemService(NotificationManager.class);
-        n.createNotificationChannel(new NotificationChannel(ORIJIN, "Yeni orijin", NotificationManager.IMPORTANCE_HIGH));
+        n.createNotificationChannel(new NotificationChannel(COIN, "Yeni coin", NotificationManager.IMPORTANCE_HIGH));
         NotificationChannel s = new NotificationChannel(SESSIZ, "Arka plan taraması", NotificationManager.IMPORTANCE_LOW);
         s.setShowBadge(false);
         n.createNotificationChannel(s);
@@ -53,7 +53,7 @@ public class Nobet extends Service {
     }
     static void bildir(Context c, String kimlik, String baslik, String yazi) {
         kanallar(c);
-        c.getSystemService(NotificationManager.class).notify(kimlik, 10, yap(c, ORIJIN, baslik, yazi).setAutoCancel(true).build());
+        c.getSystemService(NotificationManager.class).notify(kimlik, 10, yap(c, COIN, baslik, yazi).setAutoCancel(true).build());
         Log.i(Motor.TAG, "bildirim: " + baslik);
     }
 

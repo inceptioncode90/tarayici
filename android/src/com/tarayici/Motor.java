@@ -2,14 +2,13 @@ package com.tarayici;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.MutableContextWrapper;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -20,16 +19,14 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import java.io.InputStream;
 import java.util.HashSet;
-import java.util.Scanner;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
 /** Sitenin tek kopyası: ekranda da arka planda da aynı sayfa çalışır, böylece liste tek yerde kalır.
-    Hesap yapmaz; sitenin kendi Filtrele düğmesine basar ve sitenin bulduğu yeni orijinleri bildirir. */
+    Hesap yapmaz; sitenin kendi Filtrele düğmesine basar ve sitenin bulduğu yeni coinleri bildirir. */
 class Motor {
     static final String TAG = "Tarayici", SITE = "https://inceptioncode90.github.io/tarayici/";
     interface Bitti { void ol(String sonuc); }
@@ -40,27 +37,23 @@ class Motor {
     private final Context app;
     private final MutableContextWrapper sarma;
     private final Handler el = new Handler(Looper.getMainLooper());
-    private final String kod;
     WebView w;
     Activity ekran;
     boolean gorunur;
-    private boolean hazir, hata, suruyor, oldu;
+    private boolean hazir, hata, suruyor, oldu, takildi;
     private Bitti bitti;
     private int tur;
+    private long acilis;
 
     private Motor(Context c) {
         app = c;
         sarma = new MutableContextWrapper(c);
-        String k = "";
-        try (InputStream in = c.getAssets().open("kopru.js"); Scanner s = new Scanner(in, "UTF-8")) { k = s.useDelimiter("\\A").next(); }
-        catch (Exception e) { Log.e(TAG, "kopru okunamadi", e); }
-        kod = k;
         w = new WebView(sarma);
         w.setBackgroundColor(0xff0d1420);
         w.getSettings().setJavaScriptEnabled(true);
         w.getSettings().setDomStorageEnabled(true);
         w.getSettings().setAllowFileAccess(false);
-        w.addJavascriptInterface(new Pano(), "AndroidPano");
+        w.addJavascriptInterface(new Haber(), "AndroidBildir");
         w.setWebViewClient(new Istemci());
         w.setWebChromeClient(new Pencere());
         w.loadUrl(SITE);
@@ -75,35 +68,39 @@ class Motor {
     }
     boolean anaSayfa() { String u = w.getUrl(); return u != null && (u.equals(SITE) || u.startsWith(SITE + "index.html") || u.startsWith(SITE + "?") || u.startsWith(SITE + "#")); }
 
-    /** Kullanıcı ekrandayken sayfa yenilenmez; Spike açıksa o tur atlanır. */
+    /** Kullanıcı ekrandayken sayfa yenilenmez. Arka planda da saatte bir yenilenir: aradaki turlar indirilmiş veriyi kullanır, internet az harcanır. */
     void tara(Bitti b) {
-        if (suruyor) { b.ol("önceki tarama sürüyor"); return; }
+        if (suruyor) return; /* süren taramanın kendi sonucu gelecek; burada sonuç bildirmek onu uyanık tutan kilidi bırakırdı */
         if (gorunur && !anaSayfa()) { b.ol("sayfa açık, sonraki turda taranacak"); return; }
         suruyor = true; bitti = b; oldu = false;
-        if (!gorunur || hata) { hazir = false; hata = false; w.loadUrl(SITE); }
+        if (hata || (!gorunur && (takildi || !anaSayfa() || SystemClock.elapsedRealtime() - acilis > 60 * 60000L))) { takildi = false; hazir = false; hata = false; w.loadUrl(SITE); }
         final int benim = ++tur;
-        final long son = System.currentTimeMillis() + 5 * 60000L;
+        final long son = System.currentTimeMillis() + 4 * 60000L;
         el.post(new Runnable() { public void run() {
             if (benim != tur || !suruyor) return;
             if (hata) { bitir("siteye ulaşılamadı"); return; }
-            if (System.currentTimeMillis() > son) { bitir("tarama yarım kaldı"); return; }
+            if (System.currentTimeMillis() > son) { takildi = true; bitir("tarama yarım kaldı"); return; }
             if (hazir) js(oldu ? "tarayiciKopru.durum()" : "tarayiciKopru.basla()", benim);
             el.postDelayed(this, 1000);
         } });
     }
     private void js(String cagri, int benim) {
-        w.evaluateJavascript(kod + "\n" + cagri, v -> {
+        w.evaluateJavascript(cagri, v -> {
             if (benim != tur || !suruyor) return;
             try {
                 String s = String.valueOf(new JSONTokener(v).nextValue());
                 if (s.equals("oldu")) { oldu = true; return; }
                 if (s.equals("bekle") || s.equals("null")) return;
                 sonuc(new JSONObject(s));
-            } catch (Exception e) { bitir("sayfa okunamadı"); Log.w(TAG, "yanit: " + v, e); }
+            } catch (Exception e) { takildi = true; bitir("sayfa okunamadı"); Log.w(TAG, "yanit: " + v, e); }
         });
     }
     private void sonuc(JSONObject o) throws Exception {
         if (o.has("hata")) { Log.w(TAG, o.getString("hata")); bitir("veri alınamadı"); return; }
+        bildir(o);
+        bitir(o.getInt("coin") + " coin listede");
+    }
+    private void bildir(JSONObject o) throws Exception {
         SharedPreferences p = app.getSharedPreferences("t", 0);
         Set<String> eski = p.getStringSet("bildirilen", new HashSet<>()), yeni = new HashSet<>();
         JSONArray a = o.getJSONArray("yeni");
@@ -116,20 +113,26 @@ class Motor {
         /* bir saatlik pencereden çıkanlar unutulmasın: son 200 kimlik yeter */
         if (eski.size() < 200) yeni.addAll(eski);
         p.edit().putStringSet("bildirilen", yeni).apply();
-        bitir(o.getInt("coin") + " coin listede");
     }
     private void bitir(String s) { suruyor = false; Bitti b = bitti; bitti = null; if (b != null) b.ol(s); }
 
-    class Pano {
-        @JavascriptInterface public void kopyala(String s) {
-            el.post(() -> ((ClipboardManager) app.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Tarayıcı", s)));
+    /** Sayfa kendi taramasını bitirince sonucu hemen buraya verir; sıradaki alarm beklenmez. */
+    class Haber {
+        @JavascriptInterface public void bildir(String s) {
+            el.post(() -> {
+                try {
+                    JSONObject o = new JSONObject(s);
+                    Log.i(TAG, "sayfa bildirdi");
+                    if (!o.has("hata")) Motor.this.bildir(o);
+                } catch (Exception e) { Log.w(TAG, "sayfa haberi okunamadi: " + s, e); }
+            });
         }
     }
     class Istemci extends WebViewClient {
         @Override public void onPageFinished(WebView v, String u) {
             if (hata) return;
-            v.evaluateJavascript(kod + "\ntarayiciKopru.kur()", null);
-            hazir = true;
+            v.evaluateJavascript("window.tarayiciKopru && tarayiciKopru.kur()", null);
+            hazir = true; acilis = SystemClock.elapsedRealtime();
             Log.i(TAG, "sayfa acildi");
         }
         @Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap b) { hazir = false; hata = false; }

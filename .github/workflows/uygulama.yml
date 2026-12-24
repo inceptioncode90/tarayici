@@ -1,5 +1,6 @@
 name: Android uygulamasi
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["android/**", ".github/workflows/uygulama.yml"]
@@ -9,9 +10,15 @@ jobs:
   derle:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      kalici: ${{ steps.imza.outputs.kalici }}
     steps:
       - uses: actions/checkout@v4
-      - run: android/derle.sh ${{ github.run_number }}
+      - id: imza
+        env: { ANAHTAR: "${{ secrets.ANAHTAR }}" }
+        run: |
+          android/derle.sh ${{ github.run_number }}
+          if [ -n "$ANAHTAR" ]; then echo kalici=evet >> "$GITHUB_OUTPUT"; else echo "::warning::ANAHTAR yok: denendi ama yayınlanmayacak"; fi
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: android/cikti/tarayici.apk }
       - name: KVM
@@ -32,6 +39,7 @@ jobs:
         with: { name: ekran, path: ekran.png, if-no-files-found: ignore }
   yayinla:
     needs: derle
+    if: needs.derle.outputs.kalici == 'evet'
     runs-on: ubuntu-latest
     permissions:
       contents: write

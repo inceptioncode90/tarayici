@@ -19,5 +19,6 @@ adb shell dumpsys notification --noredact | grep -E 'android.title|android.text=
 echo "== gunluk"; adb logcat -d -s Tarayici AndroidRuntime chromium | tail -40
 adb logcat -d | grep -q "FATAL EXCEPTION.*" && { echo COKTU; exit 1; }
 adb logcat -d -s Tarayici | grep -q "sayfa acildi" || { echo "SAYFA ACILMADI"; exit 1; }
+adb logcat -d -s Tarayici | grep -q "sayfa bildirdi" || { echo "SAYFA HABERI GELMEDI"; exit 1; }
 [ "$(adb logcat -d -s Tarayici | grep -c 'tarama bitti')" -ge 2 ] || { echo "TARAMA EKSIK"; exit 1; }
 echo GECTI

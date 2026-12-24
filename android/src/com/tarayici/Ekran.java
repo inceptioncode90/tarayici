@@ -40,7 +40,7 @@ public class Ekran extends Activity {
         SharedPreferences p = getSharedPreferences("t", 0);
         if (p.getBoolean("izin", false)) return;
         p.edit().putBoolean("izin", true).apply();
-        Nobet.bildir(this, "deneme", "Bildirimler çalışıyor", "Yeni orijin bulununca böyle haber gelecek.");
+        Nobet.bildir(this, "deneme", "Bildirimler çalışıyor", "Yeni coin bulununca böyle haber gelecek.");
         if (!((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName())) {
             try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { }
         }

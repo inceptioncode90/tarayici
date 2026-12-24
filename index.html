@@ -363,7 +363,7 @@ $("go").addEventListener("click", function() {
     /* taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi'si) */
     if (staleTab && !document.hidden) { $("s").textContent += "\nListe diğer pencerede değişti, bu taramanın sonucu kaydedilmedi."; syncTab(); return; }
     renderMove();
-    if (ok) moveCheck();
+    if (ok) moveCheck(); else haberVer();
   });
 });
 
@@ -532,7 +532,7 @@ function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0
 /* Kontrol: fiyatları ve İlgi'yi yeniler. */
 function moveCheck() {
   if (busy.move) return;
-  if (!watch.length) { renderMove(); return; }
+  if (!watch.length) { renderMove(); haberVer(); return; }
   busy.move = true; lock("move", true);
   $("ms").textContent = "Fiyatlar kontrol ediliyor...";
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
@@ -551,7 +551,7 @@ function moveCheck() {
       + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText();
   }).catch(function(e) {
     $("ms").textContent = "Kontrol başarısız. " + (e && e.message ? e.message : e);
-  }).then(function() { busy.move = false; lock("move", false); syncTab(); });
+  }).then(function() { busy.move = false; lock("move", false); syncTab(); haberVer(); });
 }
 $("mgo").addEventListener("click", moveCheck);
 
@@ -629,8 +629,13 @@ function otoBak() {
 setInterval(otoBak, 10000);
 
 /* ---- Android uygulaması köprüsü ----
-   Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Uygulama yaklaşık 15 dakikada bir Filtrele'yi çalıştırıp durum()'u okur.
+   Uygulama arka planda yaklaşık 5 dakikada bir Filtrele'yi çalıştırıp durum()'u okur; sayfanın kendi taraması bitince haberVer hemen bildirir.
    Son 1 saatte İlgi ile listeye giren coinler bildirilir; aynı taramada girenler tek bildirimdir (id aynı kaldığı için uygulama tekrar bildirmez). */
+function haberVer() {
+  if (!window.AndroidBildir) return;
+  var d = tarayiciKopru.durum();
+  if (d !== "bekle") AndroidBildir.bildir(d);
+}
 window.tarayiciKopru = {
   kur: function() {
     /* ilk kurulum: İlgi 3x ile başlar */
@@ -639,7 +644,8 @@ window.tarayiciKopru = {
   mesgul: function() { return $("go").disabled || busy.move; },
   basla: function() {
     if (this.mesgul()) return "bekle";
-    otoFiltrele();
+    /* sayfa az önce kendisi taradıysa yeniden taranmaz, sonucu okunur */
+    if (Date.now() - sonTara > 120000) otoFiltrele();
     return "oldu";
   },
   durum: function() {

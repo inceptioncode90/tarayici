@@ -16,7 +16,7 @@
       </intent-filter>
     </activity>
     <service android:name=".Nobet" android:exported="false" android:foregroundServiceType="specialUse">
-      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Fiyat verisini 15 dakikada bir tarar"/>
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Fiyat verisini 5 dakikada bir tarar"/>
     </service>
     <receiver android:name=".Alarm" android:exported="false">
       <intent-filter>
