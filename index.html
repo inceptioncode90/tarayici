@@ -22,6 +22,8 @@ button{cursor:pointer}
 h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .f + h2{border-top:1px solid var(--cizgi);margin-top:0;padding-top:12px}
 .f{display:grid;grid-template-columns:1fr auto 84px 28px;gap:10px;align-items:center;min-height:56px}
+.f.iki{grid-template-columns:1fr 78px 78px 28px;padding:6px 0 8px}
+.f.iki input{color:var(--yazi)}
 .f + .f{border-top:1px solid var(--cizgi)}
 .f label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
 .f input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--yesil)}
@@ -56,9 +58,9 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="ust"><h1>Vadeli Tarayıcı</h1><div id="btc"></div></div>
 <div id="settings" hidden>
 <h2>Ön eleme</h2>
-<div class="f"><label><input type="checkbox" id="on_vol" checked>Hacim</label><span>en az</span><input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"><span>M$</span></div>
+<div class="f iki"><label><input type="checkbox" id="on_vol" checked>Hacim</label><span>en az<input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"></span><span>en çok<input id="minMax" type="number" inputmode="decimal" placeholder="–" aria-label="Max. 24s hacim (M$), boşsa sınır yok"></span><span>M$</span></div>
 <div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
-<div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
+<div class="f iki"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az<input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"></span><span>en çok<input id="oiMax" type="number" inputmode="decimal" placeholder="–" aria-label="Max. açık pozisyon (M$), boşsa sınır yok"></span><span>M$</span></div>
 <h2>Arama</h2>
 <div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="4" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
 </div>
@@ -234,7 +236,7 @@ function spread(x) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "sp", "oi", "ilMult"];
+var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "minMax", "sp", "oi", "oiMax", "ilMult"];
 
 function save() {
   var v = {};
@@ -271,20 +273,22 @@ function scan(list, title, fn) {
   });
 }
 
+/* "En çok" kutusu (M$): boşsa ya da 0 ise sınır yok. Yalnızca listeye girişi eler: listedeki coin sınırı aşınca çıkmaz. */
+function enCok(id) { var v = num(id, 0); return v > 0 ? v * 1e6 : Infinity; }
 var ORDER = ["vol", "sp", "oi", "il"];
 var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", il: "İlgi" };
 var steps = {
   vol: function(l) {
-    var m = num("min", 10) * 1e6;
-    return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m; }));
+    var m = num("min", 10) * 1e6, ust = enCok("minMax");
+    return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m && Number(x.turnover24h) <= ust; }));
   },
   sp: function(l) {
     var m = num("sp", 0.1);
     return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; }));
   },
   oi: function(l) {
-    var m = num("oi", 2) * 1e6;
-    return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
+    var m = num("oi", 2) * 1e6, ust = enCok("oiMax");
+    return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m && Number(x.openInterestValue) <= ust; }));
   },
   /* İlgi (kayan 15 dk): son 15 dakikanın cirosu, coinin 7 günlük ortanca 15 dakikasının en az Min. kat'ı */
   il: function(l) {
