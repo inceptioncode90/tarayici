@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sanal telefonda duman testi: kurulum, açılış, bildirim, arka planda alarm.
+# Sanal telefonda duman testi: kurulum, açılış, bildirim, arka planda alarm, internetsiz açılıştan sonra toparlanma.
 set -u
 P=com.tarayici
 adb root; sleep 5; adb wait-for-device
@@ -21,4 +21,14 @@ adb logcat -d | grep -q "FATAL EXCEPTION.*" && { echo COKTU; exit 1; }
 adb logcat -d -s Tarayici | grep -q "sayfa acildi" || { echo "SAYFA ACILMADI"; exit 1; }
 adb logcat -d -s Tarayici | grep -q "sayfa bildirdi" || { echo "SAYFA HABERI GELMEDI"; exit 1; }
 [ "$(adb logcat -d -s Tarayici | grep -c 'tarama bitti')" -ge 2 ] || { echo "TARAMA EKSIK"; exit 1; }
+echo "== internetsiz acilis"
+adb shell cmd connectivity airplane-mode enable; sleep 5
+adb shell pm clear $P; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb logcat -c
+adb shell am start -W -n $P/.Ekran; sleep 15
+adb logcat -d -s Tarayici | grep -q "sayfa hatasi" || { adb logcat -d -s Tarayici; echo "INTERNET KESILEMEDI"; exit 1; }
+adb shell cmd connectivity airplane-mode disable
+for i in $(seq 1 30); do sleep 2; adb logcat -d -s Tarayici | grep -q "sayfa acildi" && break; done
+adb logcat -d -s Tarayici
+adb logcat -d -s Tarayici | grep -q "sayfa acildi" || { echo "TOPARLANMADI"; exit 1; }
+adb logcat -d | grep -q "FATAL EXCEPTION.*" && { echo COKTU; exit 1; }
 echo GECTI

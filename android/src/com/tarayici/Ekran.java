@@ -45,7 +45,7 @@ public class Ekran extends Activity {
             try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { }
         }
     }
-    @Override protected void onStart() { super.onStart(); m.gorunur = true; }
+    @Override protected void onStart() { super.onStart(); m.gorunur = true; m.tazele(); }
     @Override protected void onStop() { super.onStop(); m.gorunur = false; }
     @Override protected void onDestroy() { m.coz(this); super.onDestroy(); }
     @Override public void onBackPressed() { if (!m.anaSayfa() && m.w.canGoBack()) m.w.goBack(); else moveTaskToBack(true); }

@@ -351,7 +351,10 @@ $("go").addEventListener("click", function() {
         if (x.il) stayBy[x.symbol] = { g: giris, r: x.il.ratio };
       }
       else if (all) return;
-      else if (yenidenMi(x.symbol, x.il)) stayBy[x.symbol] = { g: giris, r: x.il.ratio, y: 1 };
+      else {
+        var tur = tekrarTuru(x.symbol, x.il);
+        if (tur !== null) stayBy[x.symbol] = { g: giris, r: x.il.ratio, y: tur };
+      }
       setStay(x.symbol, (x.il ? x.il.t : srvNow()) + STAY_H * HOUR);
     });
     store(WATCH_KEY, watch); store(STAY_KEY, stayBy);
@@ -374,7 +377,7 @@ var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
 var tickers = {}, busy = { move: false };
 if (!Array.isArray(watch)) watch = [];
-/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati, g: son bildirildiği tarama, r: o andaki İlgi, y: 1 ise yeniden yükseliş }. g, r, y yalnızca bildirim içindir.
+/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati, g: son bildirildiği tarama, r: o andaki İlgi, y: 1 yeniden yükseldi, 2 aynı hareket büyüyor }. g, r, y yalnızca bildirim içindir.
    Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
@@ -384,17 +387,16 @@ Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayB
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
 function setStay(symbol, t) { var o = stayBy[symbol] || {}; o.t = t; stayBy[symbol] = o; }
-/* Listedeki coin yeniden mi yükseldi: son bildirimden sonra en az SESSIZ dakika eşiğin altında kalıp yine geçtiyse ya da İlgi son bildirilenin KAT katına çıktıysa. */
+/* Listedeki coin yine bildirilsin mi: 1 = en az SESSIZ dakika eşiğin altında kalıp yeniden yükseldi, 2 = aynı hareket büyüyor (İlgi son bildirilenin KAT katı), 0 = ilk kez bildiriliyor, null = bildirilmez. */
 var SESSIZ = 30 * 60000, KAT = 3;
-function yenidenMi(symbol, il) {
+function tekrarTuru(symbol, il) {
   var o = stayBy[symbol] || {}, m = ilMult(), bas = il.t, pts = (rollBy[symbol] || { pts: [] }).pts;
-  if (!o.g) return true;
-  if (il.ratio >= KAT * o.r) return true;
+  if (!o.g) return 0;
   /* bas: süren yükselişin başı; aradaki kısa düşüşler (SESSIZ'den az) aynı yükseliş sayılır */
   for (var k = 1; k < pts.length; k++) if (pts[k].ratio >= m) { if (bas - pts[k].t >= SESSIZ) break; bas = pts[k].t; }
   /* yükseliş eldeki geçmişin (STAY_H saat) başına kadar uzanıyorsa başı görünmüyordur: aynı yükseliştir */
-  if (pts.length && bas - pts[pts.length - 1].t < SESSIZ) return false;
-  return bas - o.g >= SESSIZ;
+  if (pts.length && bas - pts[pts.length - 1].t < SESSIZ) bas = 0;
+  return bas - o.g >= SESSIZ ? 1 : il.ratio >= KAT * o.r ? 2 : null;
 }
 /* Elle silinen coinler: { coin: silinme anı }. Kendiliğinden tarama STAY_H saat geri eklemez; Filtrele'ye elle basılınca yine girer. */
 var ELLE_KEY = "silinen_v1";
@@ -645,7 +647,7 @@ setInterval(otoBak, 10000);
 
 /* ---- Android uygulaması köprüsü ----
    Uygulama arka planda yaklaşık 5 dakikada bir Filtrele'yi çalıştırıp durum()'u okur; sayfanın kendi taraması bitince haberVer hemen bildirir.
-   Son 1 saatte İlgi ile listeye giren ve listedeyken yeniden yükselen (yenidenMi) coinler bildirilir; aynı taramada girenler tek bildirimdir (id aynı kaldığı için uygulama tekrar bildirmez). */
+   Son 1 saatte İlgi ile listeye giren ve listedeyken yeniden yükselen ya da büyüyen (tekrarTuru) coinler bildirilir; aynı taramada girenler tek bildirimdir (id aynı kaldığı için uygulama tekrar bildirmez). */
 function haberVer() {
   if (!window.AndroidBildir) return;
   var d = tarayiciKopru.durum();
@@ -674,10 +676,10 @@ window.tarayiciKopru = {
       function ad(c) { return c.replace(/USDT$/, "") + " " + katText(Math.max(0, ilgiKey(c))) + "x"; }
       return {
         id: "ilgi|" + g,
-        baslik: by[g].length === 1 ? (stayBy[by[g][0]].y ? "Yeniden İlgi: " : "İlgi: ") + ad(by[g][0]) : by[g].length + (by[g].some(function(c) { return stayBy[c].y; }) ? " coinde İlgi" : " yeni coin"),
+        baslik: by[g].length === 1 ? ["İlgi: ", "Yeniden İlgi: ", "İlgi büyüyor: "][stayBy[by[g][0]].y || 0] + ad(by[g][0]) : by[g].length + (by[g].some(function(c) { return stayBy[c].y; }) ? " coinde İlgi" : " yeni coin"),
         yazi: by[g].map(function(c) {
           var x = tickers[c], y = x ? Number(x.price24hPcnt) * 100 : 0;
-          return ad(c) + (x ? " · " + x.lastPrice + " · 24s " + (y > 0 ? "+" : "") + y.toFixed(2) + "%" : "") + (stayBy[c].y && by[g].length > 1 ? " · yeniden" : "");
+          return ad(c) + (x ? " · " + x.lastPrice + " · 24s " + (y > 0 ? "+" : "") + y.toFixed(2) + "%" : "") + (by[g].length > 1 ? ["", " · yeniden", " · büyüyor"][stayBy[c].y || 0] : "");
         }).join("\n")
       };
     }) });

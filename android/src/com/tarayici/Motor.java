@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.MutableContextWrapper;
 import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -17,6 +19,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.HashSet;
@@ -40,7 +43,7 @@ class Motor {
     WebView w;
     Activity ekran;
     boolean gorunur;
-    private boolean hazir, hata, suruyor, oldu, takildi;
+    private boolean hazir, hata, suruyor, oldu, takildi, ag;
     private Bitti bitti;
     private int tur;
     private long acilis;
@@ -57,6 +60,17 @@ class Motor {
         w.setWebViewClient(new Istemci());
         w.setWebChromeClient(new Pencere());
         w.loadUrl(SITE);
+        c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) { ag = true; tazele(); }
+            @Override public void onLost(Network n) { ag = false; }
+        }, el);
+    }
+    /** Hata ekranında kalan sayfayı hemen yeniden açar: internet gelince ve uygulama açılınca çağrılır. */
+    void tazele() {
+        if (this != tek || !hata) return;
+        Log.i(TAG, "sayfa tazeleniyor");
+        hazir = false; hata = false;
+        w.loadUrl(SITE);
     }
 
     void bagla(Activity a) { ekran = a; sarma.setBaseContext(a); }
@@ -68,12 +82,13 @@ class Motor {
     }
     boolean anaSayfa() { String u = w.getUrl(); return u != null && (u.equals(SITE) || u.startsWith(SITE + "index.html") || u.startsWith(SITE + "?") || u.startsWith(SITE + "#")); }
 
-    /** Kullanıcı ekrandayken sayfa yenilenmez. Arka planda da saatte bir yenilenir: aradaki turlar indirilmiş veriyi kullanır, internet az harcanır. */
+    /** Kullanıcı ekrandayken sayfa yenilenmez. Arka planda da saatte bir yenilenir: aradaki turlar indirilmiş veriyi kullanır, internet az harcanır.
+        İnternet yokken saatlik yenileme yapılmaz: çalışan sayfanın yerine hata ekranı gelmesin. */
     void tara(Bitti b) {
         if (suruyor) return; /* süren taramanın kendi sonucu gelecek; burada sonuç bildirmek onu uyanık tutan kilidi bırakırdı */
         if (gorunur && !anaSayfa()) { b.ol("sayfa açık, sonraki turda taranacak"); return; }
         suruyor = true; bitti = b; oldu = false;
-        if (hata || (!gorunur && (takildi || !anaSayfa() || SystemClock.elapsedRealtime() - acilis > 60 * 60000L))) { takildi = false; hazir = false; hata = false; w.loadUrl(SITE); }
+        if (hata || (!gorunur && (takildi || !anaSayfa() || (ag && SystemClock.elapsedRealtime() - acilis > 60 * 60000L)))) { takildi = false; hazir = false; hata = false; w.loadUrl(SITE); }
         final int benim = ++tur;
         final long son = System.currentTimeMillis() + 4 * 60000L;
         el.post(new Runnable() { public void run() {
@@ -138,6 +153,9 @@ class Motor {
         @Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap b) { hazir = false; hata = false; }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (r.isForMainFrame()) { hata = true; Log.w(TAG, "sayfa hatasi: " + e.getDescription()); }
+        }
+        @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+            if (r.isForMainFrame()) { hata = true; Log.w(TAG, "sayfa hatasi: HTTP " + e.getStatusCode()); }
         }
         /** Uygulamada yalnızca bu site açılır; başka bağlantı tarayıcıya gider. */
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
