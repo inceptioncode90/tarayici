@@ -770,10 +770,26 @@ var OTO_DK = 3, otoTara = false, sonTara = 0;
 function taramaYasi() { return Math.abs(Date.now() - sonTara); }
 function otoFiltrele() { otoTara = true; $("go").click(); otoTara = false; }
 function otoBak() {
+  if (yeniSurum && !document.hidden && $("settings").hidden && !$("go").disabled && !busy.move) { yeniSurum = false; location.reload(); return; }
   if (document.hidden || staleTab || !$("settings").hidden || $("go").disabled || busy.move || taramaYasi() < OTO_DK * 60000) return;
   otoFiltrele();
 }
 setInterval(otoBak, 10000);
+
+/* ---- Yeni sürüm ----
+   Uygulama sayfayı hafızada tutar; kapatıp açmak yenilemez. Sayfa her ekrana gelişinde sitedeki dosyanın tarihi açık sayfanınkinden yeniyse
+   boş anda (tarama, kontrol bitmiş, Ayarlar kapalı) kendini yeniler. Aynı sürüm için bir kez denenir: eski kopya gelirse sayfa durmadan yenilenmesin. */
+var yeniSurum = false;
+function surumBak() {
+  if (document.hidden) return;
+  fetch(location.pathname, { cache: "no-cache" }).then(function(res) {
+    var t = Date.parse(res.headers.get("Last-Modified")), benim = Date.parse(document.lastModified);
+    if (!res.ok || !(t > benim + 1000) || sessionStorage.getItem("surum") === String(t)) return;
+    sessionStorage.setItem("surum", String(t));
+    yeniSurum = true; otoBak();
+  }).catch(function() {});
+}
+document.addEventListener("visibilitychange", surumBak);
 
 /* ---- Android uygulaması köprüsü ----
    Uygulama arka planda yaklaşık 5 dakikada bir Filtrele'yi çalıştırıp durum()'u okur; sayfanın kendi taraması bitince haberVer hemen bildirir.
