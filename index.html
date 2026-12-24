@@ -94,7 +94,7 @@ function now() { return new Date(srvNow()).toLocaleTimeString("tr-TR"); }
 var staleTab = false, syncTimer = 0;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
-var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1", "orijin_v4"];
+var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1", "orijin_v4", "baraj_v1"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
@@ -109,6 +109,7 @@ function syncTab() {
   watch = restore(WATCH_KEY, []); if (!Array.isArray(watch)) watch = [];
   stayBy = restore(STAY_KEY, {}); if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
   originBy = restore(ORIGIN_KEY, {}); if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
+  barajBy = restore(BARAJ_KEY, {}); if (!barajBy || typeof barajBy !== "object" || Array.isArray(barajBy)) barajBy = {};
   renderMove();
   if (watch.length) Promise.all([loadTickers().catch(function() {}), loadInterest(watch)]).then(renderMove);
 }
@@ -350,6 +351,7 @@ $("go").addEventListener("click", function() {
       if (watch.indexOf(x.symbol) < 0) {
         if (oto && elle[x.symbol] > srvNow() - STAY_H * HOUR) return; /* elle silineni kendiliğinden tarama geri getirmez */
         watch.push(x.symbol); added++;
+        if (!barajBy[x.symbol] && Number(x.lastPrice) > 0) barajBy[x.symbol] = { t: giris, p: Number(x.lastPrice) };
         if (x.il) stayBy[x.symbol] = { g: giris, r: x.il.ratio };
       }
       else if (all) return;
@@ -359,7 +361,7 @@ $("go").addEventListener("click", function() {
       }
       setStay(x.symbol, (x.il ? x.il.t : srvNow()) + STAY_H * HOUR);
     });
-    store(WATCH_KEY, watch); store(STAY_KEY, stayBy);
+    store(WATCH_KEY, watch); store(STAY_KEY, stayBy); store(BARAJ_KEY, barajBy);
     if (added) $("s").textContent += " · " + added + " coin listeye eklendi";
     return true;
   }).catch(function(e) {
@@ -392,6 +394,9 @@ store(STAY_KEY, stayBy);
 var ORIGIN_KEY = "orijin_v4", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
+/* Baraj: coinin elemeden geçip listeye ilk girdiği andaki fiyat, barajBy[coin] = { t, p }. Listeden çıkınca silinmez: yeniden girince de ilk fiyat kalır. */
+var BARAJ_KEY = "baraj_v1", barajBy = restore(BARAJ_KEY, {});
+if (!barajBy || typeof barajBy !== "object" || Array.isArray(barajBy)) barajBy = {};
 function setStay(symbol, t) { var o = stayBy[symbol] || {}; o.t = t; stayBy[symbol] = o; }
 /* Listedeki coin yine bildirilsin mi: 1 = en az SESSIZ dakika eşiğin altında kalıp yeniden yükseldi, 2 = aynı hareket büyüyor (İlgi son bildirilenin KAT katı), 0 = ilk kez bildiriliyor, null = bildirilmez. */
 var SESSIZ = 30 * 60000, KAT = 3;
@@ -484,20 +489,18 @@ function gunSaat(t) {
   var a = new Date(t);
   return (a.toDateString() === new Date(srvNow()).toDateString() ? "" : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + hhmm(t);
 }
-/* Orijin satırı: ortalama fiyat · mumun açılış saati · o fiyattan beri değişim. Yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. */
-function orijinLine(symbol) {
-  var o = originBy[symbol], x = tickers[symbol];
-  if (!o) return null;
-  var hane = x ? (String(x.lastPrice).split(".")[1] || "").length : 0;
-  var d = el("div", "orijin", "Orijin " + (x ? o.avg.toFixed(hane) : Number(o.avg.toPrecision(5))) + " · " + gunSaat(o.t));
+/* Orijin ve Baraj satırları: ad fiyat · saat · o fiyattan beri değişim. Yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. */
+function fiyatLine(symbol, ad, fiyat, t) {
+  var x = tickers[symbol], hane = x ? (String(x.lastPrice).split(".")[1] || "").length : 0;
+  var d = el("div", "orijin", ad + " " + (x ? fiyat.toFixed(hane) : Number(fiyat.toPrecision(5))) + " · " + gunSaat(t));
   if (x) {
-    var p = (Number(x.lastPrice) / o.avg - 1) * 100;
+    var p = (Number(x.lastPrice) / fiyat - 1) * 100;
     d.appendChild(document.createTextNode(" · "));
     d.appendChild(el("span", p >= 0 ? "up" : "down", (p >= 0 ? "+" : "-") + "%" + Math.abs(p).toFixed(1)));
   }
   return d;
 }
-/* Kontrol kartı: İlgi ve orijin. Bilgi, karar yok. */
+/* Kontrol kartı: İlgi, orijin ve baraj. Bilgi, karar yok. */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
@@ -510,8 +513,9 @@ function renderMove() {
     d.appendChild(cardTop(symbol, function() { elleSil([symbol]); renderMove(); }));
     var satir = ilgiLine(symbol);
     if (satir) d.appendChild(satir);
-    var orijin = orijinLine(symbol);
-    if (orijin) d.appendChild(orijin);
+    var o = originBy[symbol], b = barajBy[symbol];
+    if (o) d.appendChild(fiyatLine(symbol, "Orijin", o.avg, o.t));
+    if (b) d.appendChild(fiyatLine(symbol, "Baraj", b.p, b.t));
     $("mo").appendChild(d);
   });
 }
