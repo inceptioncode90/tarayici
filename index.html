@@ -507,13 +507,13 @@ function fiyatLine(symbol, ad, fiyat, t) {
 }
 /* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Orijini olmayan coinde çıkmaz.
    Makas, Taze ve Üstünde son orijine bakar. Makas: şu anki fiyatın ona uzaklığı; şimdi girilse %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
-   İlgi artıyor: şu anki İlgi Min. kat'ın altında değil, 15 dakika öncekinden büyük ve fiyat da 15 dakika öncekinden yüksek (satışla büyüyen hacim sayılmaz). Verisi gelmeyen şart "–". */
+   İlgi artıyor: şu anki İlgi Min. kat'ın altında değil, 15 dakika öncekinden büyük ve fiyat da 15 dakika öncekinden yüksek (satışla büyüyen hacim sayılmaz). Verisi gelmeyen ya da eskiyen şart "–". */
 var MAKAS = 5.3;
 function sonOrijin(symbol) { var o = originBy[symbol]; return o && (o.son || o); }
 function sartlar(symbol) {
   var o = sonOrijin(symbol), x = tickers[symbol], i = interestBy[symbol];
   if (!o) return null;
-  var a = i && i.pts && i.pts[0];
+  var a = i && srvNow() - i.at <= Q && i.pts[0]; /* 15 dakikadan eski veriyle karar verilmez */
   var e = a && i.pts.filter(function(p) { return p.t <= a.t - Q; })[0];
   return [["Makas", x ? Number(((Number(x.lastPrice) / o.avg - 1) * 100).toFixed(1)) <= MAKAS : null],
    ["Taze", srvNow() - o.t <= GUN],
