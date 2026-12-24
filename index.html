@@ -8,7 +8,13 @@
 :root{color-scheme:dark;--bg:#0d1420;--yuzey:#151f30;--cizgi:#24324a;--yazi:#eef2f7;--soluk:#93a3b8;--yesil:#2a8;--artis:#3c8;--dusus:#f07070}
 *{box-sizing:border-box}
 body{font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--yazi);margin:0 auto;padding:16px 16px 100px;max-width:560px}
-h1{font-size:20px;line-height:1.2;margin:0 0 8px}
+h1{font-size:20px;line-height:1.2;margin:0}
+.ust{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;margin-bottom:8px}
+#btc{border:1px solid var(--cizgi);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--soluk);white-space:nowrap}
+#btc b{font-weight:600;color:var(--yazi)}
+#btc span{display:inline-block}
+#btc .yarim{transform:rotate(45deg)}
+#btc .down.yarim{transform:rotate(-45deg)}
 input,button{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--artis);outline-offset:2px}
@@ -47,7 +53,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 </style>
 </head>
 <body>
-<h1>Vadeli Tarayıcı</h1>
+<div class="ust"><h1>Vadeli Tarayıcı</h1><div id="btc"></div></div>
 <div id="settings" hidden>
 <h2>Ön eleme</h2>
 <div class="f"><label><input type="checkbox" id="on_vol" checked>Hacim</label><span>en az</span><input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"><span>M$</span></div>
@@ -673,9 +679,38 @@ function loadInterest(list) {
 /* kapanmış mumlar (saate göre; açık mum atılır) */
 function closedOf(raw, tfMs) { return raw.filter(function(c) { return Number(c[0]) + tfMs <= srvNow(); }); }
 
+/* BTC kutusu, yalnızca bilgi: kapanmış son 1 saatlik ve 15 dk mumunun yönü. Gövdesi önceki 20 mumun ortalama gövdesinden küçük değilse dolu ok (▲ ▼), küçükse yarım (eğik) ok.
+   btcOk[dilim] = { t: mumun açılışı, g: gövde ÷ ortalama gövde }. Yeni mum kapanmadan yeniden istenmez; gelmeyen ya da eskiyen "–". */
+var BTC_DILIM = [["1s", "60", HOUR], ["15dk", "15", Q]], btcOk = {};
+function btcCiz() {
+  $("btc").textContent = "";
+  $("btc").appendChild(el("b", "", "BTC"));
+  BTC_DILIM.forEach(function(d, n) {
+    var o = btcOk[d[1]], g = o && srvNow() - o.t < 2 * d[2] + 5 * 60000 ? o.g : null, yarim = Math.abs(g) < 1;
+    var ok = el("span", !g ? "" : (g > 0 ? "up" : "down") + (yarim ? " yarim" : ""), g === null ? "–" : !g ? "→" : g > 0 ? (yarim ? "↑" : "▲") : yarim ? "↓" : "▼");
+    ok.setAttribute("role", "img");
+    ok.setAttribute("aria-label", g === null ? "veri yok" : !g ? "yatay" : (yarim ? "yarım " : "") + (g > 0 ? "yukarı" : "aşağı"));
+    $("btc").appendChild(document.createTextNode((n ? " · " : " ") + d[0] + " "));
+    $("btc").appendChild(ok);
+  });
+}
+function btcBak() {
+  Promise.all(BTC_DILIM.map(function(d) {
+    var o = btcOk[d[1]];
+    if (o && srvNow() < o.t + 2 * d[2]) return;
+    return get(klinePath("BTCUSDT", d[1], 22)).then(function(r) {
+      var k = closedOf(r.list || [], d[2]).map(function(c) { return { t: Number(c[0]), g: Number(c[4]) - Number(c[1]) }; });
+      if (k.length < 21) return;
+      var ort = k.slice(1, 21).reduce(function(a, x) { return a + Math.abs(x.g); }, 0) / 20;
+      btcOk[d[1]] = { t: k[0].t, g: ort > 0 ? k[0].g / ort : 0 };
+    }).catch(function() {});
+  })).then(btcCiz);
+}
+
 /* Kontrol: fiyatları ve İlgi'yi yeniler. */
 function moveCheck() {
   if (busy.move) return;
+  btcBak();
   if (!watch.length) { renderMove(); haberVer(); return; }
   busy.move = true; lock("move", true);
   $("ms").textContent = "Fiyatlar kontrol ediliyor...";
@@ -837,8 +872,9 @@ try { ["defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "ori
 load();
 fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
+btcCiz();
 renderMove();
-if (watch.length) moveCheck();
+if (watch.length) moveCheck(); else btcBak();
 document.addEventListener("change", function(e) {
   fixLimits(); save();
   /* eşik değişince kartlar hemen yenilenir; kısa bekleme, kutudan doğrudan ✕'e basılınca basışın kaybolmaması için */
