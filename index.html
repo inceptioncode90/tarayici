@@ -5,76 +5,57 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bybit Vadeli Tarayıcı</title>
 <style>
+:root{color-scheme:dark;--bg:#0d1420;--yuzey:#151f30;--cizgi:#24324a;--yazi:#eef2f7;--soluk:#93a3b8;--yesil:#2a8;--artis:#3c8;--dusus:#f07070}
 *{box-sizing:border-box}
-body{font:14px/1.35 system-ui,sans-serif;background:#0d1420;color:#eee;margin:0 auto;padding:8px 8px 84px;max-width:560px}
-h1{font-size:16px;margin:2px 2px 6px}
-h2{font-size:13px;margin:10px 2px 0;color:#eee}
-input,button{width:100%;height:38px;padding:4px 8px;font-size:16px;border-radius:7px;border:1px solid #345;margin-top:2px;background:#1b2638;color:#eee}
-input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#2a8}
-label{display:block;font-size:12px;color:#9ab}
-.card{position:relative;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-top:4px}
-.card.off{opacity:.5}
-.on{position:absolute;right:10px;top:10px;z-index:1}
-summary{list-style:none;display:flex;gap:6px;align-items:center;height:40px;padding:0 40px 0 10px;cursor:pointer}
-summary::-webkit-details-marker{display:none}
-summary b{white-space:nowrap}
-.hint{flex:1;min-width:0;font-size:12px;color:#789;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.body{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}
-.body3{grid-template-columns:1fr 1fr 1fr}
-.check3{display:flex;align-items:center;gap:5px;height:26px;font-size:13px;color:#cfd8e3}
-.check3 input{width:18px;height:18px;margin:0;accent-color:#2a8}
-.bar{position:fixed;left:0;right:0;bottom:0;background:#0d1420;border-top:1px solid #2a3a55;padding:8px}
-.bar .btns{display:flex;gap:4px;max-width:544px;margin:0 auto}
-#go,#mgo{background:#2a8;color:#fff;border:0}
-#go:disabled,#mgo:disabled{opacity:.6}
-#s,#ms{margin:8px 2px;color:#9ab;font-size:12px;white-space:pre-line}
-.r{background:#151f30;border:1px solid #2a3a55;border-radius:9px;padding:8px;margin-top:8px}
-.line{display:flex;justify-content:space-between;gap:8px}
-.line b{font-size:15px;margin-right:auto;align-self:center;min-width:0;overflow-wrap:anywhere}
-.line span{align-self:center;white-space:nowrap}
-.line button{width:auto;height:30px;margin:0;font-size:13px;flex:none}
-.sm{font-size:11px;color:#789;overflow-wrap:anywhere}
-.up{color:#3c8}
-.down{color:#e66}
-.set{display:block;background:#151f30;border:1px solid #2a3a55;border-radius:9px;margin-bottom:6px;padding:8px}
-.set > summary{height:auto;padding:0;font-size:14px;font-weight:600;color:#9ab}
-.set[open] > summary{margin-bottom:4px}
-.bar .btns button{flex:1 1 0;min-width:0;width:auto;margin:0;height:48px;padding:2px 1px;font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.bar .btns button i{font-style:normal;font-size:17px;line-height:1.1}
-#b_set,#b_tools{color:#cfd8e3}
-#b_set.sel,#b_tools.sel{background:#22304a;border-color:#2a8;color:#fff}
-.set.panel > summary{display:none}
-.set.panel:not([open]){display:none}
-.kvs{margin-top:6px}
-.kv{display:grid;grid-template-columns:78px 1fr;column-gap:8px;padding:5px 0;font-size:13px}
-.kv + .kv{border-top:1px solid #1f2c42}
-.kv > .k{color:#7f8ea3;font-size:12px;line-height:1.55}
-.kv > .v{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-width:0}
+body{font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--yazi);margin:0 auto;padding:16px 16px 100px;max-width:560px}
+h1{font-size:20px;line-height:1.2;margin:0 0 8px}
+input,button{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--artis);outline-offset:2px}
+#settings{background:var(--yuzey);border-radius:12px;padding:4px 14px;margin-bottom:12px}
+.f{display:grid;grid-template-columns:1fr auto 84px 28px;gap:10px;align-items:center;min-height:56px}
+.f + .f{border-top:1px solid var(--cizgi)}
+.f label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
+.f input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--yesil)}
+.f input[type=number]{width:100%;height:40px;padding:0 10px;font-size:16px;text-align:right;border:1px solid var(--cizgi);border-radius:8px;background:var(--bg);appearance:textfield;-moz-appearance:textfield}
+.f input::-webkit-inner-spin-button{display:none}
+.f span{color:var(--soluk);font-size:13px}
+.f:has(input[type=checkbox]:not(:checked)) > :not(label){opacity:.4}
+#s,#ms{color:var(--soluk);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+#mo{margin-top:12px}
+.r{padding:10px 0 12px;border-top:1px solid var(--cizgi)}
+.line{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.line b{font-size:17px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.line b small{font-size:12px;font-weight:400;color:var(--soluk);margin-left:3px}
+.line span{white-space:nowrap}
+.line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
+.ilgi{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
+.ilgi b{font-size:15px;color:var(--yazi)}
+.ilgi.yok b{color:var(--soluk);font-weight:400}
+.up{color:var(--artis)}
+.down{color:var(--dusus)}
+.bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--cizgi);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr;gap:8px;max-width:528px;margin:0 auto}
+.btns button{height:48px;padding:0 4px;border:0;border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600;white-space:nowrap}
+.btns button:disabled{opacity:.5}
+#b_set.sel{box-shadow:inset 0 0 0 2px var(--yesil)}
+#go{background:#1c7f64;color:#fff}
 </style>
 </head>
 <body>
 <h1>Vadeli Tarayıcı</h1>
-<details class="set panel" id="settings"><summary>⚙ Ayarlar</summary>
-<div class="card"><details><summary><b>Ön eleme</b><span class="hint" id="h_pre"></span></summary><div class="body body3">
-<div><label class="check3"><input type="checkbox" id="on_vol" checked> Hacim</label><input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"><div class="sm">min. M$</div></div>
-<div><label class="check3"><input type="checkbox" id="on_sp" checked> Spread</label><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><div class="sm">max. %</div></div>
-<div><label class="check3"><input type="checkbox" id="on_oi" checked> AP</label><input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"><div class="sm">min. M$</div></div>
-</div></details></div>
-<h2>Arama</h2>
-<div class="card"><input type="checkbox" class="on" id="on_il" aria-label="İlgi" checked>
-<details><summary><b>İlgi</b><span class="hint" id="h_il"></span></summary><div class="body">
-<label>Min. kat (x)<input id="ilMult" data-min="1" type="number" inputmode="decimal" value="4" step="0.5"></label>
-</div></details></div>
-</details>
-<details class="set panel" id="mtools"><summary>🗑 Sil</summary>
-<div class="body" style="padding:0">
-<button id="mclear" type="button">🗑 Listeyi sil</button>
-</div></details>
+<div id="settings" hidden>
+<div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="4" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
+<div class="f"><label><input type="checkbox" id="on_vol" checked>Hacim</label><span>en az</span><input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"><span>M$</span></div>
+<div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
+<div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
+</div>
 <div id="s"></div>
 <div id="ms"></div>
 <div id="mo"></div>
 
-<div class="bar"><div class="btns"><button id="b_set" type="button"><i>⚙</i>Ayarlar</button><button id="b_tools" type="button"><i>🗑</i>Sil</button><button id="go" type="button"><i>🔍</i>Filtrele</button><button id="mgo" type="button"><i>⟳</i>Kontrol</button></div></div>
+<div class="bar"><div class="btns"><button id="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="mclear" type="button">Sil</button><button id="mgo" type="button">Kontrol</button><button id="go" type="button">Filtrele</button></div></div>
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -231,20 +212,6 @@ function spread(x) {
 var SETTINGS_KEY = "ayar_v9";
 var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "sp", "oi", "ilMult"];
 
-function hints() {
-  var h = {
-    pre: [$("on_vol").checked ? "≥" + $("min").value + "M" : "", $("on_sp").checked ? "≤%" + $("sp").value : "", $("on_oi").checked ? "AP ≥" + $("oi").value + "M" : ""].filter(Boolean).join(" · ") || "kapalı",
-    il: "1 saat · " + $("ilMult").value + "x+"
-  };
-  Object.keys(h).forEach(function(k) { $("h_" + k).textContent = h[k]; });
-}
-function paint() {
-  hints();
-  document.querySelectorAll(".card").forEach(function(c) {
-    var on = c.querySelector(".on");
-    if (on) c.classList.toggle("off", !on.checked);
-  });
-}
 function save() {
   var v = {};
   fields.forEach(function(f) { var e = $(f); v[f] = e.type === "checkbox" ? e.checked : e.value; });
@@ -346,7 +313,7 @@ $("go").addEventListener("click", function() {
   }).then(function(list) {
     if (noData) log.push(noData + " coinde yeterli mum yok");
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
-    $("s").textContent = log.join(" → ") + "\n🕒 " + now();
+    $("s").textContent = log.join(" → ") + "\nTarama: " + now();
     /* İlgi açık taramada listede duran, son STAY_H saatte İlgi'si yükselmemiş coinler çıkar.
        Verisi alınamayanlar kalır. */
     if (ids.indexOf("il") >= 0) {
@@ -408,11 +375,13 @@ function removeWatch(symbol) {
 /* kart başı: sembol, fiyat, 24s %, ✕ */
 function cardTop(symbol, onDel) {
   var x = tickers[symbol], top = el("div", "line");
-  top.appendChild(el("b", "", symbol));
+  var ad = el("b", "", symbol.replace(/USDT$/, ""));
+  ad.appendChild(el("small", "", "USDT"));
+  top.appendChild(ad);
   if (x) {
     var p = Number(x.price24hPcnt) * 100;
     top.appendChild(el("span", "", x.lastPrice));
-    top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + p.toFixed(2) + "%"));
+    top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + (p > 0 ? "+" : "") + p.toFixed(2) + "%"));
   }
   var del = el("button", "", "✕");
   del.type = "button";
@@ -422,21 +391,6 @@ function cardTop(symbol, onDel) {
   return top;
 }
 
-/* iki sütunlu bölüm: solda ad, sağda bilgiler (boş olanlar atlanır; hepsi boşsa null) */
-function sec(label) {
-  var v = el("div", "v"), n = 0;
-  Array.prototype.slice.call(arguments, 1).forEach(function(x) { if (x) { v.appendChild(x); n++; } });
-  if (!n) return null;
-  var d = el("div", "kv");
-  d.appendChild(el("div", "k", label));
-  d.appendChild(v);
-  return d;
-}
-function kvs() {
-  var b = el("div", "kvs");
-  Array.prototype.forEach.call(arguments, function(x) { if (x) b.appendChild(x); });
-  return b;
-}
 /* sıralamada kullanılan İlgi: son 60 dakika, kartta yazdığı hassasiyetle; değeri olmayan alta */
 function ilgiKey(symbol) {
   var i = interestBy[symbol];
@@ -455,25 +409,30 @@ function hotIdx(symbol) {
 }
 function hotOf(symbol) { var k = hotIdx(symbol); return k < 0 ? null : interestBy[symbol].pts[k]; }
 function ilMult() { return Math.max(1, num("ilMult", 4)); }
-/* İlgi satırı: yön yazılmaz (testte İlgi yön bilgisi vermedi) */
+/* İlgi satırı: yön yazılmaz (testte İlgi yön bilgisi vermedi). Geçerli İlgi beyaz, eşiğin altındaki soluk. */
 function ilgiLine(symbol) {
   var i = interestBy[symbol], h = hotOf(symbol);
   if (!i || i.ratio === null) return null;
-  if (!h) return el("span", "sm", "– yok · son 1 saat " + katText(i.ratio) + "x < " + ilMult() + "x");
-  if (h === i.pts[0]) return el("span", "", "⏳ " + katText(h.ratio) + "x · son 1 saat");
-  return el("span", "", "⏳ " + katText(h.ratio) + "x · " + hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 1 saat " + katText(i.ratio) + "x");
+  var d = el("div", h ? "ilgi" : "ilgi yok");
+  d.appendChild(el("b", "", "İlgi " + katText((h || i).ratio) + "x"));
+  d.appendChild(el("span", "", !h ? "son 1 saat · eşiğin altında"
+    : h === i.pts[0] ? "son 1 saat"
+    : hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 1 saat " + katText(i.ratio) + "x"));
+  return d;
 }
 /* Kontrol kartı: İlgi. Bilgi, karar yok. */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
     $("ms").textContent = "";
+    $("mo").appendChild(el("p", "bos", "Liste boş. Coin aramak için Filtrele'ye bas."));
     return;
   }
   sortList(watch).forEach(function(symbol) {
     var d = el("div", "r");
     d.appendChild(cardTop(symbol, function() { removeWatch(symbol); renderMove(); }));
-    d.appendChild(kvs(sec("İlgi", ilgiLine(symbol))));
+    var satir = ilgiLine(symbol);
+    if (satir) d.appendChild(satir);
     $("mo").appendChild(d);
   });
 }
@@ -606,14 +565,14 @@ function fixLimits() {
   });
 }
 
-/* Alt çubuktaki Ayarlar ve Sil düğmeleri panelleri sayfanın başında açar/kapatır; biri açılınca diğerleri kapanır */
-var PANELS = { settings: "b_set", mtools: "b_tools" };
-function togglePanel(id) {
-  var open = !$(id).open;
-  Object.keys(PANELS).forEach(function(k) { $(k).open = k === id && open; $(PANELS[k]).classList.toggle("sel", $(k).open); });
+/* Alt çubuktaki Ayarlar düğmesi ayarları sayfanın başında açar/kapatır */
+$("b_set").addEventListener("click", function() {
+  var open = $("settings").hidden;
+  $("settings").hidden = !open;
+  $("b_set").classList.toggle("sel", open);
+  $("b_set").setAttribute("aria-expanded", String(open));
   if (open) window.scrollTo(0, 0);
-}
-Object.keys(PANELS).forEach(function(k) { $(PANELS[k]).addEventListener("click", function() { togglePanel(k); }); });
+});
 
 /* ---- Android uygulaması köprüsü ----
    Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Sayfada orijin olmadığı için bildirilecek bir şey yoktur (yeni hep boş). */
@@ -641,11 +600,10 @@ window.tarayiciKopru = {
 try { ["defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_dusen_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
 load();
 fixLimits();
-paint();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
 renderMove();
 if (watch.length) moveCheck();
-document.addEventListener("change", function() { fixLimits(); paint(); save(); });
+document.addEventListener("change", function() { fixLimits(); save(); });
 </script>
 </body>
 </html>
