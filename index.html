@@ -503,7 +503,8 @@ function fiyatLine(symbol, ad, fiyat, t) {
   return d;
 }
 /* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Barajı ya da orijini olmayan coinde çıkmaz.
-   Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3. Verisi gelmeyen şart "–". */
+   Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
+   İlgi artıyor: şu anki İlgi hem Min. kat'ın altında değil hem 15 dakika öncekinden büyük. Verisi gelmeyen şart "–". */
 var MAKAS = 5.3;
 function sartlar(symbol) {
   var o = originBy[symbol], b = barajBy[symbol], x = tickers[symbol], i = interestBy[symbol];
@@ -513,7 +514,7 @@ function sartlar(symbol) {
   return [["Makas " + (m < 0 ? "-" : "") + "%" + Math.abs(m).toFixed(1), m <= MAKAS],
    ["Taze", srvNow() - o.t <= GUN],
    ["Üstünde", x ? Number(x.lastPrice) > o.avg : null],
-   ["İlgi artıyor", e ? a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]];
+   ["İlgi artıyor", e ? a.ratio >= ilMult() && a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]];
 }
 function tikSay(symbol) { return (sartlar(symbol) || []).filter(function(s) { return s[1]; }).length; }
 function sartLine(symbol) {
