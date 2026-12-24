@@ -307,8 +307,10 @@ function sortList(list) {
 }
 
 $("go").addEventListener("click", function() {
+  var oto = otoTara;
   save();
   if (busy.move) return;
+  sonTara = Date.now();
   failed = 0; failList = []; failBy = {}; noData = 0;
   /* tarama sürerken ayar ve silme kilitli: yarıda değişen tik sonucu bozmasın */
   lock("scan", true);
@@ -341,9 +343,13 @@ $("go").addEventListener("click", function() {
       if (dropped) $("s").textContent += " · " + dropped + " ilgisiz coin çıkarıldı";
     }
     /* bulunan coinler listeye kendiliğinden girer. İlgi kapalıysa ön elemeden geçen tüm coinler girer. */
-    var added = 0, all = ids.indexOf("il") < 0;
+    var added = 0, all = ids.indexOf("il") < 0, giris = srvNow(), elle = restore(ELLE_KEY, {});
     list.forEach(function(x) {
-      if (watch.indexOf(x.symbol) < 0) { watch.push(x.symbol); added++; }
+      if (watch.indexOf(x.symbol) < 0) {
+        if (oto && elle[x.symbol] > srvNow() - STAY_H * HOUR) return; /* elle silineni kendiliğinden tarama geri getirmez */
+        watch.push(x.symbol); added++;
+        if (x.il) stayBy[x.symbol] = { g: giris };
+      }
       else if (all) return;
       setStay(x.symbol, (x.il ? x.il.t : srvNow()) + STAY_H * HOUR);
     });
@@ -367,7 +373,7 @@ var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
 var tickers = {}, busy = { move: false };
 if (!Array.isArray(watch)) watch = [];
-/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati }.
+/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati, g: İlgi ile listeye girdiği tarama (bildirim için) }.
    Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
@@ -376,7 +382,16 @@ if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
-function setStay(symbol, t) { stayBy[symbol] = { t: t }; }
+function setStay(symbol, t) { var g = stayBy[symbol] && stayBy[symbol].g; stayBy[symbol] = g ? { t: t, g: g } : { t: t }; }
+/* Elle silinen coinler: { coin: silinme anı }. Kendiliğinden tarama STAY_H saat geri eklemez; Filtrele'ye elle basılınca yine girer. */
+var ELLE_KEY = "silinen_v1";
+function elleSil(list) {
+  var e = restore(ELLE_KEY, {}), n = {};
+  Object.keys(e).forEach(function(s) { if (e[s] > srvNow() - STAY_H * HOUR) n[s] = e[s]; });
+  list.forEach(function(s) { n[s] = srvNow(); });
+  store(ELLE_KEY, n);
+  list.forEach(removeWatch);
+}
 
 /* Coini listeden çıkarır; süre kaydı da silinir. */
 function removeWatch(symbol) {
@@ -445,7 +460,7 @@ function renderMove() {
   }
   sortList(watch).forEach(function(symbol) {
     var d = el("div", "r");
-    d.appendChild(cardTop(symbol, function() { removeWatch(symbol); renderMove(); }));
+    d.appendChild(cardTop(symbol, function() { elleSil([symbol]); renderMove(); }));
     var satir = ilgiLine(symbol);
     if (satir) d.appendChild(satir);
     $("mo").appendChild(d);
@@ -578,7 +593,7 @@ function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on;
 $("mclear").addEventListener("click", function() {
   if (busy.move || !watch.length) return;
   if (!confirm("Kontrol listesindeki " + watch.length + " coin silinsin mi?")) return;
-  watch.slice().forEach(function(s) { removeWatch(s); });
+  elleSil(watch.slice());
   renderMove();
 });
 
@@ -603,8 +618,19 @@ $("b_set").addEventListener("click", function() {
   if (open) window.scrollTo(0, 0);
 });
 
+/* ---- Kendiliğinden tarama ----
+   Sayfa ekrandayken OTO_DK dakikada bir Filtrele çalışır. Ayarlar açıkken beklenir: tarama kutuları kilitler. */
+var OTO_DK = 3, otoTara = false, sonTara = 0;
+function otoFiltrele() { otoTara = true; $("go").click(); otoTara = false; }
+function otoBak() {
+  if (document.hidden || staleTab || !$("settings").hidden || $("go").disabled || busy.move || Date.now() - sonTara < OTO_DK * 60000) return;
+  otoFiltrele();
+}
+setInterval(otoBak, 10000);
+
 /* ---- Android uygulaması köprüsü ----
-   Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Sayfada orijin olmadığı için bildirilecek bir şey yoktur (yeni hep boş). */
+   Uygulama kendi köprüsünü ancak sayfada yoksa kurar; buradaki geçerlidir. Uygulama yaklaşık 15 dakikada bir Filtrele'yi çalıştırıp durum()'u okur.
+   Son 1 saatte İlgi ile listeye giren coinler bildirilir; aynı taramada girenler tek bildirimdir (id aynı kaldığı için uygulama tekrar bildirmez). */
 window.tarayiciKopru = {
   kur: function() {
     /* ilk kurulum: İlgi 3x ile başlar */
@@ -613,7 +639,7 @@ window.tarayiciKopru = {
   mesgul: function() { return $("go").disabled || busy.move; },
   basla: function() {
     if (this.mesgul()) return "bekle";
-    $("go").click();
+    otoFiltrele();
     return "oldu";
   },
   durum: function() {
@@ -621,7 +647,19 @@ window.tarayiciKopru = {
     var s = $("s").textContent, ms = $("ms").textContent;
     if (/^Veri alınamadı/.test(s)) return JSON.stringify({ hata: s });
     if (/^(Veri alınamadı|Kontrol başarısız|HATA)/.test(ms)) return JSON.stringify({ hata: ms });
-    return JSON.stringify({ coin: watch.length, yeni: [] });
+    var by = {};
+    sortList(watch).forEach(function(c) { var g = stayBy[c] && stayBy[c].g; if (g > srvNow() - HOUR) (by[g] = by[g] || []).push(c); });
+    return JSON.stringify({ coin: watch.length, yeni: Object.keys(by).map(function(g) {
+      function ad(c) { return c.replace(/USDT$/, "") + " " + katText(Math.max(0, ilgiKey(c))) + "x"; }
+      return {
+        id: "ilgi|" + g,
+        baslik: by[g].length === 1 ? "İlgi: " + ad(by[g][0]) : by[g].length + " yeni coin",
+        yazi: by[g].map(function(c) {
+          var x = tickers[c], y = x ? Number(x.price24hPcnt) * 100 : 0;
+          return ad(c) + (x ? " · " + x.lastPrice + " · 24s " + (y > 0 ? "+" : "") + y.toFixed(2) + "%" : "");
+        }).join("\n")
+      };
+    }) });
   }
 };
 
