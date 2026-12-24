@@ -569,10 +569,11 @@ function loadTickers() {
 var interestBy = {}, normBy = {}, rollBy = {}, Q = 900000, BAR = 180000, BARS = 5, NORM_N = 7 * 96;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
 function hourNow() { return Math.floor(srvNow() / HOUR) * HOUR; }
+/* İstek 8 günlüktür: ortanca son 7 günden, kalan 1 gün orijin aramasının başındaki mumların kıyası için. */
 function loadNorm(symbol) {
   var h = hourNow(), old = normBy[symbol];
   if (old && old.h === h) return Promise.resolve(old);
-  return get(klinePath(symbol, "15", NORM_N + 1)).then(function(r) {
+  return get(klinePath(symbol, "15", NORM_N + GUN / Q + 1)).then(function(r) {
     var c = closedOf(r.list || [], Q), w = c.slice(0, NORM_N).map(function(x) { return Number(x[6]); });
     /* en az 1 günlük mum yoksa normal hesaplanmaz */
     var rec = { h: h, med: w.length < 96 ? 0 : median(w), k: c };
@@ -615,21 +616,10 @@ function mumlar15(k, uc) {
 }
 /* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan ilk yeşil 15 dk mumu.
    Sakin saatlerin küçük mumu sayılmasın diye mumun cirosu İlgi'yle aynı ölçüyü de geçer: 7 günlük ortanca × Min. kat (enAz).
-   Bakış son kapanmış haftanın açılışından başlar (Bybit haftası pazartesi 00:00 UTC), yani 7-14 gün.
+   Bakış her zaman son 7 gündür: haftanın gününe göre değişmez.
    Hacim süzgeci açıksa coinin ölü günlerine bakılmaz: 24 saatlik cironun Hacim sınırını ilk geçtiği mumdan 24 saat geriye gidilir, arama oradan başlar.
-   Coin haftanın başında zaten sınırın üstündeyse arama haftanın başından başlar. */
-var GUN = 24 * HOUR, ORIJIN_N = 20, eskiBy = {};
-function haftaBasi() { return Math.floor((srvNow() - 4 * GUN) / (7 * GUN)) * 7 * GUN + 4 * GUN - 7 * GUN; }
-/* 7 günden eski mumlar: yalnızca listedeki, orijini olmayan coin için, haftada bir istek (en çok 1000 mum; kalanı eldeki 7 günde var) */
-function loadEski(symbol, bas) {
-  var e = eskiBy[symbol], ilk = bas - GUN; /* 24 saatlik ciro ve önceki 20 mum için bir gün öncesinden */
-  if (e && e.bas === bas) return Promise.resolve(e.k);
-  return get(klinePath(symbol, "15", 1000) + "&start=" + ilk + "&end=" + (ilk + 999 * Q)).then(function(r) {
-    var k = mumlar15(closedOf(r.list || [], Q), []);
-    eskiBy[symbol] = { bas: bas, k: k };
-    return k;
-  });
-}
+   Coin 7 gün önce zaten sınırın üstündeyse arama 7 gün öncesinden başlar. */
+var GUN = 24 * HOUR, ORIJIN_N = 20;
 function aramaBasi(k, bas, hacim) {
   if (!(hacim > 0) || !k.length) return bas;
   for (var i = 0, p = 0, top = 0; i < k.length; i++) {
@@ -648,17 +638,14 @@ function orijinBul(k, bas, enAz) {
   }
   return null;
 }
-/* Eski mumlar gelmezse orijin yazılmaz (yanlış mum seçilmesin), sonraki kontrolde yeniden denenir. */
 function orijinleriBul() {
-  var bas = haftaBasi();
-  return pool(watch.filter(function(s) { return !originBy[s] && rollBy[s] && hotOf(s); }), PAR, function(s) {
-    return loadEski(s, bas).then(function(eski) {
-      var yeni = rollBy[s].k, son = eski.length ? eski[eski.length - 1].t : 0;
-      var k = eski.concat(yeni.filter(function(x) { return x.t > son; }));
-      var o = orijinBul(k, aramaBasi(k, bas, $("on_vol").checked ? num("min", 10) * 1e6 : 0), ilMult() * rollBy[s].med);
-      if (o && watch.indexOf(s) >= 0) originBy[s] = o;
-    }).catch(function() {});
-  }).then(function() { store(ORIGIN_KEY, originBy); });
+  var bas = srvNow() - 7 * GUN, hacim = $("on_vol").checked ? num("min", 10) * 1e6 : 0;
+  watch.forEach(function(s) {
+    if (originBy[s] || !rollBy[s] || !hotOf(s)) return;
+    var k = rollBy[s].k, o = orijinBul(k, aramaBasi(k, bas, hacim), ilMult() * rollBy[s].med);
+    if (o) originBy[s] = o;
+  });
+  store(ORIGIN_KEY, originBy);
 }
 /* Sonuç: İlgi verisi alınamayan coinler. */
 function loadInterest(list) {
@@ -690,8 +677,7 @@ function moveCheck() {
     return loadInterest(watch);
   }).then(dropDelisted).then(function(failed) {
     pruneStale();
-    return orijinleriBul().then(function() { return failed; });
-  }).then(function(failed) {
+    orijinleriBul();
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && watch.length && failed.length >= watch.length;
