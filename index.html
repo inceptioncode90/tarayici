@@ -348,12 +348,12 @@ $("go").addEventListener("click", function() {
       if (watch.indexOf(x.symbol) < 0) {
         if (oto && elle[x.symbol] > srvNow() - STAY_H * HOUR) return; /* elle silineni kendiliğinden tarama geri getirmez */
         watch.push(x.symbol); added++;
-        if (x.il) stayBy[x.symbol] = { g: giris, r: x.il.ratio, b: x.il.ratio };
+        if (x.il) stayBy[x.symbol] = { g: giris, r: x.il.ratio };
       }
       else if (all) return;
       else {
         var tur = tekrarTuru(x.symbol, x.il);
-        if (tur !== null) stayBy[x.symbol] = { g: giris, r: x.il.ratio, b: tur === 2 ? ilkIlgi(x.symbol) : x.il.ratio, y: tur };
+        if (tur !== null) stayBy[x.symbol] = { g: giris, r: x.il.ratio, y: tur };
       }
       setStay(x.symbol, (x.il ? x.il.t : srvNow()) + STAY_H * HOUR);
     });
@@ -377,7 +377,7 @@ var WATCH_KEY = "takip_v1";
 var watch = restore(WATCH_KEY, []);
 var tickers = {}, busy = { move: false };
 if (!Array.isArray(watch)) watch = [];
-/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati, g: son bildirildiği tarama, r: o andaki İlgi, y: 1 yeniden yükseldi, 2 aynı hareket büyüyor, b: hareketin ilk bildirilen İlgi'si }. g, r, y yalnızca bildirim, b yalnızca karttaki artış içindir.
+/* Listede kalma süresi: stayBy[coin] = { t: çıkış saati, g: son bildirildiği tarama, r: o andaki İlgi, y: 1 yeniden yükseldi, 2 aynı hareket büyüyor }. g, r, y yalnızca bildirim içindir.
    Kayan İlgi Min. kat'ı son geçtiği andan sonra STAY_H saat; geçmeye devam ettikçe uzar.
    İlgi'siz girende eklenişten STAY_H saat. */
 var STAY_KEY = "liste_sure_v1", STAY_H = 4, HOUR = 3600000;
@@ -386,7 +386,6 @@ if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
-function ilkIlgi(symbol) { var o = stayBy[symbol] || {}; return o.b || o.r || 0; }
 function setStay(symbol, t) { var o = stayBy[symbol] || {}; o.t = t; stayBy[symbol] = o; }
 /* Listedeki coin yine bildirilsin mi: 1 = en az SESSIZ dakika eşiğin altında kalıp yeniden yükseldi, 2 = aynı hareket büyüyor (İlgi son bildirilenin KAT katı), 0 = ilk kez bildiriliyor, null = bildirilmez. */
 var SESSIZ = 30 * 60000, KAT = 3;
@@ -455,17 +454,18 @@ function hotIdx(symbol) {
 }
 function hotOf(symbol) { var k = hotIdx(symbol); return k < 0 ? null : interestBy[symbol].pts[k]; }
 function ilMult() { return Math.max(1, num("ilMult", 4)); }
-/* Artış: İlgi şu an sürüyorsa ve hareketin ilk bildirilen değerinden büyükse "3.0x → ", yoksa boş */
-function artis(symbol, i, h) {
-  var b = ilkIlgi(symbol);
-  return h && h === i.pts[0] && b > 0 && Number(katText(h.ratio)) > Number(katText(b)) ? katText(b) + "x → " : "";
+/* Değişim: İlgi şu an sürüyorsa 15 dakika önceki İlgi, "9.1x → " (iki 15 dakika çakışmaz); aynıysa ya da o an bilinmiyorsa boş */
+function onceki(i, h) {
+  if (!h || h !== i.pts[0]) return "";
+  var e = i.pts.filter(function(p) { return p.t <= h.t - Q; })[0];
+  return e && katText(e.ratio) !== katText(h.ratio) ? katText(e.ratio) + "x → " : "";
 }
 /* İlgi satırı: fiyat yönü yazılmaz (testte İlgi yön bilgisi vermedi). Geçerli İlgi beyaz, eşiğin altındaki soluk. */
 function ilgiLine(symbol) {
   var i = interestBy[symbol], h = hotOf(symbol);
   if (!i || i.ratio === null) return null;
   var d = el("div", h ? "ilgi" : "ilgi yok");
-  d.appendChild(el("b", "", "İlgi " + artis(symbol, i, h) + katText((h || i).ratio) + "x"));
+  d.appendChild(el("b", "", "İlgi " + onceki(i, h) + katText((h || i).ratio) + "x"));
   d.appendChild(el("span", "", !h ? "son 15 dk · eşiğin altında"
     : h === i.pts[0] ? "son 15 dk"
     : hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 15 dk " + katText(i.ratio) + "x"));
