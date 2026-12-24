@@ -303,10 +303,12 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
-/* ---- Sıralama ---- İlgisi süren (⏳) coinler üstte; iki grup da kartta yazan İlgi'ye göre büyükten küçüğe, eşitse listeye giriş sırası. */
+/* ---- Sıralama ---- Dört şarttan ✓ sayısı çok olan üstte; eşitse İlgisi süren üstte, sonra kartta yazan İlgi büyükten küçüğe, sonra listeye giriş sırası. */
 function sortList(list) {
   function live(s) { return hotOf(s) ? 1 : 0; }
-  return list.slice().sort(function(a, b) { return live(b) - live(a) || watchCmp(a, b); });
+  var tik = {};
+  list.forEach(function(s) { tik[s] = tikSay(s); });
+  return list.slice().sort(function(a, b) { return tik[b] - tik[a] || live(b) - live(a) || watchCmp(a, b); });
 }
 
 $("go").addEventListener("click", function() {
@@ -500,19 +502,25 @@ function fiyatLine(symbol, ad, fiyat, t) {
   }
   return d;
 }
-/* Dört şart (kullanıcının seçimi), yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. Barajı ya da orijini olmayan coinde çıkmaz.
+/* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Barajı ya da orijini olmayan coinde çıkmaz.
    Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3. Verisi gelmeyen şart "–". */
 var MAKAS = 5.3;
-function sartLine(symbol) {
+function sartlar(symbol) {
   var o = originBy[symbol], b = barajBy[symbol], x = tickers[symbol], i = interestBy[symbol];
   if (!o || !b) return null;
   var m = Number(((b.p / o.avg - 1) * 100).toFixed(1)), a = i && i.pts && i.pts[0];
   var e = a && i.pts.filter(function(p) { return p.t <= a.t - Q; })[0];
-  var d = el("div", "orijin");
-  [["Makas " + (m < 0 ? "-" : "") + "%" + Math.abs(m).toFixed(1), m <= MAKAS],
+  return [["Makas " + (m < 0 ? "-" : "") + "%" + Math.abs(m).toFixed(1), m <= MAKAS],
    ["Taze", srvNow() - o.t <= GUN],
    ["Üstünde", x ? Number(x.lastPrice) > o.avg : null],
-   ["İlgi artıyor", e ? a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]].forEach(function(s, n) {
+   ["İlgi artıyor", e ? a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]];
+}
+function tikSay(symbol) { return (sartlar(symbol) || []).filter(function(s) { return s[1]; }).length; }
+function sartLine(symbol) {
+  var l = sartlar(symbol);
+  if (!l) return null;
+  var d = el("div", "orijin");
+  l.forEach(function(s, n) {
     if (n) d.appendChild(document.createTextNode(" · "));
     d.appendChild(el("span", s[1] ? "up" : s[1] === null ? "" : "down", s[1] ? "✓" : s[1] === null ? "–" : "✗"));
     d.appendChild(document.createTextNode("\u00a0" + s[0].replace(/ /g, "\u00a0")));
