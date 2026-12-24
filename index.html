@@ -34,6 +34,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .ilgi{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
 .ilgi b{font-size:15px;color:var(--yazi)}
 .ilgi.yok b{color:var(--soluk);font-weight:400}
+.orijin{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
@@ -93,7 +94,7 @@ function now() { return new Date(srvNow()).toLocaleTimeString("tr-TR"); }
 var staleTab = false, syncTimer = 0;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
-var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1"];
+var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1", "orijin_v4"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
@@ -107,6 +108,7 @@ function syncTab() {
   load(); fixLimits();
   watch = restore(WATCH_KEY, []); if (!Array.isArray(watch)) watch = [];
   stayBy = restore(STAY_KEY, {}); if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
+  originBy = restore(ORIGIN_KEY, {}); if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
   renderMove();
   if (watch.length) Promise.all([loadTickers().catch(function() {}), loadInterest(watch)]).then(renderMove);
 }
@@ -386,6 +388,10 @@ if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
+/* Orijin bir kez bulununca saklanır ve değişmez: originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet }. Coin listeden çıkınca silinir. */
+var ORIGIN_KEY = "orijin_v4", originBy = restore(ORIGIN_KEY, {});
+if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
+Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
 function setStay(symbol, t) { var o = stayBy[symbol] || {}; o.t = t; stayBy[symbol] = o; }
 /* Listedeki coin yine bildirilsin mi: 1 = en az SESSIZ dakika eşiğin altında kalıp yeniden yükseldi, 2 = aynı hareket büyüyor (İlgi son bildirilenin KAT katı), 0 = ilk kez bildiriliyor, null = bildirilmez. */
 var SESSIZ = 30 * 60000, KAT = 3;
@@ -414,6 +420,8 @@ function removeWatch(symbol) {
   if (i < 0) return;
   watch.splice(i, 1);
   delete stayBy[symbol];
+  delete originBy[symbol];
+  store(ORIGIN_KEY, originBy);
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
@@ -471,7 +479,25 @@ function ilgiLine(symbol) {
     : hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 15 dk " + katText(i.ratio) + "x"));
   return d;
 }
-/* Kontrol kartı: İlgi. Bilgi, karar yok. */
+/* bugünse sadece saat, değilse gün ve ay da yazılır */
+function gunSaat(t) {
+  var a = new Date(t);
+  return (a.toDateString() === new Date(srvNow()).toDateString() ? "" : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + hhmm(t);
+}
+/* Orijin satırı: ortalama fiyat · mumun açılış saati · o fiyattan beri değişim. Yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. */
+function orijinLine(symbol) {
+  var o = originBy[symbol], x = tickers[symbol];
+  if (!o) return null;
+  var hane = x ? (String(x.lastPrice).split(".")[1] || "").length : 0;
+  var d = el("div", "orijin", "Orijin " + (x ? o.avg.toFixed(hane) : Number(o.avg.toPrecision(5))) + " · " + gunSaat(o.t));
+  if (x) {
+    var p = (Number(x.lastPrice) / o.avg - 1) * 100;
+    d.appendChild(document.createTextNode(" · "));
+    d.appendChild(el("span", p >= 0 ? "up" : "down", (p >= 0 ? "+" : "-") + "%" + Math.abs(p).toFixed(1)));
+  }
+  return d;
+}
+/* Kontrol kartı: İlgi ve orijin. Bilgi, karar yok. */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
@@ -484,6 +510,8 @@ function renderMove() {
     d.appendChild(cardTop(symbol, function() { elleSil([symbol]); renderMove(); }));
     var satir = ilgiLine(symbol);
     if (satir) d.appendChild(satir);
+    var orijin = orijinLine(symbol);
+    if (orijin) d.appendChild(orijin);
     $("mo").appendChild(d);
   });
 }
@@ -510,7 +538,7 @@ function loadNorm(symbol) {
   return get(klinePath(symbol, "15", NORM_N + 1)).then(function(r) {
     var c = closedOf(r.list || [], Q), w = c.slice(0, NORM_N).map(function(x) { return Number(x[6]); });
     /* en az 1 günlük mum yoksa normal hesaplanmaz */
-    var rec = { h: h, med: w.length < 96 ? 0 : median(w) };
+    var rec = { h: h, med: w.length < 96 ? 0 : median(w), k: c };
     /* son mum henüz gelmediyse saklanmaz, sonraki kontrolde yeniden istenir */
     if (c.length && Number(c[0][0]) >= h - Q) normBy[symbol] = rec;
     return rec;
@@ -521,7 +549,7 @@ function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
   return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", STAY_H * HOUR / BAR + BARS + 1))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, rec = { at: now, pts: [] };
+    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
     function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
@@ -533,6 +561,55 @@ function loadRoll(symbol) {
     rollBy[symbol] = rec;
     return rec;
   });
+}
+/* Kapanmış 15 dk mumları, eskiden yeniye { t, o, c, ciro, adet }. Saatte bir çekilen listeye sonradan kapananlar 3 dk mumlarından eklenir (ek istek yok). */
+function mumlar15(k, uc) {
+  var out = k.map(function(x) { return { t: Number(x[0]), o: Number(x[1]), c: Number(x[4]), adet: Number(x[5]), ciro: Number(x[6]) }; }).reverse(), by = {};
+  if (!out.length) return out;
+  uc.forEach(function(x) { by[Number(x[0])] = x; });
+  for (var t = out[out.length - 1].t + Q; t + Q <= srvNow(); t += Q) {
+    var p = [];
+    for (var i = 0; i < BARS; i++) if (by[t + i * BAR]) p.push(by[t + i * BAR]);
+    if (p.length < BARS) break;
+    out.push({ t: t, o: Number(p[0][1]), c: Number(p[BARS - 1][4]),
+      adet: p.reduce(function(a, x) { return a + Number(x[5]); }, 0), ciro: p.reduce(function(a, x) { return a + Number(x[6]); }, 0) });
+  }
+  return out;
+}
+/* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan ilk yeşil 15 dk mumu.
+   Sakin saatlerin küçük mumu sayılmasın diye mumun cirosu İlgi'yle aynı ölçüyü de geçer: 7 günlük ortanca × Min. kat (enAz).
+   Bakış son kapanmış haftanın açılışından başlar (Bybit haftası pazartesi 00:00 UTC), yani 7-14 gün. */
+var GUN = 24 * HOUR, ORIJIN_N = 20, eskiBy = {};
+function haftaBasi() { return Math.floor((srvNow() - 4 * GUN) / (7 * GUN)) * 7 * GUN + 4 * GUN - 7 * GUN; }
+/* 7 günden eski mumlar: yalnızca listedeki, orijini olmayan coin için, haftada bir istek (en çok 1000 mum; kalanı eldeki 7 günde var) */
+function loadEski(symbol, bas) {
+  var e = eskiBy[symbol], ilk = bas - ORIJIN_N * Q;
+  if (e && e.bas === bas) return Promise.resolve(e.k);
+  return get(klinePath(symbol, "15", 1000) + "&start=" + ilk + "&end=" + (ilk + 999 * Q)).then(function(r) {
+    var k = mumlar15(closedOf(r.list || [], Q), []);
+    eskiBy[symbol] = { bas: bas, k: k };
+    return k;
+  });
+}
+function orijinBul(k, bas, enAz) {
+  for (var i = ORIJIN_N, j; i < k.length; i++) {
+    var x = k[i], govde = x.c - x.o;
+    if (x.t < bas || x.ciro < enAz || govde <= 0 || !(x.adet > 0)) continue;
+    for (j = i - ORIJIN_N; j < i; j++) if (Math.abs(k[j].c - k[j].o) >= govde || k[j].ciro >= x.ciro) break;
+    if (j === i) return { t: x.t, avg: x.ciro / x.adet };
+  }
+  return null;
+}
+/* Eski mumlar gelmezse orijin yazılmaz (yanlış mum seçilmesin), sonraki kontrolde yeniden denenir. */
+function orijinleriBul() {
+  var bas = haftaBasi();
+  return pool(watch.filter(function(s) { return !originBy[s] && rollBy[s] && hotOf(s); }), PAR, function(s) {
+    return loadEski(s, bas).then(function(eski) {
+      var yeni = rollBy[s].k, son = eski.length ? eski[eski.length - 1].t : 0;
+      var o = orijinBul(eski.concat(yeni.filter(function(x) { return x.t > son; })), bas, ilMult() * rollBy[s].med);
+      if (o && watch.indexOf(s) >= 0) originBy[s] = o;
+    }).catch(function() {});
+  }).then(function() { store(ORIGIN_KEY, originBy); });
 }
 /* Sonuç: İlgi verisi alınamayan coinler. */
 function loadInterest(list) {
@@ -564,6 +641,8 @@ function moveCheck() {
     return loadInterest(watch);
   }).then(dropDelisted).then(function(failed) {
     pruneStale();
+    return orijinleriBul().then(function() { return failed; });
+  }).then(function(failed) {
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && watch.length && failed.length >= watch.length;
