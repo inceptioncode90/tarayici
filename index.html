@@ -396,9 +396,10 @@ store(STAY_KEY, stayBy);
 var ORIGIN_KEY = "orijin_v4", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
-/* Baraj: coinin elemeden geçip listeye ilk girdiği andaki fiyat, barajBy[coin] = { t, p }. Listeden çıkınca silinmez: yeniden girince de ilk fiyat kalır. */
+/* Baraj: coinin elemeden geçip listeye girdiği andaki fiyat, barajBy[coin] = { t, p }. Coin listeden çıkınca orijinle birlikte silinir: Makas hep aynı dönemin iki fiyatını kıyaslar. */
 var BARAJ_KEY = "baraj_v1", barajBy = restore(BARAJ_KEY, {});
 if (!barajBy || typeof barajBy !== "object" || Array.isArray(barajBy)) barajBy = {};
+Object.keys(barajBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete barajBy[s]; });
 function setStay(symbol, t) { var o = stayBy[symbol] || {}; o.t = t; stayBy[symbol] = o; }
 /* Listedeki coin yine bildirilsin mi: 1 = en az SESSIZ dakika eşiğin altında kalıp yeniden yükseldi, 2 = aynı hareket büyüyor (İlgi son bildirilenin KAT katı), 0 = ilk kez bildiriliyor, null = bildirilmez. */
 var SESSIZ = 30 * 60000, KAT = 3;
@@ -411,7 +412,7 @@ function tekrarTuru(symbol, il) {
   if (pts.length && bas - pts[pts.length - 1].t < SESSIZ) bas = 0;
   return bas - o.g >= SESSIZ ? 1 : il.ratio >= KAT * o.r ? 2 : null;
 }
-/* Elle silinen coinler: { coin: silinme anı }. Kendiliğinden tarama STAY_H saat geri eklemez; Filtrele'ye elle basılınca yine girer. */
+/* ✕ ile silinen coinler: { coin: silinme anı }. Kendiliğinden tarama STAY_H saat geri eklemez; Filtrele'ye elle basılınca yine girer. */
 var ELLE_KEY = "silinen_v1";
 function elleSil(list) {
   var e = restore(ELLE_KEY, {}), n = {};
@@ -421,13 +422,15 @@ function elleSil(list) {
   list.forEach(removeWatch);
 }
 
-/* Coini listeden çıkarır; süre kaydı da silinir. */
+/* Coini listeden çıkarır; süre, orijin ve baraj kaydı da silinir. */
 function removeWatch(symbol) {
   var i = watch.indexOf(symbol);
   if (i < 0) return;
   watch.splice(i, 1);
   delete stayBy[symbol];
   delete originBy[symbol];
+  delete barajBy[symbol];
+  store(BARAJ_KEY, barajBy);
   store(ORIGIN_KEY, originBy);
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
@@ -735,11 +738,11 @@ function prunedText() {
 var LOCK = { move: ["go", "mgo", "mclear"], scan: ["go", "mgo", "mclear"].concat(fields) };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
-/* ---- Listeyi sil: o sayfanın listesini ve geçmişini boşaltır; diğer liste ve tarama ayarları değişmez. ---- */
+/* ---- Listeyi sil: listeyi, orijinleri ve barajları boşaltır; ayarlar değişmez. ✕'ten farkı: İlgi'si geçen coin sıradaki kendiliğinden taramada geri girer. ---- */
 $("mclear").addEventListener("click", function() {
   if (busy.move || !watch.length) return;
   if (!confirm("Kontrol listesindeki " + watch.length + " coin silinsin mi?")) return;
-  elleSil(watch.slice());
+  watch.slice().forEach(function(s) { removeWatch(s); });
   renderMove();
 });
 
