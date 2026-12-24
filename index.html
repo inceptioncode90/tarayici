@@ -500,7 +500,26 @@ function fiyatLine(symbol, ad, fiyat, t) {
   }
   return d;
 }
-/* Kontrol kartı: İlgi, orijin ve baraj. Bilgi, karar yok. */
+/* Dört şart (kullanıcının seçimi), yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. Barajı ya da orijini olmayan coinde çıkmaz.
+   Makas: barajın orijine uzaklığı; %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3. Verisi gelmeyen şart "–". */
+var MAKAS = 5.3;
+function sartLine(symbol) {
+  var o = originBy[symbol], b = barajBy[symbol], x = tickers[symbol], i = interestBy[symbol];
+  if (!o || !b) return null;
+  var m = Number(((b.p / o.avg - 1) * 100).toFixed(1)), a = i && i.pts && i.pts[0];
+  var e = a && i.pts.filter(function(p) { return p.t <= a.t - Q; })[0];
+  var d = el("div", "orijin");
+  [["Makas " + (m < 0 ? "-" : "") + "%" + Math.abs(m).toFixed(1), m <= MAKAS],
+   ["Taze", srvNow() - o.t <= GUN],
+   ["Üstünde", x ? Number(x.lastPrice) > o.avg : null],
+   ["İlgi artıyor", e ? a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]].forEach(function(s, n) {
+    if (n) d.appendChild(document.createTextNode(" · "));
+    d.appendChild(el("span", s[1] ? "up" : s[1] === null ? "" : "down", s[1] ? "✓" : s[1] === null ? "–" : "✗"));
+    d.appendChild(document.createTextNode("\u00a0" + s[0].replace(/ /g, "\u00a0")));
+  });
+  return d;
+}
+/* Kontrol kartı: İlgi, orijin, baraj ve dört şart. Bilgi, karar yok. */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
@@ -516,6 +535,8 @@ function renderMove() {
     var o = originBy[symbol], b = barajBy[symbol];
     if (o) d.appendChild(fiyatLine(symbol, "Orijin", o.avg, o.t));
     if (b) d.appendChild(fiyatLine(symbol, "Baraj", b.p, b.t));
+    var sart = sartLine(symbol);
+    if (sart) d.appendChild(sart);
     $("mo").appendChild(d);
   });
 }
