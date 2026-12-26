@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hacim Hızı</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1420;--yuzey:#151f30;--cizgi:#24324a;--yazi:#eef2f7;--soluk:#93a3b8;--yesil:#2a8;--artis:#3c8;--dusus:#f07070}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--yazi);margin:0 auto;padding:16px 16px 100px;max-width:560px}
+h1{font-size:20px;line-height:1.2;margin:0 0 8px}
+input,button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--artis);outline-offset:2px}
+#ayar{background:var(--yuzey);border-radius:12px;padding:4px 14px;margin-bottom:12px}
+.f{display:grid;grid-template-columns:1fr auto 92px 28px;gap:10px;align-items:center;min-height:56px}
+.f + .f{border-top:1px solid var(--cizgi)}
+.f label{font-weight:600}
+.f span{color:var(--soluk);font-size:13px}
+.f input,.f select{width:100%;height:40px;padding:0 10px;font-size:16px;text-align:right;border:1px solid var(--cizgi);border-radius:8px;background:var(--bg);appearance:textfield;-moz-appearance:textfield}
+.f select{appearance:auto}
+.f input::-webkit-inner-spin-button{display:none}
+#s{color:var(--soluk);font-size:13px;overflow-wrap:anywhere}
+#l{margin-top:12px}
+.r{padding:10px 0 12px;border-top:1px solid var(--cizgi);font-variant-numeric:tabular-nums}
+.ust{display:flex;align-items:center;gap:10px}
+.ust b{font-size:17px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.ust span{white-space:nowrap}
+.ust button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
+.hiz,.bul{font-size:13px;color:var(--soluk)}
+.hiz b{font-size:15px;color:var(--yazi)}
+.yok .hiz b{color:var(--soluk);font-weight:400}
+.up{color:var(--artis)}
+.down{color:var(--dusus)}
+.bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--cizgi);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.btns{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;max-width:528px;margin:0 auto}
+.btns button{height:48px;padding:0 4px;border:0;border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600}
+.btns button:disabled{opacity:.5}
+#b_ayar.sel{box-shadow:inset 0 0 0 2px var(--yesil)}
+#b_tara{background:#1c7f64;color:#fff}
+</style>
+</head>
+<body>
+<h1>Hacim Hızı</h1>
+<div id="ayar" hidden>
+<div class="f"><label for="mum">Mum</label><span></span><select id="mum"><option>3</option><option selected>5</option><option>15</option></select><span>dk</span></div>
+<div class="f"><label for="hiz">Hız</label><span>en az</span><input id="hiz" type="number" inputmode="decimal" step="any"><span>M$</span></div>
+<div class="f"><label for="kat">Hızlanma</label><span>en az</span><input id="kat" type="number" inputmode="decimal" step="any"><span>kat</span></div>
+<div class="f"><label for="sp">Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" step="any"><span>%</span></div>
+<div class="f"><label for="kal">Listede kalma</label><span></span><input id="kal" type="number" inputmode="numeric" step="any"><span>dk</span></div>
+</div>
+<div id="s" role="status"></div>
+<div id="l"></div>
+<div class="bar"><div class="btns"><button id="b_ayar" type="button" aria-expanded="false" aria-controls="ayar">Ayarlar</button><button id="b_sil" type="button">Sil</button><button id="b_tara" type="button">Tara</button></div></div>
+
+<script>
+/* Hacim hızı: Hız = bir mumun cirosu × günlük mum sayısı. Hızlanma = Hız ÷ 24 saatlik ciro.
+   İkisi de barajı geçen coin listeye girer. Yön bilgisi değildir. */
+var HOSTS = ["api.bybit.com", "api.bytick.com"], PAR = 8, DK = 60000, GUN = 86400000;
+var NOT_COIN = ["stock", "commodity", "forex", "etf", "xstocks", "mstocks"];
+var EXCLUDE = ["XAUTUSDT", "PAXGUSDT", "XAUUSDT", "XAGUSDT",
+  "USDCUSDT", "USDEUSDT", "FDUSDUSDT", "DAIUSDT", "TUSDUSDT", "PYUSDUSDT", "USD1USDT", "RLUSDUSDT", "USDDUSDT", "USDTBUSDT"];
+var $ = function(id) { return document.getElementById(id); };
+function oku(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v && typeof v === "object" ? v : d; } catch (e) { return d; } }
+function yaz(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+/* ---- Bybit ---- */
+var saatFarki = 0, iyi = HOSTS[0];
+function simdi() { return Date.now() + saatFarki; }
+async function iste(url) {
+  var c = new AbortController(), z = setTimeout(function() { c.abort(); }, 15000);
+  try {
+    var r = await fetch(url, { signal: c.signal });
+    if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { sinir: r.status === 429 });
+    var j = await r.json();
+    if (j.retCode !== 0) throw Object.assign(new Error(j.retMsg || "API hatası"), { sinir: j.retCode === 10006 });
+    if (Number(j.time) > 0) saatFarki = Number(j.time) - Date.now();
+    return j.result;
+  } catch (e) { throw e.name === "AbortError" ? new Error("zaman aşımı") : e; }
+  finally { clearTimeout(z); }
+}
+/* Önce son çalışan adres, olmazsa diğeri; istek sınırında bekleyip 3 kez daha dener */
+async function get(yol) {
+  for (var d = 0; ; d++) {
+    var son, sinir = false;
+    for (var h of [iyi].concat(HOSTS.filter(function(x) { return x !== iyi; }))) {
+      try { var r = await iste("https://" + h + yol); iyi = h; return r; } catch (e) { son = e; if (e.sinir) sinir = true; }
+    }
+    if (!sinir || d >= 3) throw son;
+    await new Promise(function(r) { setTimeout(r, 1000 * (d + 1)); });
+  }
+}
+/* Kripto coinler, saatte bir yenilenir: { sembol: listelenme anı } */
+var coinler = null, coinAn = 0;
+async function coinAl() {
+  if (coinler && Date.now() - coinAn < 60 * DK) return coinler;
+  var set = {}, im = "", gor = {};
+  do {
+    gor[im] = true;
+    var r = await get("/v5/market/instruments-info?category=linear&limit=1000" + (im ? "&cursor=" + encodeURIComponent(im) : ""));
+    (r.list || []).forEach(function(x) {
+      if (x.contractType === "LinearPerpetual" && x.status === "Trading" && /USDT$/.test(x.symbol) && NOT_COIN.indexOf(String(x.symbolType || "").toLowerCase()) < 0 && EXCLUDE.indexOf(x.symbol) < 0) set[x.symbol] = Number(x.launchTime) || 0;
+    });
+    im = r.nextPageCursor || "";
+  } while (im && !gor[im]);
+  coinler = set; coinAn = Date.now();
+  return set;
+}
+
+/* ---- Ayarlar ---- Hız barajı her mum için ayrı saklanır: başlangıçta üçü de yaklaşık aynı gerçek parayı (20.800 $) ister. */
+var AYAR = "hiz_ayar_v1", LISTE = "hiz_liste_v1", SILINEN = "hiz_silinen_v1";
+var VARS = { mum: 5, hiz: { 3: 10, 5: 6, 15: 2 }, kat: 3, sp: 0.1, kal: 60 };
+var a = ayarOku();
+function ayarOku() {
+  var v = oku(AYAR, {}), o = Object.assign({}, VARS, v);
+  o.hiz = Object.assign({}, VARS.hiz, v.hiz);
+  return o;
+}
+function kutular() {
+  $("mum").value = a.mum; $("hiz").value = a.hiz[a.mum];
+  ["kat", "sp", "kal"].forEach(function(k) { $(k).value = a[k]; });
+}
+$("ayar").addEventListener("change", function(e) {
+  var k = e.target.id, ham = e.target.value.replace(",", "."), v = Number(ham), vars = k === "hiz" ? VARS.hiz[a.mum] : VARS[k];
+  if (ham === "" || !isFinite(v) || v < 0 || (k === "kal" && v < 1)) v = vars; /* boş ya da geçersiz kutu başlangıç değerine döner */
+  if (k === "hiz") a.hiz[a.mum] = v; else a[k] = v;
+  yaz(AYAR, a); kutular(); ciz();
+  tara(false);
+});
+
+/* ---- Liste ---- liste[coin] = { t: bulunduğu an, p: o andaki fiyat, son: barajı son geçtiği an, fiyat, y24, hiz, kat: [eski, önceki, şimdi], an: verinin anı } */
+var liste = oku(LISTE, {});
+function sayi(v, n) { return v.toLocaleString("tr-TR", { minimumFractionDigits: n, maximumFractionDigits: n }); }
+function katYaz(v) { return sayi(v, v < 0.1 ? 2 : 1) + "x"; }
+function para(m) { return sayi(m, m < 10 ? 1 : 0) + "M$"; }
+function yuzde(v, n) { return (v < 0 ? "-%" : "+%") + sayi(Math.abs(v), n); }
+function saat(t) {
+  var d = new Date(t), g = d.toDateString() === new Date(simdi()).toDateString() ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ";
+  return g + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+}
+function el(tag, cls, yazi) { var e = document.createElement(tag); if (cls) e.className = cls; if (yazi !== undefined) e.textContent = yazi; return e; }
+function gecti(x) { return x.hiz >= a.hiz[a.mum] && x.kat[x.kat.length - 1] >= a.kat; }
+function ciz() {
+  var l = Object.keys(liste);
+  $("l").textContent = "";
+  if (!l.length) { $("l").appendChild(el("p", "bos", "Liste boş.")); return; }
+  l.sort(function(p, q) { return liste[q].kat[liste[q].kat.length - 1] - liste[p].kat[liste[p].kat.length - 1]; }).forEach(function(s) {
+    var x = liste[s], r = el("div", gecti(x) ? "r" : "r yok"), u = el("div", "ust"), h = el("div", "hiz"), b = el("div", "bul"), fark = (x.fiyat / x.p - 1) * 100;
+    u.appendChild(el("b", "", s.replace(/USDT$/, "")));
+    u.appendChild(el("span", "", x.fiyat));
+    u.appendChild(el("span", x.y24 < 0 ? "down" : "up", "24s " + yuzde(x.y24, 1)));
+    var sil = el("button", "", "✕");
+    sil.type = "button"; sil.setAttribute("aria-label", s + " listeden çıkar");
+    sil.onclick = function() { var e = oku(SILINEN, {}); e[s] = simdi(); yaz(SILINEN, e); delete liste[s]; yaz(LISTE, liste); ciz(); };
+    u.appendChild(sil);
+    h.appendChild(el("b", "", x.kat.map(katYaz).join(" → ")));
+    h.appendChild(document.createTextNode(" · Hız " + para(x.hiz) + " · " + x.mum + " dk"));
+    b.appendChild(document.createTextNode("Bulundu " + saat(x.t) + " · " + x.p + " · "));
+    b.appendChild(el("span", fark < 0 ? "down" : "up", yuzde(fark, 1)));
+    r.append(u, h, b);
+    $("l").appendChild(r);
+  });
+}
+
+/* ---- Tarama ---- */
+/* Son kapanmış mum ile açık mumdan cirosu büyük olan alınır: yarım mum hızı ancak eksik gösterir. */
+function olc(k, mum, ciro24) {
+  var ms = mum * DK, q = Math.floor(simdi() / ms) * ms, by = {};
+  k.forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
+  if (by[q - ms] === undefined || !(ciro24 > 0)) return null;
+  var bas = (by[q] || 0) > by[q - ms] ? q : q - ms, carp = 1440 / mum;
+  return { hiz: by[bas] * carp / 1e6, kat: [2, 1, 0].map(function(i) { return by[bas - i * ms]; }).filter(function(v) { return v !== undefined; }).map(function(v) { return v * carp / ciro24; }) };
+}
+var suruyor = false, yeniden = false, sonTara = 0;
+async function tara(elle) {
+  if (suruyor) { yeniden = true; return; }
+  suruyor = true; sonTara = Date.now(); $("b_tara").disabled = true;
+  var ay = JSON.parse(JSON.stringify(a)), hatali = 0, giren = 0, cikan = 0;
+  $("s").textContent = "Yükleniyor...";
+  try {
+    var v = await Promise.all([coinAl(), get("/v5/market/tickers?category=linear")]), t = {};
+    (v[1].list || []).forEach(function(x) { t[x.symbol] = x; });
+    if (!t.BTCUSDT) throw new Error("coin listesi eksik geldi");
+    /* 24 saati dolmamış yeni coinin 24 saatlik cirosu eksiktir, hızlanması şişer: alınmaz */
+    var aday = Object.keys(t).filter(function(s) {
+      if (liste[s]) return true;
+      var x = t[s], al = Number(x.bid1Price), sat = Number(x.ask1Price);
+      return v[0][s] !== undefined && simdi() - v[0][s] >= GUN && al > 0 && sat >= al && (sat - al) / ((sat + al) / 2) * 100 <= ay.sp + 1e-9;
+    });
+    var sonuc = {}, i = 0, biten = 0;
+    await Promise.all(Array.from({ length: PAR }, async function() {
+      while (i < aday.length) {
+        var s = aday[i++];
+        try {
+          var r = await get("/v5/market/kline?category=linear&interval=" + ay.mum + "&limit=5&symbol=" + encodeURIComponent(s));
+          var o = olc(r.list || [], ay.mum, Number(t[s].turnover24h));
+          if (o) sonuc[s] = o;
+        } catch (e) { hatali++; }
+        $("s").textContent = "Taranıyor " + (++biten) + "/" + aday.length;
+      }
+    }));
+    var an = simdi(), silinen = oku(SILINEN, {});
+    Object.keys(silinen).forEach(function(s) { if (an - silinen[s] > ay.kal * DK) delete silinen[s]; });
+    Object.keys(sonuc).forEach(function(s) {
+      var o = sonuc[s], gec = o.hiz >= ay.hiz[ay.mum] && o.kat[o.kat.length - 1] >= ay.kat, x = liste[s];
+      if (!x) {
+        /* ✕ ile silinen, listede kalma süresi boyunca kendiliğinden geri gelmez; Tara'ya basınca gelir */
+        if (!gec || (!elle && silinen[s])) return;
+        x = liste[s] = { t: an, p: t[s].lastPrice }; giren++; delete silinen[s];
+      }
+      x.fiyat = t[s].lastPrice; x.y24 = Number(t[s].price24hPcnt) * 100; x.hiz = o.hiz; x.kat = o.kat; x.mum = ay.mum;
+      if (gec) x.son = an;
+    });
+    /* Süresi dolan çıkar; verisi gelmeyen kalır; Bybit'ten kalkan çıkar */
+    Object.keys(liste).forEach(function(s) {
+      if (!t[s] || (sonuc[s] && an - liste[s].son >= ay.kal * DK)) { delete liste[s]; cikan++; }
+    });
+    yaz(LISTE, liste); yaz(SILINEN, silinen);
+    $("s").textContent = "Tarama " + saat(an) + " · " + aday.length + " coin" + (giren ? " · " + giren + " girdi" : "") + (cikan ? " · " + cikan + " çıktı" : "") + (hatali ? " · " + hatali + " coinin verisi alınamadı" : "");
+  } catch (e) { $("s").textContent = "Veri alınamadı. " + (e && e.message || e); }
+  suruyor = false; $("b_tara").disabled = false;
+  ciz();
+  if (yeniden) { yeniden = false; tara(false); }
+}
+/* Sayfa ekrandayken: 3 dk mumda dakikada bir, diğerlerinde 3 dakikada bir */
+function bak() { if (!document.hidden && !suruyor && Math.abs(Date.now() - sonTara) >= (a.mum === 3 ? 1 : 3) * DK) tara(false); }
+setInterval(bak, 5000);
+document.addEventListener("visibilitychange", bak);
+/* Sayfa iki sekmede açıksa diğerinin yazdığı okunur */
+window.addEventListener("storage", function(e) {
+  if (e.key === LISTE) { liste = oku(LISTE, {}); ciz(); }
+  if (e.key === AYAR) { a = ayarOku(); kutular(); ciz(); }
+});
+
+$("b_tara").onclick = function() { tara(true); };
+$("b_sil").onclick = function() {
+  var n = Object.keys(liste).length;
+  if (!n || !confirm("Listedeki " + n + " coin silinsin mi?")) return;
+  liste = {}; yaz(LISTE, liste); ciz();
+};
+$("b_ayar").onclick = function() {
+  var ac = $("ayar").hidden;
+  $("ayar").hidden = !ac; $("b_ayar").classList.toggle("sel", ac); $("b_ayar").setAttribute("aria-expanded", String(ac));
+  if (ac) window.scrollTo(0, 0);
+};
+kutular(); ciz(); bak();
+</script>
+</body>
+</html>
