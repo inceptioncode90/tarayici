@@ -22,8 +22,6 @@ button{cursor:pointer}
 h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .f + h2{border-top:1px solid var(--cizgi);margin-top:0;padding-top:12px}
 .f{display:grid;grid-template-columns:1fr auto 84px 28px;gap:10px;align-items:center;min-height:56px}
-.f.iki{grid-template-columns:1fr 78px 78px 28px;padding:6px 0 8px}
-.f.iki input{color:var(--yazi)}
 .f + .f{border-top:1px solid var(--cizgi)}
 .f label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
 .f input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--yesil)}
@@ -58,9 +56,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="ust"><h1>Vadeli Tarayıcı</h1><div id="btc"></div></div>
 <div id="settings" hidden>
 <h2>Ön eleme</h2>
-<div class="f iki"><label><input type="checkbox" id="on_vol" checked>Hacim</label><span>en az<input id="min" type="number" inputmode="decimal" value="10" aria-label="Min. 24s hacim (M$)"></span><span>en çok<input id="minMax" type="number" inputmode="decimal" placeholder="–" aria-label="Max. 24s hacim (M$), boşsa sınır yok"></span><span>M$</span></div>
 <div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
-<div class="f iki"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az<input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"></span><span>en çok<input id="oiMax" type="number" inputmode="decimal" placeholder="–" aria-label="Max. açık pozisyon (M$), boşsa sınır yok"></span><span>M$</span></div>
+<div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
 <h2>Arama</h2>
 <div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="4" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
 </div>
@@ -102,7 +99,7 @@ function now() { return new Date(srvNow()).toLocaleTimeString("tr-TR"); }
 var staleTab = false, syncTimer = 0;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
-var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1", "orijin_v4", "baraj_v1"];
+var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1", "orijin_v5", "baraj_v1"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
@@ -236,7 +233,7 @@ function spread(x) {
 
 /* ---- Ayarlar ---- */
 var SETTINGS_KEY = "ayar_v9";
-var fields = ["on_vol", "on_sp", "on_oi", "on_il", "min", "minMax", "sp", "oi", "oiMax", "ilMult"];
+var fields = ["on_sp", "on_oi", "on_il", "sp", "oi", "ilMult"];
 
 function save() {
   var v = {};
@@ -273,22 +270,16 @@ function scan(list, title, fn) {
   });
 }
 
-/* "En çok" kutusu (M$): boşsa ya da 0 ise sınır yok. Yalnızca listeye girişi eler: listedeki coin sınırı aşınca çıkmaz. */
-function enCok(id) { var v = num(id, 0); return v > 0 ? v * 1e6 : Infinity; }
-var ORDER = ["vol", "sp", "oi", "il"];
-var NAMES = { vol: "Hacim", sp: "Spread", oi: "AP", il: "İlgi" };
+var ORDER = ["sp", "oi", "il"];
+var NAMES = { sp: "Spread", oi: "AP", il: "İlgi" };
 var steps = {
-  vol: function(l) {
-    var m = num("min", 10) * 1e6, ust = enCok("minMax");
-    return Promise.resolve(l.filter(function(x) { return Number(x.turnover24h) >= m && Number(x.turnover24h) <= ust; }));
-  },
   sp: function(l) {
     var m = num("sp", 0.1);
     return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; }));
   },
   oi: function(l) {
-    var m = num("oi", 2) * 1e6, ust = enCok("oiMax");
-    return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m && Number(x.openInterestValue) <= ust; }));
+    var m = num("oi", 2) * 1e6;
+    return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
   },
   /* İlgi (kayan 15 dk): son 15 dakikanın cirosu, coinin 7 günlük ortanca 15 dakikasının en az Min. kat'ı */
   il: function(l) {
@@ -313,12 +304,10 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
-/* ---- Sıralama ---- Dört şarttan ✓ sayısı çok olan üstte; eşitse İlgisi süren üstte, sonra kartta yazan İlgi büyükten küçüğe, sonra listeye giriş sırası. */
+/* ---- Sıralama ---- İlgisi süren üstte; sonra kartta yazan İlgi büyükten küçüğe, sonra listeye giriş sırası. */
 function sortList(list) {
   function live(s) { return hotOf(s) ? 1 : 0; }
-  var tik = {};
-  list.forEach(function(s) { tik[s] = tikSay(s); });
-  return list.slice().sort(function(a, b) { return tik[b] - tik[a] || live(b) - live(a) || watchCmp(a, b); });
+  return list.slice().sort(function(a, b) { return live(b) - live(a) || watchCmp(a, b); });
 }
 
 $("go").addEventListener("click", function() {
@@ -334,7 +323,6 @@ $("go").addEventListener("click", function() {
   Promise.all([coinSet(), get("/v5/market/tickers?category=linear")]).then(function(res) {
     var coins = res[0];
     var list = (res[1].list || []).filter(function(x) { return coins[x.symbol] && /USDT$/.test(x.symbol); });
-    list.sort(function(a, b) { return Number(b.turnover24h) - Number(a.turnover24h); });
     log.push(String(list.length));
     return runSteps(ids, list, log);
   }).then(function(list) {
@@ -402,11 +390,11 @@ if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
-/* Orijin iki katmandır: originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet, son: { t, avg } }. İlk (t, avg) bir kez bulununca değişmez; son, yeni vuruş gelince yenilenir. Coin listeden çıkınca ikisi de silinir. */
-var ORIGIN_KEY = "orijin_v4", originBy = restore(ORIGIN_KEY, {});
+/* originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet }. Yeni vuruş gelince yenilenir. Coin listeden çıkınca silinir. */
+var ORIGIN_KEY = "orijin_v5", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
-/* Baraj: coinin elemeden geçip listeye girdiği andaki fiyat, barajBy[coin] = { t, p }. Coin listeden çıkınca orijinle birlikte silinir. Yalnızca bilgi: şartlara girmez. */
+/* Baraj: coinin elemeden geçip listeye girdiği andaki fiyat, barajBy[coin] = { t, p }. Coin listeden çıkınca orijinle birlikte silinir. Yalnızca bilgidir. */
 var BARAJ_KEY = "baraj_v1", barajBy = restore(BARAJ_KEY, {});
 if (!barajBy || typeof barajBy !== "object" || Array.isArray(barajBy)) barajBy = {};
 Object.keys(barajBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete barajBy[s]; });
@@ -515,34 +503,7 @@ function fiyatLine(symbol, ad, fiyat, t) {
   }
   return d;
 }
-/* Dört şart (kullanıcının seçimi): ✓ sayısı sıralamayı belirler; süzgece ve bildirime girmez. Orijini olmayan coinde çıkmaz.
-   Makas, Taze ve Üstünde son orijine bakar. Makas: şu anki fiyatın ona uzaklığı; şimdi girilse %5 stop orijinin altında kalsın diye en çok 1 ÷ 0,95 - 1 = %5,3.
-   İlgi artıyor: şu anki İlgi Min. kat'ın altında değil, 15 dakika öncekinden büyük ve fiyat da 15 dakika öncekinden yüksek (satışla büyüyen hacim sayılmaz). Verisi gelmeyen ya da eskiyen şart "–". */
-var MAKAS = 5.3;
-function sonOrijin(symbol) { var o = originBy[symbol]; return o && (o.son || o); }
-function sartlar(symbol) {
-  var o = sonOrijin(symbol), x = tickers[symbol], i = interestBy[symbol];
-  if (!o) return null;
-  var a = i && srvNow() - i.at <= Q && i.pts[0]; /* 15 dakikadan eski veriyle karar verilmez */
-  var e = a && i.pts.filter(function(p) { return p.t <= a.t - Q; })[0];
-  return [["Makas", x ? Number(((Number(x.lastPrice) / o.avg - 1) * 100).toFixed(1)) <= MAKAS : null],
-   ["Taze", srvNow() - o.t <= GUN],
-   ["Üstünde", x ? Number(x.lastPrice) > o.avg : null],
-   ["İlgi artıyor", e && a.p && e.p ? a.p > e.p && a.ratio >= ilMult() && a.ratio > e.ratio && katText(a.ratio) !== katText(e.ratio) : null]];
-}
-function tikSay(symbol) { return (sartlar(symbol) || []).filter(function(s) { return s[1]; }).length; }
-function sartLine(symbol) {
-  var l = sartlar(symbol);
-  if (!l) return null;
-  var d = el("div", "orijin");
-  l.forEach(function(s, n) {
-    if (n) d.appendChild(document.createTextNode(" · "));
-    d.appendChild(el("span", s[1] ? "up" : s[1] === null ? "" : "down", s[1] ? "✓" : s[1] === null ? "–" : "✗"));
-    d.appendChild(document.createTextNode("\u00a0" + s[0].replace(/ /g, "\u00a0")));
-  });
-  return d;
-}
-/* Kontrol kartı: İlgi, orijin, baraj ve dört şart. Bilgi, karar yok. */
+/* Kontrol kartı: İlgi, orijin ve baraj. Bilgi, karar yok. */
 function renderMove() {
   $("mo").textContent = "";
   if (!watch.length) {
@@ -556,12 +517,8 @@ function renderMove() {
     var satir = ilgiLine(symbol);
     if (satir) d.appendChild(satir);
     var o = originBy[symbol], b = barajBy[symbol];
-    var iki = o && o.son && o.son.t !== o.t;
-    if (o) d.appendChild(fiyatLine(symbol, iki ? "İlk orijin" : "Orijin", o.avg, o.t));
-    if (iki) d.appendChild(fiyatLine(symbol, "Son orijin", o.son.avg, o.son.t));
+    if (o) d.appendChild(fiyatLine(symbol, "Orijin", o.avg, o.t));
     if (b) d.appendChild(fiyatLine(symbol, "Baraj", b.p, b.t));
-    var sart = sartLine(symbol);
-    if (sart) d.appendChild(sart);
     $("mo").appendChild(d);
   });
 }
@@ -577,7 +534,7 @@ function loadTickers() {
 
 /* İlgi (kayan 15 dk) = son 15 dakikanın cirosu ÷ son 7 günün kapanmış 15 dk mumlarının ortanca cirosu (tek pompa ortancayı bozmasın).
    Son 15 dakika 3 dk mumlarından toplanır: son 5 kapanmış mum ya da son 4 + açık mum, hangisi büyükse (ikisi de 15 dakikayı aşmaz).
-   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio, p: o andaki fiyat }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
+   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
    interestBy[coin] = { at, pts, ratio: şu an }. */
 var interestBy = {}, normBy = {}, rollBy = {}, Q = 900000, BAR = 180000, BARS = 5, NORM_N = 7 * 96;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
@@ -600,14 +557,14 @@ function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
   return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", STAY_H * HOUR / BAR + BARS + 1))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, kapanis = {}, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
-    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); kapanis[Number(c[0])] = Number(c[4]); });
+    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
+    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
     function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
       /* kapanmış 5 mum büyükse o 15 dakika q'da bitmiştir: kontrol anı yazılsaydı bitiş saati sonra geri kayardı */
       var acik = sum(q), kapali = sum(q - BAR);
-      rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med, p: kapanis[q] || kapanis[q - BAR] });
-      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med, p: kapanis[t - BAR] });
+      rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med });
+      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med });
     }
     rollBy[symbol] = rec;
     return rec;
@@ -627,43 +584,27 @@ function mumlar15(k, uc) {
   }
   return out;
 }
-/* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan yeşil 15 dk mumu. Bunların ilki ve sonuncusu alınır.
+/* Orijin (kullanıcının tanımı): İlgi Min. kat'ı geçince geriye bakılır; gövdesi ve hacmi (ciro) önceki 20 mumun hepsinden büyük olan yeşil 15 dk mumlarının sonuncusu.
    Sakin saatlerin küçük mumu sayılmasın diye mumun cirosu İlgi'yle aynı ölçüyü de geçer: 7 günlük ortanca × Min. kat (enAz).
-   Bakış her zaman son 7 gündür: haftanın gününe göre değişmez.
-   Hacim süzgeci açıksa coinin ölü günlerine bakılmaz: 24 saatlik cironun Hacim sınırını ilk geçtiği mumdan 24 saat geriye gidilir, arama oradan başlar.
-   Coin 7 gün önce zaten sınırın üstündeyse arama 7 gün öncesinden başlar. */
+   Bakış her zaman son 7 gündür: haftanın gününe göre değişmez. */
 var GUN = 24 * HOUR, ORIJIN_N = 20;
-function aramaBasi(k, bas, hacim) {
-  if (!(hacim > 0) || !k.length) return bas;
-  for (var i = 0, p = 0, top = 0; i < k.length; i++) {
-    top += k[i].ciro;
-    while (k[p].t <= k[i].t - GUN) top -= k[p++].ciro;
-    if (k[i].t >= bas && top >= hacim) return Math.max(bas, k[i].t + Q - GUN);
-  }
-  return Math.max(bas, k[k.length - 1].t + Q - GUN); /* sınır kapanmış mumlarda henüz geçilmedi: son 24 saat */
-}
-/* Sonuç: şartı geçen ilk mum { t, avg, son: sonuncusu }; yoksa null. */
+/* Sonuç: şartı geçen son mum { t, avg }; yoksa null. */
 function orijinBul(k, bas, enAz) {
-  var ilk = null;
-  for (var i = ORIJIN_N, j; i < k.length; i++) {
+  for (var i = k.length - 1, j; i >= ORIJIN_N && k[i].t >= bas; i--) {
     var x = k[i], govde = x.c - x.o;
-    if (x.t < bas || x.ciro < enAz || govde <= 0 || !(x.adet > 0)) continue;
+    if (x.ciro < enAz || govde <= 0 || !(x.adet > 0)) continue;
     for (j = i - ORIJIN_N; j < i; j++) if (Math.abs(k[j].c - k[j].o) >= govde || k[j].ciro >= x.ciro) break;
-    if (j < i) continue;
-    if (!ilk) ilk = { t: x.t, avg: x.ciro / x.adet };
-    ilk.son = { t: x.t, avg: x.ciro / x.adet };
+    if (j === i) return { t: x.t, avg: x.ciro / x.adet };
   }
-  return ilk;
+  return null;
 }
 function orijinleriBul() {
-  var bas = srvNow() - 7 * GUN, hacim = $("on_vol").checked ? num("min", 10) * 1e6 : 0;
+  var bas = srvNow() - 7 * GUN;
   watch.forEach(function(s) {
     var v = originBy[s];
     if (!rollBy[s] || !(rollBy[s].med > 0) || (!v && !hotOf(s))) return;
-    var k = rollBy[s].k, o = orijinBul(k, aramaBasi(k, bas, hacim), ilMult() * rollBy[s].med);
-    if (!o) return;
-    if (!v) originBy[s] = o;
-    else if (o.son.t > sonOrijin(s).t) v.son = o.son;
+    var o = orijinBul(rollBy[s].k, bas, ilMult() * rollBy[s].med);
+    if (o && (!v || o.t > v.t)) originBy[s] = o;
   });
   store(ORIGIN_KEY, originBy);
 }
@@ -872,7 +813,7 @@ window.tarayiciKopru = {
 };
 
 /* ---- Başlangıç ---- */
-try { ["defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_dusen_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
+try { ["defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_v4", "orijin_dusen_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
 load();
 fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
