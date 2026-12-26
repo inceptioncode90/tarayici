@@ -281,8 +281,9 @@ $("hizAyar").addEventListener("change", function(e) {
 });
 /* Kartta son kapanmış mum ile açık mumdan cirosu büyük olan yazar: yarım mum hızı ancak eksik gösterir.
    Barajda önceki taramadan (once) sonra kapanan mumlara da bakılır, en çok H_GERI geriye: uygulama arka planda 5 dakikada bir tararken aradaki mum kaçmasın.
-   Sonuç { hiz: M$, kat: [eski, önceki, şimdi], gecti: barajı geçen en yeni mumun bitişi (açık mumsa şu an) ya da 0 }; mum yoksa null. */
-var H_SON = "hiz_son_v1", H_GERI = 15 * 60000;
+   Sonuç { hiz: M$, kat: [eski, önceki, şimdi], gecti: barajı geçen en yeni mumun bitişi (açık mumsa şu an) ya da 0,
+   darbe: [kartta yazan son mum dahil geriye H_DARBE mumdan Hızlanma barajını geçenler, bakılan mum] }; mum yoksa null. */
+var H_SON = "hiz_son_v1", H_GERI = 15 * 60000, H_DARBE = 12;
 function hizOlc(k, ayar, ciro24, once) {
   var mum = ayar.mum, an = srvNow(), ms = mum * 60000, q = Math.floor(an / ms) * ms, by = {}, carp = 1440 / mum;
   k.forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
@@ -291,13 +292,18 @@ function hizOlc(k, ayar, ciro24, once) {
   for (var b = q; !gecti && (b >= q - ms || b + ms > Math.max(once, an - H_GERI)); b -= ms) {
     if (by[b] * carp / 1e6 >= ayar.hiz[mum] && by[b] * carp / ciro24 >= ayar.kat) gecti = Math.min(an, b + ms);
   }
-  return { gecti: gecti, hiz: by[bas] * carp / 1e6, kat: [2, 1, 0].map(function(i) { return by[bas - i * ms]; }).filter(function(v) { return v !== undefined; }).map(function(v) { return v * carp / ciro24; }) };
+  var darbe = [0, 0];
+  for (var i = 0; i < H_DARBE; i++) {
+    var c = by[bas - i * ms];
+    if (c !== undefined) { darbe[1]++; if (c * carp / ciro24 >= ayar.kat) darbe[0]++; }
+  }
+  return { gecti: gecti, darbe: darbe, hiz: by[bas] * carp / 1e6, kat: [2, 1, 0].map(function(i) { return by[bas - i * ms]; }).filter(function(v) { return v !== undefined; }).map(function(v) { return v * carp / ciro24; }) };
 }
 function hizKat(o) { return o.kat[o.kat.length - 1]; }
 function hizGecti(o, ayar) { return o.hiz >= ayar.hiz[ayar.mum] && hizKat(o) >= ayar.kat; }
 /* Devamlılık'ın tarayacağı coinler: süresi (Listede kalma) dolmamış olanlar */
 function hizCoinleri() { return Object.keys(hizListe).filter(function(s) { return hizListe[s].son + hizAyar.kal * 60000 > srvNow(); }); }
-/* hizListe[coin] = { t: bulunduğu an, p: o andaki fiyat, son: barajı son geçtiği an, hiz, kat, mum } */
+/* hizListe[coin] = { t: bulunduğu an, p: o andaki fiyat, son: barajı son geçtiği an, hiz, kat, mum, darbe, piyasa: Hızlanma ÷ o taramadaki bütün coinlerin ortanca Hızlanma'sı }. darbe ve piyasa yalnızca bilgidir. */
 function hizCiz() {
   var l = Object.keys(hizListe);
   $("t_hiz").textContent = "Hız (" + l.length + ")";
@@ -312,6 +318,7 @@ function hizCiz() {
     h.appendChild(el("b", "", o.kat.map(function(v) { return katText(v) + "x"; }).join(" → ")));
     h.appendChild(el("span", "", "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ · " + o.mum + " dk"));
     d.appendChild(h);
+    if (o.darbe) d.appendChild(el("div", "orijin", (o.piyasa ? "Piyasaya göre " + katText(o.piyasa) + "x · " : "") + "Darbe " + o.darbe.join("/")));
     d.appendChild(fiyatLine(s, "Bulundu", Number(o.p), o.t));
     $("hl").appendChild(d);
   });
@@ -331,13 +338,13 @@ function hizTara(elle) {
       return hizListe[s] || (coins[s] && srvNow() - coins[s] >= 24 * 3600000 && v !== null && v <= ayar.sp + 1e-9);
     });
     return pool(aday, PAR, function(s) {
-      return get(klinePath(s, ayar.mum, H_GERI / 180000 + 4)).then(function(r) {
+      return get(klinePath(s, ayar.mum, H_DARBE + 2)).then(function(r) {
         var o = hizOlc(r.list || [], ayar, Number(by[s].turnover24h), once);
         if (o) sonuc[s] = o;
       }).catch(function() { hatali++; }).then(function() { $("hs").textContent = "Taranıyor " + (++biten) + "/" + aday.length; });
     });
   }).then(function() {
-    var an = srvNow(), sure = ayar.kal * 60000, silinen = nesne(H_SILINEN), giren = 0, cikan = 0;
+    var an = srvNow(), sure = ayar.kal * 60000, silinen = nesne(H_SILINEN), piyasa = median(Object.keys(sonuc).map(function(s) { return hizKat(sonuc[s]); })), giren = 0, cikan = 0;
     Object.keys(silinen).forEach(function(s) { if (an - silinen[s] > sure) delete silinen[s]; });
     Object.keys(sonuc).forEach(function(s) {
       var o = sonuc[s], gec = o.gecti, x = hizListe[s];
@@ -345,7 +352,7 @@ function hizTara(elle) {
         if (!gec || silinen[s] >= bas || (!elle && silinen[s])) return;
         x = hizListe[s] = { t: an, p: by[s].lastPrice }; giren++; delete silinen[s];
       }
-      x.hiz = o.hiz; x.kat = o.kat; x.mum = ayar.mum;
+      x.hiz = o.hiz; x.kat = o.kat; x.mum = ayar.mum; x.darbe = o.darbe; x.piyasa = piyasa > 0 ? hizKat(o) / piyasa : null;
       if (gec) x.son = Math.max(x.son || 0, gec);
     });
     /* süresi dolan ve Bybit'ten kalkan çıkar; verisi gelmeyen kalır */
