@@ -71,8 +71,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 </div>
 <h2>Devamlılık ayarları</h2>
 <div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
-<div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="2" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
-<div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="4" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
+<div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="0.5" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
+<div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
 </div>
 <div class="sayfalar" role="tablist"><button id="t_hiz" type="button" role="tab" aria-controls="p_hiz">Hız</button><button id="t_dev" type="button" role="tab" aria-controls="p_dev">Devamlılık</button></div>
 <div id="p_hiz" role="tabpanel" aria-labelledby="t_hiz">
@@ -122,7 +122,7 @@ function now() { return new Date(srvNow()).toLocaleTimeString("tr-TR"); }
 var staleTab = false, syncTimer = 0;
 function store(key, val) { if (staleTab) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 /* Bıçak uygulaması aynı adreste ayrı kayıtlar tutar; sadece bu sayfanın kayıtları değişince yenilenir */
-var OWN_KEYS = ["ayar_v9", "takip_v1", "liste_sure_v1", "orijin_v5", "baraj_v1"];
+var OWN_KEYS = ["ayar_v10", "takip_v1", "liste_sure_v1", "orijin_v5", "baraj_v1"];
 window.addEventListener("storage", function(e) {
   if (e.storageArea !== localStorage || (e.key !== null && OWN_KEYS.indexOf(e.key) < 0)) return;
   staleTab = true;
@@ -257,8 +257,8 @@ function spread(x) {
 /* ---- Hız ----
    Hız = bir mumun cirosu × günlük mum sayısı. Hızlanma = Hız ÷ 24 saatlik ciro. İkisi de barajı geçen coin Hız listesine girer; Devamlılık yalnızca bu listeyi tarar.
    Hız barajı her mum için ayrı saklanır: başlangıçta üçü de yaklaşık aynı gerçek parayı (20.800 $) ister. */
-var H_AYAR = "hiz_ayar_v1", H_LISTE = "hiz_liste_v1", H_SILINEN = "hiz_silinen_v1";
-var H_VARS = { mum: 5, hiz: { 3: 10, 5: 6, 15: 2 }, kat: 3, sp: 0.1, kal: 60 };
+var H_AYAR = "hiz_ayar_v2", H_LISTE = "hiz_liste_v1", H_SILINEN = "hiz_silinen_v1";
+var H_VARS = { mum: 5, hiz: { 3: 10, 5: 6, 15: 2 }, kat: 4, sp: 0.1, kal: 60 };
 var hizAyar = hizAyarOku(), hizListe = nesne(H_LISTE), hizGerek = false;
 function nesne(k) { var v = restore(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
 function hizYaz(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -279,13 +279,19 @@ $("hizAyar").addEventListener("change", function(e) {
   hizYaz(H_AYAR, hizAyar); hizKutular(); hizCiz();
   hizGerek = true; /* Ayarlar kapanınca yeniden taranır */
 });
-/* Son kapanmış mum ile açık mumdan cirosu büyük olan alınır: yarım mum hızı ancak eksik gösterir. Sonuç { hiz: M$, kat: [eski, önceki, şimdi] }; mum yoksa null. */
-function hizOlc(k, mum, ciro24) {
-  var ms = mum * 60000, q = Math.floor(srvNow() / ms) * ms, by = {}, carp = 1440 / mum;
+/* Kartta son kapanmış mum ile açık mumdan cirosu büyük olan yazar: yarım mum hızı ancak eksik gösterir.
+   Barajda önceki taramadan (once) sonra kapanan mumlara da bakılır, en çok H_GERI geriye: uygulama arka planda 5 dakikada bir tararken aradaki mum kaçmasın.
+   Sonuç { hiz: M$, kat: [eski, önceki, şimdi], gecti: barajı geçen en yeni mumun bitişi (açık mumsa şu an) ya da 0 }; mum yoksa null. */
+var H_SON = "hiz_son_v1", H_GERI = 15 * 60000;
+function hizOlc(k, ayar, ciro24, once) {
+  var mum = ayar.mum, an = srvNow(), ms = mum * 60000, q = Math.floor(an / ms) * ms, by = {}, carp = 1440 / mum;
   k.forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
   if (by[q - ms] === undefined || !(ciro24 > 0)) return null;
-  var bas = (by[q] || 0) > by[q - ms] ? q : q - ms;
-  return { hiz: by[bas] * carp / 1e6, kat: [2, 1, 0].map(function(i) { return by[bas - i * ms]; }).filter(function(v) { return v !== undefined; }).map(function(v) { return v * carp / ciro24; }) };
+  var bas = (by[q] || 0) > by[q - ms] ? q : q - ms, gecti = 0;
+  for (var b = q; !gecti && (b >= q - ms || b + ms > Math.max(once, an - H_GERI)); b -= ms) {
+    if (by[b] * carp / 1e6 >= ayar.hiz[mum] && by[b] * carp / ciro24 >= ayar.kat) gecti = Math.min(an, b + ms);
+  }
+  return { gecti: gecti, hiz: by[bas] * carp / 1e6, kat: [2, 1, 0].map(function(i) { return by[bas - i * ms]; }).filter(function(v) { return v !== undefined; }).map(function(v) { return v * carp / ciro24; }) };
 }
 function hizKat(o) { return o.kat[o.kat.length - 1]; }
 function hizGecti(o, ayar) { return o.hiz >= ayar.hiz[ayar.mum] && hizKat(o) >= ayar.kat; }
@@ -312,7 +318,7 @@ function hizCiz() {
 }
 /* Bütün coinleri tarar, listeyi yeniler. elle: Tara düğmesi; ✕ ile silinen coin o zaman geri gelebilir. */
 function hizTara(elle) {
-  var ayar = JSON.parse(JSON.stringify(hizAyar)), bas = srvNow(), hatali = 0, biten = 0, sonuc = {}, by = {}, aday;
+  var ayar = JSON.parse(JSON.stringify(hizAyar)), bas = srvNow(), once = Number(restore(H_SON, 0)) || bas, hatali = 0, biten = 0, sonuc = {}, by = {}, aday;
   lock("hiz", true);
   $("hs").textContent = "Yükleniyor...";
   return Promise.all([coinSet(), loadTickers()]).then(function(res) {
@@ -325,8 +331,8 @@ function hizTara(elle) {
       return hizListe[s] || (coins[s] && srvNow() - coins[s] >= 24 * 3600000 && v !== null && v <= ayar.sp + 1e-9);
     });
     return pool(aday, PAR, function(s) {
-      return get(klinePath(s, ayar.mum, 5)).then(function(r) {
-        var o = hizOlc(r.list || [], ayar.mum, Number(by[s].turnover24h));
+      return get(klinePath(s, ayar.mum, H_GERI / 180000 + 4)).then(function(r) {
+        var o = hizOlc(r.list || [], ayar, Number(by[s].turnover24h), once);
         if (o) sonuc[s] = o;
       }).catch(function() { hatali++; }).then(function() { $("hs").textContent = "Taranıyor " + (++biten) + "/" + aday.length; });
     });
@@ -334,17 +340,17 @@ function hizTara(elle) {
     var an = srvNow(), sure = ayar.kal * 60000, silinen = nesne(H_SILINEN), giren = 0, cikan = 0;
     Object.keys(silinen).forEach(function(s) { if (an - silinen[s] > sure) delete silinen[s]; });
     Object.keys(sonuc).forEach(function(s) {
-      var o = sonuc[s], gec = hizGecti(o, ayar), x = hizListe[s];
+      var o = sonuc[s], gec = o.gecti, x = hizListe[s];
       if (!x) {
         if (!gec || silinen[s] >= bas || (!elle && silinen[s])) return;
         x = hizListe[s] = { t: an, p: by[s].lastPrice }; giren++; delete silinen[s];
       }
       x.hiz = o.hiz; x.kat = o.kat; x.mum = ayar.mum;
-      if (gec) x.son = an;
+      if (gec) x.son = Math.max(x.son || 0, gec);
     });
     /* süresi dolan ve Bybit'ten kalkan çıkar; verisi gelmeyen kalır */
     Object.keys(hizListe).forEach(function(s) { if (!by[s] || (sonuc[s] && an - hizListe[s].son >= sure)) { delete hizListe[s]; cikan++; } });
-    hizYaz(H_LISTE, hizListe); hizYaz(H_SILINEN, silinen);
+    hizYaz(H_LISTE, hizListe); hizYaz(H_SILINEN, silinen); hizYaz(H_SON, bas);
     $("hs").textContent = "Tarama: " + now() + " · " + aday.length + " coin" + (giren ? " · " + giren + " girdi" : "") + (cikan ? " · " + cikan + " çıktı" : "") + (hatali ? " · " + hatali + " coinin verisi alınamadı" : "");
   }).catch(function(e) {
     $("hs").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
@@ -362,7 +368,7 @@ $("h_sil").addEventListener("click", function() {
 });
 
 /* ---- Devamlılık ayarları ---- */
-var SETTINGS_KEY = "ayar_v9";
+var SETTINGS_KEY = "ayar_v10";
 var fields = ["on_sp", "on_oi", "on_il", "sp", "oi", "ilMult"];
 
 function save() {
@@ -408,7 +414,7 @@ var steps = {
     return Promise.resolve(l.filter(function(x) { var v = spread(x); return v !== null && v <= m + 1e-9; }));
   },
   oi: function(l) {
-    var m = num("oi", 2) * 1e6;
+    var m = num("oi", 0.5) * 1e6;
     return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
   },
   /* İlgi (kayan 15 dk): son 15 dakikanın cirosu, coinin 7 günlük ortanca 15 dakikasının en az Min. kat'ı */
@@ -475,18 +481,20 @@ $("go").addEventListener("click", function() {
     }
     /* bulunan coinler listeye kendiliğinden girer. İlgi kapalıysa ön elemeden geçen tüm coinler girer. */
     var added = 0, all = ids.indexOf("il") < 0, giris = srvNow(), elle = restore(ELLE_KEY, {});
+    /* Listedeki coinin bildirimi ve süresi yalnızca İlgi'sine bakar: Spread, AP ve Hız listesi sadece girişi eler. */
+    if (!all) watch.forEach(function(s) {
+      var il = !failBy[s] && rollBy[s] && rollBy[s].pts[0];
+      if (!il || il.ratio < ilMult()) return;
+      var tur = tekrarTuru(s, il);
+      if (tur !== null) stayBy[s] = { g: giris, r: il.ratio, y: tur };
+      setStay(s, il.t + STAY_H * HOUR);
+    });
     list.forEach(function(x) {
-      if (watch.indexOf(x.symbol) < 0) {
-        if (oto && elle[x.symbol] > srvNow() - STAY_H * HOUR) return; /* elle silineni kendiliğinden tarama geri getirmez */
-        watch.push(x.symbol); added++;
-        if (!barajBy[x.symbol] && Number(x.lastPrice) > 0) barajBy[x.symbol] = { t: giris, p: Number(x.lastPrice) };
-        if (x.il) stayBy[x.symbol] = { g: giris, r: x.il.ratio };
-      }
-      else if (all) return;
-      else {
-        var tur = tekrarTuru(x.symbol, x.il);
-        if (tur !== null) stayBy[x.symbol] = { g: giris, r: x.il.ratio, y: tur };
-      }
+      if (watch.indexOf(x.symbol) >= 0) return;
+      if (oto && elle[x.symbol] > srvNow() - STAY_H * HOUR) return; /* elle silineni kendiliğinden tarama geri getirmez */
+      watch.push(x.symbol); added++;
+      if (!barajBy[x.symbol] && Number(x.lastPrice) > 0) barajBy[x.symbol] = { t: giris, p: Number(x.lastPrice) };
+      if (x.il) stayBy[x.symbol] = { g: giris, r: x.il.ratio };
       setStay(x.symbol, (x.il ? x.il.t : srvNow()) + STAY_H * HOUR);
     });
     store(WATCH_KEY, watch); store(STAY_KEY, stayBy); store(BARAJ_KEY, barajBy);
@@ -518,7 +526,7 @@ if (!stayBy || typeof stayBy !== "object" || Array.isArray(stayBy)) stayBy = {};
 Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete stayBy[s]; });
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + STAY_H * HOUR }; });
 store(STAY_KEY, stayBy);
-/* originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet }. Yeni vuruş gelince yenilenir. Coin listeden çıkınca silinir. */
+/* originBy[coin] = { t: mumun açılış saati, avg: ciro ÷ adet, m: arandığı Min. kat }. Yeni vuruş gelince yenilenir, Min. kat değişince baştan aranır. Coin listeden çıkınca silinir. */
 var ORIGIN_KEY = "orijin_v5", originBy = restore(ORIGIN_KEY, {});
 if (!originBy || typeof originBy !== "object" || Array.isArray(originBy)) originBy = {};
 Object.keys(originBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete originBy[s]; });
@@ -597,7 +605,7 @@ function hotIdx(symbol) {
   return -1;
 }
 function hotOf(symbol) { var k = hotIdx(symbol); return k < 0 ? null : interestBy[symbol].pts[k]; }
-function ilMult() { return Math.max(1, num("ilMult", 4)); }
+function ilMult() { return Math.max(1, num("ilMult", 3)); }
 /* Değişim: İlgi şu an sürüyorsa 15 dakika önceki İlgi, "9.1x → " (iki 15 dakika çakışmaz); aynıysa ya da o an bilinmiyorsa boş */
 function onceki(i, h) {
   if (!h || h !== i.pts[0]) return "";
@@ -627,7 +635,8 @@ function fiyatLine(symbol, ad, fiyat, t) {
   if (x) {
     var p = (Number(x.lastPrice) / fiyat - 1) * 100;
     d.appendChild(document.createTextNode(" · "));
-    d.appendChild(el("span", p >= 0 ? "up" : "down", (p >= 0 ? "+" : "-") + "%" + Math.abs(p).toFixed(1)));
+    p = Number(p.toFixed(1)); /* yuvarlanınca sıfırsa işaretsiz ve renksiz */
+    d.appendChild(el("span", p > 0 ? "up" : p < 0 ? "down" : "", (p > 0 ? "+" : p < 0 ? "-" : "") + "%" + Math.abs(p).toFixed(1)));
   }
   return d;
 }
@@ -729,12 +738,13 @@ function orijinBul(k, bas, enAz) {
   return null;
 }
 function orijinleriBul() {
-  var bas = srvNow() - 7 * GUN;
+  var bas = srvNow() - 7 * GUN, m = ilMult();
   watch.forEach(function(s) {
     var v = originBy[s];
     if (!rollBy[s] || !(rollBy[s].med > 0) || (!v && !hotOf(s))) return;
-    var o = orijinBul(rollBy[s].k, bas, ilMult() * rollBy[s].med);
-    if (o && (!v || o.t > v.t)) originBy[s] = o;
+    var o = orijinBul(rollBy[s].k, bas, m * rollBy[s].med), eski = v && v.m !== m;
+    if (o && (!v || eski || o.t > v.t)) originBy[s] = { t: o.t, avg: o.avg, m: m };
+    else if (eski) delete originBy[s];
   });
   store(ORIGIN_KEY, originBy);
 }
@@ -926,10 +936,7 @@ function haberVer() {
   if (d !== "bekle") AndroidBildir.bildir(d);
 }
 window.tarayiciKopru = {
-  kur: function() {
-    /* ilk kurulum: İlgi 3x ile başlar */
-    if (localStorage.getItem(SETTINGS_KEY) === null) { $("ilMult").value = "3"; $("ilMult").dispatchEvent(new Event("change", { bubbles: true })); }
-  },
+  kur: function() {}, /* uygulama sayfa açılınca çağırır; ilk kurulum da varsayılan ayarlarla başlar */
   mesgul: function() { return $("go").disabled || busy.move; },
   basla: function() {
     if (this.mesgul()) return "bekle";
@@ -960,7 +967,7 @@ window.tarayiciKopru = {
 };
 
 /* ---- Başlangıç ---- */
-try { ["defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_v4", "orijin_dusen_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
+try { ["ayar_v9", "hiz_ayar_v1", "defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_v4", "orijin_dusen_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
 load();
 fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
@@ -972,8 +979,8 @@ renderMove();
 if (watch.length) moveCheck(); else btcBak();
 document.addEventListener("change", function(e) {
   fixLimits(); save();
-  /* eşik değişince kartlar hemen yenilenir; kısa bekleme, kutudan doğrudan ✕'e basılınca basışın kaybolmaması için */
-  if (e.target.id === "ilMult" && watch.length) setTimeout(renderMove, 300);
+  /* eşik değişince orijin ve kartlar hemen yenilenir; kısa bekleme, kutudan doğrudan ✕'e basılınca basışın kaybolmaması için */
+  if (e.target.id === "ilMult" && watch.length) setTimeout(function() { orijinleriBul(); renderMove(); }, 300);
 });
 </script>
 </body>
