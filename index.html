@@ -686,7 +686,8 @@ function renderMove() {
 }
 
 /* ---- Emir ----
-   Devamlılık'taki coin iki şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük ve Hız kartındaki üç sayının sonuncusu en büyük.
+   Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyük,
+   fiyat da İlgi'nin kıyaslandığı o andaki fiyattan yüksek (hacim satışla da artar: düşen coin girmesin).
    emirBy[coin] = { t, p: girdiği andaki fiyat, tip, tp, sl: yüzde }; sonradan değişmez. Coin Devamlılık'tan çıkınca silinir (removeWatch).
    Emir göndermez. Hız sayıları HIZ_TAZE'den eskiyse bakılmaz: uygulama uykudan kalkınca eski Hız ile yeni İlgi eşleşmesin. */
 var EMIR_KEY = "emir_v1", HIZ_TAZE = 5 * 60000, emirBy = nesne(EMIR_KEY);
@@ -697,16 +698,16 @@ function tipOf(s) {
   return s === "BTCUSDT" || s === "ETHUSDT" ? "Amiral" : !k ? null : k >= 75 ? "Elit" : k >= 50 ? "Orta" : "Sığ";
 }
 /* Karşılaştırma kartta yazan (yuvarlanmış) sayılarla yapılır: görünen = kullanılan */
-function emirSarti(s) {
+function emirSarti(s, fiyat) {
   var i = interestBy[s], h = hotOf(s), e = i && oncekiP(i, h), x = hizListe[s];
-  if (!e || !x || !(srvNow() - x.olcum < HIZ_TAZE) || x.kat.length < 3) return false;
+  if (!e || !x || !(srvNow() - x.olcum < HIZ_TAZE) || x.kat.length < 3 || !(fiyat > e.p)) return false;
   var k = x.kat.map(function(v) { return Number(katText(v)); });
   return Number(katText(h.ratio)) > Number(katText(e.ratio)) && k[2] > k[1] && k[2] > k[0];
 }
 function emirBul(bad) {
   watch.forEach(function(s) {
     var p = tickers[s] && Number(tickers[s].lastPrice), tip = tipOf(s);
-    if (emirBy[s] || bad.indexOf(s) >= 0 || !(p > 0) || !tip || !emirSarti(s)) return;
+    if (emirBy[s] || bad.indexOf(s) >= 0 || !(p > 0) || !tip || !emirSarti(s, p)) return;
     emirBy[s] = { t: srvNow(), p: p, tip: tip, tp: TIP[tip].tp, sl: TIP[tip].sl };
   });
   store(EMIR_KEY, emirBy);
@@ -741,7 +742,7 @@ function loadTickers() {
 
 /* İlgi (kayan 15 dk) = son 15 dakikanın cirosu ÷ son 7 günün kapanmış 15 dk mumlarının ortanca cirosu (tek pompa ortancayı bozmasın).
    Son 15 dakika 3 dk mumlarından toplanır: son 5 kapanmış mum ya da son 4 + açık mum, hangisi büyükse (ikisi de 15 dakikayı aşmaz).
-   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
+   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio, p: t anındaki fiyat (ilkinde yok) }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (STAY_H saat).
    interestBy[coin] = { at, pts, ratio: şu an }. */
 var interestBy = {}, normBy = {}, rollBy = {}, Q = 900000, BAR = 180000, BARS = 5, NORM_N = 7 * 96;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
@@ -764,14 +765,14 @@ function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
   return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", STAY_H * HOUR / BAR + BARS + 1))]).then(function(res) {
-    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, med = res[0].med, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
-    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); });
+    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, kapanis = {}, med = res[0].med, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
+    (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); kapanis[Number(c[0])] = Number(c[4]); });
     function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
       /* kapanmış 5 mum büyükse o 15 dakika q'da bitmiştir: kontrol anı yazılsaydı bitiş saati sonra geri kayardı */
       var acik = sum(q), kapali = sum(q - BAR);
       rec.pts.push({ t: acik > kapali ? now : q, ratio: Math.max(acik, kapali) / med });
-      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med });
+      for (var t = q; t > now - STAY_H * HOUR; t -= BAR) rec.pts.push({ t: t, ratio: sum(t - BAR) / med, p: kapanis[t - BAR] });
     }
     rollBy[symbol] = rec;
     return rec;
