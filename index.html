@@ -31,6 +31,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .f select{width:100%;height:40px;padding:0 6px;font-size:16px;text-align:right;border:1px solid var(--cizgi);border-radius:8px;background:var(--bg)}
 .f span{color:var(--soluk);font-size:13px}
 .f:has(input[type=checkbox]:not(:checked)) > :not(label){opacity:.4}
+#sifirla{width:100%;height:48px;margin:8px 0 10px;border:1px solid var(--dusus);border-radius:10px;background:none;color:var(--dusus);font-weight:600}
+#sifirla:disabled{opacity:.5}
 #hs,#s,#ms,#es{color:var(--soluk);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 #hl,#mo,#em{margin-top:12px}
 .r{padding:10px 0 12px;border-top:1px solid var(--cizgi)}
@@ -74,6 +76,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
 <div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="0.5" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
 <div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
+<button id="sifirla" type="button">Her şeyi sıfırla</button>
 </div>
 <div class="sayfalar" role="tablist"><button id="t_hiz" type="button" role="tab" aria-controls="p_hiz">Hız</button><button id="t_dev" type="button" role="tab" aria-controls="p_dev">Devamlılık</button><button id="t_emir" type="button" role="tab" aria-controls="p_emir">Emir</button></div>
 <div id="p_hiz" role="tabpanel" aria-labelledby="t_hiz">
@@ -919,7 +922,7 @@ function prunedText() {
   return t;
 }
 
-var LOCK = { hiz: ["h_tara", "h_sil", "go", "mgo", "e_go"], move: ["go", "mgo", "e_go", "mclear", "h_tara"], scan: ["go", "mgo", "e_go", "mclear", "h_tara"].concat(fields) };
+var LOCK = { hiz: ["h_tara", "h_sil", "go", "mgo", "e_go", "sifirla"], move: ["go", "mgo", "e_go", "mclear", "h_tara", "sifirla"], scan: ["go", "mgo", "e_go", "mclear", "h_tara", "sifirla"].concat(fields) };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
 /* ---- Listeyi sil: listeyi, orijinleri ve barajları boşaltır (Emir de boşalır); ayarlar değişmez. ✕'ten farkı: İlgi'si geçen coin sıradaki kendiliğinden taramada geri girer. ---- */
@@ -928,6 +931,18 @@ $("mclear").addEventListener("click", function() {
   if (!confirm("Devamlılık listesindeki " + watch.length + " coin silinsin mi?")) return;
   watch.slice().forEach(function(s) { removeWatch(s); });
   renderMove();
+});
+
+/* ---- Her şeyi sıfırla ---- Bu sayfanın bütün kayıtları silinir, ayarlar varsayılana döner, sayfa baştan açılır. Aynı adresteki bıçak uygulamasının kayıtlarına dokunulmaz. */
+$("sifirla").addEventListener("click", function() {
+  if (busy.move || $("go").disabled) return;
+  if (!confirm("Bütün listeler silinsin, ayarlar varsayılana dönsün mü?")) return;
+  staleTab = false;
+  [H_AYAR, H_LISTE, H_SILINEN, H_SON, WATCH_KEY, STAY_KEY, ORIGIN_KEY, BARAJ_KEY, EMIR_KEY, ELLE_KEY, SAYFA_KEY].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+  /* tarayıcı yenilemede kutuların eski değerini geri getirebilir: varsayılanlar kaydedilir */
+  fields.forEach(function(id) { var e = $(id); e.value = e.defaultValue; e.checked = e.defaultChecked; });
+  save();
+  location.reload();
 });
 
 /* Boş bırakılan kutuya varsayılan yazılır; sınırı olan kutu sınırın dışındaysa sınıra düzelir: görünen = kullanılan. */
