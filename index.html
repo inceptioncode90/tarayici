@@ -686,7 +686,7 @@ function renderMove() {
 }
 
 /* ---- Emir ----
-   Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyük,
+   Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyük ve coin Hız barajlarını o anda da geçiyor (kart soluk değil),
    fiyat da İlgi'nin kıyaslandığı o andaki fiyattan yüksek (hacim satışla da artar: düşen coin girmesin).
    emirBy[coin] = { t, p: girdiği andaki fiyat, tip, tp, sl: yüzde }; sonradan değişmez.
    Çıkış (emirCik): İlgi 15 dakika öncekinin ya da Min. kat'ın altına inince, fiyat 15 dakika öncekinden yüksek olmayınca ya da coin Devamlılık'tan çıkınca (removeWatch). Hız yalnızca girişte aranır.
@@ -702,7 +702,7 @@ function tipOf(s) {
 /* Karşılaştırma kartta yazan (yuvarlanmış) sayılarla yapılır: görünen = kullanılan */
 function emirSarti(s, fiyat) {
   var i = interestBy[s], h = hotOf(s), e = i && oncekiP(i, h), x = hizListe[s];
-  if (!e || !x || !(srvNow() - x.olcum < HIZ_TAZE) || x.kat.length < 3 || !(fiyat > e.p)) return false;
+  if (!e || !x || !(srvNow() - x.olcum < HIZ_TAZE) || x.kat.length < 3 || !hizGecti(x, hizAyar) || !(fiyat > e.p)) return false;
   var k = x.kat.map(function(v) { return Number(katText(v)); });
   return Number(katText(h.ratio)) > Number(katText(e.ratio)) && k[2] > k[1] && k[2] > k[0];
 }
