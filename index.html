@@ -693,9 +693,9 @@ function renderMove() {
 /* ---- Emir ----
    Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyük ve coin Hız barajlarını o anda da geçiyor (kart soluk değil),
    fiyat da İlgi'nin kıyaslandığı o andaki fiyattan yüksek (hacim satışla da artar: düşen coin girmesin).
-   emirBy[coin] = { t, p: girdiği andaki fiyat, tip, tp, sl: yüzde }; sonradan değişmez.
-   Çıkış (emirCik): İlgi 15 dakika öncekinin ya da Min. kat'ın altına inince, fiyat 15 dakika öncekinden yüksek olmayınca ya da coin Devamlılık'tan çıkınca (removeWatch). Hız yalnızca girişte aranır.
-   Şartlar yeniden sağlanırsa coin yeni saat ve yeni fiyatla girer.
+   emirBy[coin] = { t, p: ilk girdiği andaki fiyat, tip, tp, sl: yüzde, n: kaç kez girdiği, ara: şartı şu an bozuk }. İlk girişin fiyatı, saati, TP ve stop'u değişmez.
+   Coin yalnızca Devamlılık'tan çıkınca çıkar (removeWatch). İlgi 15 dakika öncekinin ya da Min. kat'ın altına inince ya da fiyat 15 dakika öncekinden yüksek olmayınca (emirAra) giriş biter;
+   giriş şartları yeniden sağlanınca yeni giriş sayılır (n artar). Hız yalnızca girişte aranır.
    Emir göndermez. Hız sayıları HIZ_TAZE'den eskiyse bakılmaz: uygulama uykudan kalkınca eski Hız ile yeni İlgi eşleşmesin. */
 var EMIR_KEY = "emir_v1", HIZ_TAZE = 5 * 60000, emirBy = nesne(EMIR_KEY);
 Object.keys(emirBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete emirBy[s]; });
@@ -711,7 +711,7 @@ function emirSarti(s, fiyat) {
   var k = x.kat.map(function(v) { return Number(katText(v)); });
   return Number(katText(h.ratio)) > Number(katText(e.ratio)) && k[2] > k[1] && k[2] > k[0];
 }
-/* Çıkış şartı oluştu mu. 15 dakika öncesi bilinmiyorsa karar verilmez, coin kalır. */
+/* Giriş bitti mi. 15 dakika öncesi bilinmiyorsa karar verilmez. */
 function emirBozuk(s, fiyat) {
   var i = interestBy[s], h = hotOf(s);
   if (!i || !i.pts || !i.pts.length) return false;
@@ -719,19 +719,20 @@ function emirBozuk(s, fiyat) {
   var e = oncekiP(i, h);
   return !!e && (Number(katText(h.ratio)) < Number(katText(e.ratio)) || (e.p > 0 && !(fiyat > e.p)));
 }
-/* Verisi alınamayan (bad) coin çıkarılmaz */
-function emirCik(bad) {
+/* Verisi alınamayan (bad) coine bakılmaz */
+function emirAra(bad) {
   Object.keys(emirBy).forEach(function(s) {
     var p = tickers[s] && Number(tickers[s].lastPrice);
-    if (bad.indexOf(s) < 0 && p > 0 && emirBozuk(s, p)) delete emirBy[s];
+    if (bad.indexOf(s) < 0 && p > 0 && emirBozuk(s, p)) emirBy[s].ara = true;
   });
 }
 function emirBul(bad) {
-  emirCik(bad);
+  emirAra(bad);
   watch.forEach(function(s) {
-    var p = tickers[s] && Number(tickers[s].lastPrice), tip = tipOf(s);
-    if (emirBy[s] || bad.indexOf(s) >= 0 || !(p > 0) || !tip || !emirSarti(s, p)) return;
-    emirBy[s] = { t: srvNow(), p: p, tip: tip, tp: TIP[tip].tp, sl: TIP[tip].sl };
+    var p = tickers[s] && Number(tickers[s].lastPrice), tip = tipOf(s), o = emirBy[s];
+    if ((o && !o.ara) || bad.indexOf(s) >= 0 || !(p > 0) || (!o && !tip) || !emirSarti(s, p)) return;
+    if (o) { o.n = (o.n || 1) + 1; o.ara = false; return; }
+    emirBy[s] = { t: srvNow(), p: p, tip: tip, tp: TIP[tip].tp, sl: TIP[tip].sl, n: 1 };
   });
   store(EMIR_KEY, emirBy);
 }
@@ -748,7 +749,9 @@ function emirCiz() {
     h.appendChild(el("b", "", "TP " + yaz(o.p * (1 + o.tp / 100)) + " · Stop " + yaz(o.p * (1 - o.sl / 100))));
     h.appendChild(el("span", "", o.tip + " · +%" + o.tp + " / -%" + String(o.sl).replace(".", ",")));
     d.appendChild(h);
-    d.appendChild(fiyatLine(s, "Giriş", o.p, o.t));
+    var g = fiyatLine(s, "Giriş", o.p, o.t);
+    g.appendChild(document.createTextNode(" · " + (o.n || 1) + ". giriş"));
+    d.appendChild(g);
     $("em").appendChild(d);
   });
 }
