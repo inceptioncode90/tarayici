@@ -48,6 +48,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
+.kopya{width:100%;height:48px;border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600}
+:empty + .kopya,:has(> .bos) + .kopya{display:none}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--cizgi);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
 .btns{display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr;gap:8px;max-width:528px;margin:0 auto}
 .btns button{height:48px;padding:0 4px;border:0;border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600;white-space:nowrap}
@@ -82,15 +84,18 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div id="p_hiz" role="tabpanel" aria-labelledby="t_hiz">
 <div id="hs"></div>
 <div id="hl"></div>
+<button class="kopya" type="button">Kopyala</button>
 </div>
 <div id="p_dev" role="tabpanel" aria-labelledby="t_dev" hidden>
 <div id="s"></div>
 <div id="ms"></div>
 <div id="mo"></div>
+<button class="kopya" type="button">Kopyala</button>
 </div>
 <div id="p_emir" role="tabpanel" aria-labelledby="t_emir" hidden>
 <div id="es"></div>
 <div id="em"></div>
+<button class="kopya" type="button">Kopyala</button>
 </div>
 
 <div class="bar">
@@ -996,6 +1001,31 @@ function sayfaAc(ad) {
   });
 }
 ["hiz", "dev", "emir"].forEach(function(k) { $("t_" + k).addEventListener("click", function() { sayfaAc(k); hizYaz(SAYFA_KEY, k); window.scrollTo(0, 0); }); });
+
+/* ---- Kopyala ---- Açık sayfanın listesini ekranda yazdığı gibi panoya koyar. */
+function kopyaMetni(panel) {
+  var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" +
+    ["hiz", "dev", "emir"].map(function(k) { return $("t_" + k).textContent; }).join(" · ");
+  return (bas + "\n" + panel.innerText).split("\n").map(function(x) { return x.trim(); })
+    .filter(function(x) { return x && x !== "✕" && !/^Kopyala/.test(x); }).join("\n");
+}
+function kopyaEski(metin) {
+  var a = document.createElement("textarea"), oldu = false;
+  a.value = metin; a.readOnly = true; a.style.cssText = "position:fixed;top:0;opacity:0";
+  document.body.appendChild(a); a.select();
+  try { oldu = document.execCommand("copy"); } catch (e) {}
+  a.remove();
+  return oldu;
+}
+document.querySelectorAll(".kopya").forEach(function(b) {
+  b.addEventListener("click", function() {
+    var metin = kopyaMetni(b.parentNode);
+    function yaz(oldu) { b.textContent = oldu ? "Kopyalandı" : "Kopyalanamadı"; setTimeout(function() { b.textContent = "Kopyala"; }, 1500); }
+    if (kopyaEski(metin)) { yaz(true); return; }
+    if (!navigator.clipboard) { yaz(false); return; }
+    navigator.clipboard.writeText(metin).then(function() { yaz(true); }, function() { yaz(false); });
+  });
+});
 
 /* ---- Kendiliğinden tarama ----
    Sayfa ekrandayken 3 dakikada bir (3 dk mumda dakikada bir) önce Hız, ardından Devamlılık taranır. Ayarlar açıkken beklenir: tarama kutuları kilitler. */
