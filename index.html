@@ -8,9 +8,10 @@
 :root{color-scheme:dark;--bg:#0d1420;--yuzey:#151f30;--cizgi:#24324a;--yazi:#eef2f7;--soluk:#93a3b8;--yesil:#2a8;--artis:#3c8;--dusus:#f07070}
 *{box-sizing:border-box}
 body{font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--yazi);margin:0 auto;padding:16px 16px 100px;max-width:560px}
-h1{font-size:20px;line-height:1.2;margin:0}
-.ust{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;margin-bottom:8px}
+h1{font-size:18px;line-height:1.2;margin:0 auto 0 0}
+.ust{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:8px}
 #btc{border:1px solid var(--cizgi);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--soluk);white-space:nowrap}
+#kopya{flex:none;width:84px;height:40px;padding:0;border:1px solid var(--cizgi);border-radius:8px;background:var(--yuzey);font-size:13px;font-weight:600}
 #btc b{font-weight:600;color:var(--yazi)}
 #btc span{display:inline-block}
 #btc .yarim{transform:rotate(45deg)}
@@ -48,8 +49,6 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
-.kopya{width:100%;height:48px;border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600}
-:empty + .kopya,:has(> .bos) + .kopya{display:none}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--cizgi);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
 .btns{display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr;gap:8px;max-width:528px;margin:0 auto}
 .btns button{height:48px;padding:0 4px;border:0;border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600;white-space:nowrap}
@@ -64,7 +63,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 </style>
 </head>
 <body>
-<div class="ust"><h1>Vadeli Tarayıcı</h1><div id="btc"></div></div>
+<div class="ust"><h1>Vadeli Tarayıcı</h1><div id="btc"></div><button id="kopya" type="button">Kopyala</button></div>
 <div id="settings" hidden>
 <h2>Hız ayarları</h2>
 <div id="hizAyar">
@@ -84,18 +83,15 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div id="p_hiz" role="tabpanel" aria-labelledby="t_hiz">
 <div id="hs"></div>
 <div id="hl"></div>
-<button class="kopya" type="button">Kopyala</button>
 </div>
 <div id="p_dev" role="tabpanel" aria-labelledby="t_dev" hidden>
 <div id="s"></div>
 <div id="ms"></div>
 <div id="mo"></div>
-<button class="kopya" type="button">Kopyala</button>
 </div>
 <div id="p_emir" role="tabpanel" aria-labelledby="t_emir" hidden>
 <div id="es"></div>
 <div id="em"></div>
-<button class="kopya" type="button">Kopyala</button>
 </div>
 
 <div class="bar">
@@ -1010,7 +1006,7 @@ function kopyaMetni(panel) {
   var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" +
     ["hiz", "dev", "emir"].map(function(k) { return $("t_" + k).textContent; }).join(" · ");
   return (bas + "\n" + panel.innerText).split("\n").map(function(x) { return x.trim(); })
-    .filter(function(x) { return x && x !== "✕" && !/^Kopyala/.test(x); }).join("\n");
+    .filter(function(x) { return x && x !== "✕"; }).join("\n");
 }
 function kopyaEski(metin) {
   var a = document.createElement("textarea"), oldu = false;
@@ -1020,14 +1016,12 @@ function kopyaEski(metin) {
   a.remove();
   return oldu;
 }
-document.querySelectorAll(".kopya").forEach(function(b) {
-  b.addEventListener("click", function() {
-    var metin = kopyaMetni(b.parentNode);
-    function yaz(oldu) { b.textContent = oldu ? "Kopyalandı" : "Kopyalanamadı"; setTimeout(function() { b.textContent = "Kopyala"; }, 1500); }
-    if (kopyaEski(metin)) { yaz(true); return; }
-    if (!navigator.clipboard) { yaz(false); return; }
-    navigator.clipboard.writeText(metin).then(function() { yaz(true); }, function() { yaz(false); });
-  });
+$("kopya").addEventListener("click", function() {
+  var metin = kopyaMetni(document.querySelector("[role=tabpanel]:not([hidden])"));
+  function yaz(oldu) { $("kopya").textContent = oldu ? "Kopyalandı" : "Olmadı"; setTimeout(function() { $("kopya").textContent = "Kopyala"; }, 1500); }
+  if (kopyaEski(metin)) { yaz(true); return; }
+  if (!navigator.clipboard) { yaz(false); return; }
+  navigator.clipboard.writeText(metin).then(function() { yaz(true); }, function() { yaz(false); });
 });
 
 /* ---- Kendiliğinden tarama ----
