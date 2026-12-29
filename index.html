@@ -896,6 +896,8 @@ function loadRoll(symbol) {
   var old = rollBy[symbol];
   if (old && srvNow() - old.at < 30000) return Promise.resolve(old);
   return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", STAY_H * HOUR / BAR + BARS + 1))]).then(function(res) {
+    /* boş yanıt "ilgi yok" değil, gelmeyen veridir: coin listeden çıkmasın */
+    if (!res[0].k.length || !(res[1].list || []).length) throw new Error("boş yanıt");
     var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, kapanis = {}, med = res[0].med, rec = { at: now, pts: [], med: med, k: mumlar15(res[0].k, res[1].list || []) };
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); kapanis[Number(c[0])] = Number(c[4]); });
     function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
