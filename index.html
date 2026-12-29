@@ -587,6 +587,7 @@ function removeWatch(symbol) {
   var i = watch.indexOf(symbol);
   if (i < 0) return;
   watch.splice(i, 1);
+  cikanYaz(symbol);
   delete stayBy[symbol];
   delete originBy[symbol];
   delete barajBy[symbol];
@@ -736,6 +737,35 @@ function emirBul(bad) {
   });
   store(EMIR_KEY, emirBy);
 }
+/* Emir'den çıkanlar: ekranda görünmez, Emir sayfasının Kopyala metnine eklenir. Sönen coinler unutulmasın, sonuç yalnız kalanlardan hesaplanmasın.
+   Kayıt: emirBy'daki girişler + { s: coin, ct, cp: çıkış anı ve fiyatı (bilinmiyorsa null), ay: ilk girişten önceki son kapanmış aylık mumun değişimi % ya da null }. En yeni CIKAN_N kayıt durur; "Her şeyi sıfırla" siler. */
+var CIKAN_KEY = "emir_cikan_v1", CIKAN_N = 300;
+function cikanOku() { var v = restore(CIKAN_KEY, []); return Array.isArray(v) ? v : []; }
+function cikanYaz(s) {
+  var o = emirBy[s], x = tickers[s];
+  if (!o) return;
+  var k = { s: s, t: o.t, p: o.p, tip: o.tip, n: o.n || 1, g: o.g, ct: srvNow(), cp: x ? Number(x.lastPrice) : null, ay: null };
+  store(CIKAN_KEY, cikanOku().concat(k).slice(-CIKAN_N));
+  get(klinePath(s, "M", 3)).then(function(r) {
+    var m = (r.list || []).filter(function(c) { return Number(c[0]) < ahgBas("M", k.t); })[0], l = cikanOku();
+    if (!m || !(Number(m[1]) > 0)) return;
+    l.forEach(function(c) { if (c.s === s && c.ct === k.ct) c.ay = (Number(m[4]) / Number(m[1]) - 1) * 100; });
+    store(CIKAN_KEY, l);
+  }).catch(function() {});
+}
+function cikanMetni() {
+  function yuzde(v) { return ahgYuzde(v).textContent; }
+  function fiyat(v) { return String(Number(v.toPrecision(6))); }
+  var l = cikanOku();
+  return !l.length ? "" : "\nEmir'den çıkanlar (" + l.length + ")\n" + l.reverse().map(function(c) {
+    var yaz = [c.s, c.tip, "kapanan ay " + yuzde(c.ay)];
+    for (var n = 1; n <= c.n; n++) {
+      var g = n === 1 ? c : (c.g || {})[n];
+      yaz.push(n + ". giriş " + (g ? fiyat(g.p) + " " + gunSaat(g.t) + (c.cp ? " " + yuzde((c.cp / g.p - 1) * 100) : "") : "–"));
+    }
+    return yaz.concat("çıkış " + (c.cp ? fiyat(c.cp) : "–") + " " + gunSaat(c.ct)).join(" · ");
+  }).join("\n");
+}
 /* En yeni giren üstte */
 function emirCiz() {
   var l = Object.keys(emirBy).sort(function(a, b) { return emirBy[b].t - emirBy[a].t; });
@@ -760,8 +790,8 @@ function emirCiz() {
    Solda kalın yazan: son kapanmış mumun açılışından kapanışına. Sağdaki "açık": açık mumun açılışından şimdiki fiyata. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
    ahgBy[coin] = { M, W, D }: her biri { t: açık mumun açılışı, o: açılış fiyatı, k: son kapanan mumun değişimi % ya da null }. Yalnızca sayfa açıkken, yeni mum başlayınca yeniden istenir. */
 var AHG_MUM = [["Aylık", "M"], ["Haftalık", "W"], ["Günlük", "D"]], ahgBy = {}, ahgMesgul = false;
-function ahgBas(m) {
-  var d = new Date(srvNow());
+function ahgBas(m, t) { /* t anındaki (verilmezse şu anki) mumun açılışı */
+  var d = new Date(t || srvNow());
   return m === "M" ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (m === "W" ? (d.getUTCDay() + 6) % 7 : 0));
 }
 function ahgMum(s, m) { var o = ahgBy[s] && ahgBy[s][m]; return o && o.t === ahgBas(m) ? o : null; }
@@ -1015,7 +1045,7 @@ $("sifirla").addEventListener("click", function() {
   if (busy.move || $("go").disabled) return;
   if (!confirm("Bütün listeler silinsin, ayarlar varsayılana dönsün mü?")) return;
   staleTab = false;
-  [H_AYAR, H_LISTE, H_SILINEN, H_SON, WATCH_KEY, STAY_KEY, ORIGIN_KEY, BARAJ_KEY, EMIR_KEY, ELLE_KEY, SAYFA_KEY].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+  [H_AYAR, H_LISTE, H_SILINEN, H_SON, WATCH_KEY, STAY_KEY, ORIGIN_KEY, BARAJ_KEY, EMIR_KEY, CIKAN_KEY, ELLE_KEY, SAYFA_KEY].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
   /* tarayıcı yenilemede kutuların eski değerini geri getirebilir: varsayılanlar kaydedilir */
   fields.forEach(function(id) { var e = $(id); e.value = e.defaultValue; e.checked = e.defaultChecked; });
   save();
@@ -1060,7 +1090,7 @@ function sayfaAc(ad) {
 function kopyaMetni(panel) {
   var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" +
     ["hiz", "dev", "emir", "ahg"].map(function(k) { return $("t_" + k).textContent; }).join(" · ");
-  return (bas + "\n" + panel.innerText).split("\n").map(function(x) { return x.trim(); })
+  return (bas + "\n" + panel.innerText + (panel.id === "p_emir" ? cikanMetni() : "")).split("\n").map(function(x) { return x.trim(); })
     .filter(function(x) { return x && x !== "✕"; }).join("\n");
 }
 function kopyaEski(metin) {
