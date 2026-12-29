@@ -22,7 +22,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--artis);outline-offset:2px}
 #settings{background:var(--yuzey);border-radius:12px;padding:4px 14px;margin-bottom:12px}
 h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
-#hizAyar + h2{border-top:1px solid var(--cizgi);margin-top:0;padding-top:12px}
+#hizAyar + h2,.f + h2{border-top:1px solid var(--cizgi);margin-top:0;padding-top:12px}
 .f{display:grid;grid-template-columns:1fr auto 84px 28px;gap:10px;align-items:center;min-height:56px}
 .f + .f{border-top:1px solid var(--cizgi)}
 .f label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
@@ -92,6 +92,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
 <div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="0.5" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
 <div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
+<h2>AHG ayarları</h2>
+<div class="f"><label for="a_atr">Oynaklık</label><span>en az</span><input id="a_atr" type="number" inputmode="decimal" value="0" step="any"><span>%</span></div>
 <button id="sifirla" type="button">Her şeyi sıfırla</button>
 </div>
 <div class="sayfalar" role="tablist"><button id="t_hiz" type="button" role="tab" aria-controls="p_hiz">Hız</button><button id="t_dev" type="button" role="tab" aria-controls="p_dev">Devam</button><button id="t_emir" type="button" role="tab" aria-controls="p_emir">Emir</button><button id="t_ahg" type="button" role="tab" aria-controls="p_ahg">AHG</button></div>
@@ -860,9 +862,19 @@ function yuzdeYaz(v) {
   v = Number(v.toFixed(1));
   return el("span", v > 0 ? "up" : v < 0 ? "down" : "", (v > 0 ? "+" : v < 0 ? "-" : "") + "%" + Math.abs(v).toFixed(1));
 }
+/* Oynaklık eşiği (%): altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Oynaklığı ölçülmemiş coin görünür. */
+var A_AYAR = "ahg_ayar_v1", ahgEsik;
+function ahgAyarOku() { var v = Number(nesne(A_AYAR).atr); ahgEsik = v > 0 && isFinite(v) ? v : 0; $("a_atr").value = ahgEsik; }
+ahgAyarOku();
+$("a_atr").addEventListener("change", function(e) {
+  var v = Number(e.target.value.replace(",", "."));
+  hizYaz(A_AYAR, { atr: v > 0 && isFinite(v) ? v : 0 }); ahgAyarOku(); ahgYaz();
+});
+window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); ahgYaz(); } });
+function ahgGorunur(s) { var a = atrBy[s]; return !a || a.v === null || Number(a.v.toFixed(2)) >= ahgEsik; } /* kartta yazan sayıyla kıyas */
 function ahgYaz() {
   function ay(s) { var o = ahgMum(s, "M"); return o && o.k !== null ? o.k : 1e9; }
-  var l = Object.keys(emirBy).sort(function(a, b) { return ay(a) - ay(b) || emirBy[b].t - emirBy[a].t; });
+  var l = Object.keys(emirBy).filter(ahgGorunur).sort(function(a, b) { return ay(a) - ay(b) || emirBy[b].t - emirBy[a].t; });
   $("t_ahg").textContent = "AHG (" + l.length + ")";
   $("ahg").textContent = "";
   if (!l.length) { $("ahg").appendChild(el("p", "bos", "Liste boş.")); return; }
@@ -1094,7 +1106,7 @@ $("sifirla").addEventListener("click", function() {
   if (busy.move || $("go").disabled) return;
   if (!confirm("Bütün listeler silinsin, ayarlar varsayılana dönsün mü?")) return;
   staleTab = false;
-  [H_AYAR, H_LISTE, H_SILINEN, H_SON, WATCH_KEY, STAY_KEY, ORIGIN_KEY, BARAJ_KEY, EMIR_KEY, CIKAN_KEY, ELLE_KEY, SAYFA_KEY].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+  [H_AYAR, H_LISTE, H_SILINEN, H_SON, WATCH_KEY, STAY_KEY, ORIGIN_KEY, BARAJ_KEY, EMIR_KEY, CIKAN_KEY, ELLE_KEY, SAYFA_KEY, A_AYAR].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
   /* tarayıcı yenilemede kutuların eski değerini geri getirebilir: varsayılanlar kaydedilir */
   fields.forEach(function(id) { var e = $(id); e.value = e.defaultValue; e.checked = e.defaultChecked; });
   save();
