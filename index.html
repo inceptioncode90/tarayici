@@ -39,13 +39,27 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .r{padding:10px 0 12px;border-top:1px solid var(--cizgi)}
 .line{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
 .line b{font-size:17px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
-.line b small{font-size:12px;font-weight:400;color:var(--soluk);margin-left:3px}
+.tip{display:inline-block;vertical-align:2px;padding:1px 7px;border-radius:6px;font-size:11px;font-style:normal;font-weight:600;line-height:16px}
+.t-amiral{color:#f2c94c;background:#f2c94c26}
+.t-elit{color:#bd9cf8;background:#bd9cf826}
+.t-orta{color:#6cb6f2;background:#6cb6f226}
+.t-sig{color:#f29a63;background:#f29a6326}
 .line span{white-space:nowrap}
 .line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
 .ilgi{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
 .ilgi b{font-size:15px;color:var(--yazi)}
 .ilgi.yok b{color:var(--soluk);font-weight:400}
 .orijin{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
+/* sütunlu satır (Emir girişleri, AHG): alt alta hizalı; inline-block, Kopyala'da tek satır kalsın diye */
+.sut{font-size:13px;line-height:1.7;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sut > *{display:inline-block}
+.sut b{color:var(--yazi);font-weight:600}
+.giris > :nth-child(1){width:19%}
+.giris > :nth-child(2){width:27%}
+.giris > :nth-child(3){width:29%}
+.giris > :nth-child(4){width:21%;text-align:right}
+.mumlar > :nth-child(1){width:24%}
+.mumlar > :nth-child(2){width:28%;font-size:15px;font-weight:600}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
@@ -598,11 +612,11 @@ function removeWatch(symbol) {
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
-/* kart başı: sembol, fiyat, 24s %, ✕ (onDel yoksa ✕ de yok) */
+/* kart başı: sembol, fiyat, 24s %, ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
 function cardTop(symbol, onDel) {
-  var x = tickers[symbol], top = el("div", "line");
+  var x = tickers[symbol], tip = tipOf(symbol) || (emirBy[symbol] || {}).tip, top = el("div", "line");
   var ad = el("b", "", symbol.replace(/USDT$/, ""));
-  ad.appendChild(el("small", "", "USDT"));
+  if (tip) { ad.appendChild(document.createTextNode(" ")); ad.appendChild(el("i", "tip " + TIP_RENK[tip], tip)); }
   top.appendChild(ad);
   if (x) {
     var p = Number(x.price24hPcnt) * 100;
@@ -658,15 +672,23 @@ function gunSaat(t) {
   var a = new Date(t);
   return (a.toDateString() === new Date(srvNow()).toDateString() ? "" : a.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + hhmm(t);
 }
+/* fiyatı Bybit'teki hane sayısıyla yazar */
+function fiyatYaz(symbol, fiyat) {
+  var x = tickers[symbol];
+  return x ? fiyat.toFixed((String(x.lastPrice).split(".")[1] || "").length) : String(Number(fiyat.toPrecision(5)));
+}
+/* alt alta hizalı sütunlar; aradaki boşluk Kopyala metninde sütunları ayırır */
+function sutunlar(ad, l) {
+  var d = el("div", "sut " + ad);
+  l.forEach(function(e, i) { if (i) d.appendChild(document.createTextNode(" ")); d.appendChild(e); });
+  return d;
+}
 /* Orijin ve Baraj satırları: ad fiyat · saat · o fiyattan beri değişim. Yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. */
 function fiyatLine(symbol, ad, fiyat, t) {
-  var x = tickers[symbol], hane = x ? (String(x.lastPrice).split(".")[1] || "").length : 0;
-  var d = el("div", "orijin", ad + " " + (x ? fiyat.toFixed(hane) : Number(fiyat.toPrecision(5))) + " · " + gunSaat(t));
+  var x = tickers[symbol], d = el("div", "orijin", ad + " " + fiyatYaz(symbol, fiyat) + " · " + gunSaat(t));
   if (x) {
-    var p = (Number(x.lastPrice) / fiyat - 1) * 100;
     d.appendChild(document.createTextNode(" · "));
-    p = Number(p.toFixed(1)); /* yuvarlanınca sıfırsa işaretsiz ve renksiz */
-    d.appendChild(el("span", p > 0 ? "up" : p < 0 ? "down" : "", (p > 0 ? "+" : p < 0 ? "-" : "") + "%" + Math.abs(p).toFixed(1)));
+    d.appendChild(yuzdeYaz((Number(x.lastPrice) / fiyat - 1) * 100));
   }
   return d;
 }
@@ -701,6 +723,7 @@ function renderMove() {
    Emir göndermez. Hız sayıları HIZ_TAZE'den eskiyse bakılmaz: uygulama uykudan kalkınca eski Hız ile yeni İlgi eşleşmesin. */
 var EMIR_KEY = "emir_v1", HIZ_TAZE = 5 * 60000, emirBy = nesne(EMIR_KEY);
 Object.keys(emirBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete emirBy[s]; });
+var TIP_RENK = { Amiral: "t-amiral", Elit: "t-elit", Orta: "t-orta", "Sığ": "t-sig" };
 function tipOf(s) {
   var k = kaldirac[s];
   return s === "BTCUSDT" || s === "ETHUSDT" ? "Amiral" : !k ? null : k >= 75 ? "Elit" : k >= 50 ? "Orta" : "Sığ";
@@ -738,27 +761,31 @@ function emirBul(bad) {
   store(EMIR_KEY, emirBy);
 }
 /* Emir'den çıkanlar: ekranda görünmez, Emir sayfasının Kopyala metnine eklenir. Sönen coinler unutulmasın, sonuç yalnız kalanlardan hesaplanmasın.
-   Kayıt: emirBy'daki girişler + { s: coin, ct, cp: çıkış anı ve fiyatı (bilinmiyorsa null), ay: ilk girişten önceki son kapanmış aylık mumun değişimi % ya da null }. En yeni CIKAN_N kayıt durur; "Her şeyi sıfırla" siler. */
+   Kayıt: emirBy'daki girişler + { s: coin, ct, cp: çıkış anı ve fiyatı (bilinmiyorsa null), ay: ilk girişten önceki son kapanmış aylık mumun değişimi %, öyle bir mum yoksa null, henüz sorulmadıysa yok }. En yeni CIKAN_N kayıt durur; "Her şeyi sıfırla" siler. */
 var CIKAN_KEY = "emir_cikan_v1", CIKAN_N = 300;
 function cikanOku() { var v = restore(CIKAN_KEY, []); return Array.isArray(v) ? v : []; }
 function cikanYaz(s) {
   var o = emirBy[s], x = tickers[s];
   if (!o) return;
-  var k = { s: s, t: o.t, p: o.p, tip: o.tip, n: o.n || 1, g: o.g, ct: srvNow(), cp: x ? Number(x.lastPrice) : null, ay: null };
+  var k = { s: s, t: o.t, p: o.p, tip: o.tip, n: o.n || 1, g: o.g, ct: srvNow(), cp: x ? Number(x.lastPrice) : null };
   store(CIKAN_KEY, cikanOku().concat(k).slice(-CIKAN_N));
-  get(klinePath(s, "M", 3)).then(function(r) {
-    var m = (r.list || []).filter(function(c) { return Number(c[0]) < ahgBas("M", k.t); })[0], l = cikanOku();
-    if (!m || !(Number(m[1]) > 0)) return;
-    l.forEach(function(c) { if (c.s === s && c.ct === k.ct) c.ay = (Number(m[4]) / Number(m[1]) - 1) * 100; });
-    store(CIKAN_KEY, l);
-  }).catch(function() {});
+}
+/* Eksik ay yüzdelerini tamamlar; gelmeyen sonraki kontrolde yeniden istenir */
+function cikanAy() {
+  pool(cikanOku().filter(function(c) { return c.ay === undefined; }), PAR, function(k) {
+    return get(klinePath(k.s, "M", 3)).then(function(r) {
+      var m = (r.list || []).filter(function(c) { return Number(c[0]) < ahgBas("M", k.t); })[0], l = cikanOku();
+      l.forEach(function(c) { if (c.s === k.s && c.ct === k.ct) c.ay = m && Number(m[1]) > 0 ? (Number(m[4]) / Number(m[1]) - 1) * 100 : null; });
+      store(CIKAN_KEY, l);
+    }).catch(function() {});
+  });
 }
 function cikanMetni() {
-  function yuzde(v) { return ahgYuzde(v).textContent; }
+  function yuzde(v) { return yuzdeYaz(v).textContent; }
   function fiyat(v) { return String(Number(v.toPrecision(6))); }
   var l = cikanOku();
   return !l.length ? "" : "\nEmir'den çıkanlar (" + l.length + ")\n" + l.reverse().map(function(c) {
-    var yaz = [c.s, c.tip, "kapanan ay " + yuzde(c.ay)];
+    var yaz = [c.s, c.tip, "kapanan ay " + yuzde(c.ay === undefined ? null : c.ay)];
     for (var n = 1; n <= c.n; n++) {
       var g = n === 1 ? c : (c.g || {})[n];
       yaz.push(n + ". giriş " + (g ? fiyat(g.p) + " " + gunSaat(g.t) + (c.cp ? " " + yuzde((c.cp / g.p - 1) * 100) : "") : "–"));
@@ -777,9 +804,8 @@ function emirCiz() {
     d.appendChild(cardTop(s));
     for (var n = 1; n <= (o.n || 1); n++) {
       /* fiyatı kaydedilmemiş eski giriş "–" yazar */
-      var g = n === 1 ? o : (o.g || {})[n], satir = g ? fiyatLine(s, n + ". giriş", g.p, g.t) : el("div", "orijin", n + ". giriş –");
-      if (n === 1) satir.appendChild(document.createTextNode(" · " + o.tip));
-      d.appendChild(satir);
+      var g = n === 1 ? o : (o.g || {})[n], x = tickers[s];
+      d.appendChild(sutunlar("giris", [el("span", "", n + ". giriş")].concat(g ? [el("b", "", fiyatYaz(s, g.p)), el("span", "", gunSaat(g.t)), yuzdeYaz(x ? (Number(x.lastPrice) / g.p - 1) * 100 : null)] : el("span", "", "–"))));
     }
     $("em").appendChild(d);
   });
@@ -810,7 +836,8 @@ function ahgYukle() {
     }).catch(function() {});
   }).then(function() { ahgMesgul = false; ahgYaz(); });
 }
-function ahgYuzde(v) {
+/* yuvarlanınca sıfırsa işaretsiz ve renksiz */
+function yuzdeYaz(v) {
   if (v === null) return el("span", "", "–");
   v = Number(v.toFixed(1));
   return el("span", v > 0 ? "up" : v < 0 ? "down" : "", (v > 0 ? "+" : v < 0 ? "-" : "") + "%" + Math.abs(v).toFixed(1));
@@ -822,14 +849,12 @@ function ahgYaz() {
   $("ahg").textContent = "";
   if (!l.length) { $("ahg").appendChild(el("p", "bos", "Liste boş.")); return; }
   l.forEach(function(s) {
-    var d = el("div", "r"), x = tickers[s], ust = cardTop(s);
-    ust.querySelector("small").textContent += " · " + emirBy[s].tip;
-    d.appendChild(ust);
+    var d = el("div", "r"), x = tickers[s];
+    d.appendChild(cardTop(s));
     AHG_MUM.forEach(function(m) {
-      var o = ahgMum(s, m[1]), h = el("div", "ilgi"), b = el("b", "", m[0] + " "), k = el("span", "", "açık ");
-      b.appendChild(ahgYuzde(o ? o.k : null));
-      k.appendChild(ahgYuzde(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
-      h.appendChild(b); h.appendChild(k); d.appendChild(h);
+      var o = ahgMum(s, m[1]), acik = el("span", "", "açık ");
+      acik.appendChild(yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
+      d.appendChild(sutunlar("mumlar", [el("b", "", m[0]), yuzdeYaz(o ? o.k : null), acik]));
     });
     $("ahg").appendChild(d);
   });
@@ -971,7 +996,7 @@ function btcBak() {
 function moveCheck() {
   if (busy.move) return;
   btcBak();
-  if (!watch.length) { renderMove(); haberVer(); return; }
+  if (!watch.length) { renderMove(); cikanAy(); haberVer(); return; }
   busy.move = true; lock("move", true);
   msYaz("Fiyatlar kontrol ediliyor...");
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
@@ -985,6 +1010,7 @@ function moveCheck() {
     pruneStale();
     orijinleriBul();
     if (!tickErr) emirBul(failed);
+    cikanAy();
     renderMove();
     /* hiç veri gelmediyse "Veri alınamadı"; her durumda gelmeyen coinlerin adı yazılır */
     var none = tickErr && watch.length && failed.length >= watch.length;
