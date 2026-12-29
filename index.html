@@ -57,7 +57,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .btns button:disabled{opacity:.5}
 .b_set.sel{box-shadow:inset 0 0 0 2px var(--yesil)}
 #go,#h_tara,#e_go,#a_go{background:#1c7f64;color:#fff}
-.sayfalar{display:grid;grid-template-columns:1fr 1.2fr 1fr .7fr;gap:4px;padding:4px;margin-bottom:12px;border-radius:12px;background:var(--yuzey)}
+.sayfalar{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;border-radius:12px;background:var(--yuzey)}
 .sayfalar button{height:44px;padding:0;white-space:nowrap;border:0;border-radius:9px;background:none;color:var(--soluk);font-weight:600}
 .sayfalar button[aria-selected=true]{background:var(--cizgi);color:var(--yazi)}
 </style>
@@ -789,6 +789,7 @@ function ahgYuzde(v) {
 }
 function ahgYaz() {
   var l = Object.keys(emirBy).sort(function(a, b) { return emirBy[b].t - emirBy[a].t; });
+  $("t_ahg").textContent = "AHG (" + l.length + ")";
   $("ahg").textContent = "";
   if (!l.length) { $("ahg").appendChild(el("p", "bos", "Liste boş.")); return; }
   l.forEach(function(s) {
