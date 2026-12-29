@@ -94,6 +94,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
 <h2>AHG ayarları</h2>
 <div class="f"><label for="a_atr">Oynaklık</label><span>en az</span><input id="a_atr" type="number" inputmode="decimal" value="0" step="any"><span>%</span></div>
+<div class="f"><label for="a_hac">24s hacim</label><span>en az</span><input id="a_hac" type="number" inputmode="decimal" value="0" step="any"><span>M$</span></div>
+<div class="f"><label for="a_ap">AP</label><span>en az</span><input id="a_ap" type="number" inputmode="decimal" value="0" step="any"><span>M$</span></div>
 <button id="sifirla" type="button">Her şeyi sıfırla</button>
 </div>
 <div class="sayfalar" role="tablist"><button id="t_hiz" type="button" role="tab" aria-controls="p_hiz">Hız</button><button id="t_dev" type="button" role="tab" aria-controls="p_dev">Devam</button><button id="t_emir" type="button" role="tab" aria-controls="p_emir">Emir</button><button id="t_ahg" type="button" role="tab" aria-controls="p_ahg">AHG</button></div>
@@ -862,16 +864,27 @@ function yuzdeYaz(v) {
   v = Number(v.toFixed(1));
   return el("span", v > 0 ? "up" : v < 0 ? "down" : "", (v > 0 ? "+" : v < 0 ? "-" : "") + "%" + Math.abs(v).toFixed(1));
 }
-/* Oynaklık eşiği (%): altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Oynaklığı ölçülmemiş coin görünür. */
-var A_AYAR = "ahg_ayar_v1", ahgEsik;
-function ahgAyarOku() { var v = Number(nesne(A_AYAR).atr); ahgEsik = v > 0 && isFinite(v) ? v : 0; $("a_atr").value = ahgEsik; }
+/* AHG eşikleri: oynaklık (%), 24 saatlik hacim ve şu anki açık pozisyon (M$). Birinin altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Verisi olmayan coin görünür. */
+var A_AYAR = "ahg_ayar_v1", A_KUTU = ["atr", "hac", "ap"], ahgEsik;
+function ahgSayi(v) { v = Number(v); return v > 0 && isFinite(v) ? v : 0; }
+function ahgAyarOku() {
+  var k = nesne(A_AYAR);
+  ahgEsik = {};
+  A_KUTU.forEach(function(a) { ahgEsik[a] = ahgSayi(k[a]); $("a_" + a).value = ahgEsik[a]; });
+}
 ahgAyarOku();
-$("a_atr").addEventListener("change", function(e) {
-  var v = Number(e.target.value.replace(",", "."));
-  hizYaz(A_AYAR, { atr: v > 0 && isFinite(v) ? v : 0 }); ahgAyarOku(); ahgYaz();
+A_KUTU.forEach(function(a) {
+  $("a_" + a).addEventListener("change", function(e) {
+    ahgEsik[a] = ahgSayi(e.target.value.replace(",", "."));
+    hizYaz(A_AYAR, ahgEsik); ahgAyarOku(); ahgYaz();
+  });
 });
 window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); ahgYaz(); } });
-function ahgGorunur(s) { var a = atrBy[s]; return !a || a.v === null || Number(a.v.toFixed(2)) >= ahgEsik; } /* kartta yazan sayıyla kıyas */
+function ahgGorunur(s) {
+  var a = atrBy[s], x = tickers[s];
+  if (a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr) return false; /* kartta yazan sayıyla kıyas */
+  return !x || !(Number(x.turnover24h) < ahgEsik.hac * 1e6 || Number(x.openInterestValue) < ahgEsik.ap * 1e6);
+}
 function ahgYaz() {
   function oynaklik(s) { var a = atrBy[s]; return a && a.v !== null ? Number(a.v.toFixed(2)) : -1; } /* kartta yazan sayı */
   var l = Object.keys(emirBy).filter(ahgGorunur).sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
