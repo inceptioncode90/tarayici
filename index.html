@@ -757,7 +757,7 @@ function emirCiz() {
 
 /* ---- AHG (aylık, haftalık, günlük) ----
    Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi; son kapanmış aylık mumda en çok düşen üstte, kapanmış ayı olmayan altta. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
-   Kalın yazan: açık mumun açılışından şimdiki fiyata. "kapanan": son kapanmış mumun açılışından kapanışına. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
+   Solda kalın yazan: son kapanmış mumun açılışından kapanışına. Sağdaki "açık": açık mumun açılışından şimdiki fiyata. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
    ahgBy[coin] = { M, W, D }: her biri { t: açık mumun açılışı, o: açılış fiyatı, k: son kapanan mumun değişimi % ya da null }. Yalnızca sayfa açıkken, yeni mum başlayınca yeniden istenir. */
 var AHG_MUM = [["Aylık", "M"], ["Haftalık", "W"], ["Günlük", "D"]], ahgBy = {}, ahgMesgul = false;
 function ahgBas(m) {
@@ -795,9 +795,9 @@ function ahgYaz() {
     var d = el("div", "r"), x = tickers[s];
     d.appendChild(cardTop(s));
     AHG_MUM.forEach(function(m) {
-      var o = ahgMum(s, m[1]), h = el("div", "ilgi"), b = el("b", "", m[0] + " "), k = el("span", "", "kapanan ");
-      b.appendChild(ahgYuzde(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
-      k.appendChild(ahgYuzde(o ? o.k : null));
+      var o = ahgMum(s, m[1]), h = el("div", "ilgi"), b = el("b", "", m[0] + " "), k = el("span", "", "açık ");
+      b.appendChild(ahgYuzde(o ? o.k : null));
+      k.appendChild(ahgYuzde(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
       h.appendChild(b); h.appendChild(k); d.appendChild(h);
     });
     $("ahg").appendChild(d);
