@@ -694,13 +694,12 @@ function renderMove() {
 /* ---- Emir ----
    Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyük ve coin Hız barajlarını o anda da geçiyor (kart soluk değil),
    fiyat da İlgi'nin kıyaslandığı o andaki fiyattan yüksek (hacim satışla da artar: düşen coin girmesin).
-   emirBy[coin] = { t, p: ilk girdiği andaki fiyat, tip, tp, sl: yüzde, n: kaç kez girdiği, ara: şartı şu an bozuk }. İlk girişin fiyatı, saati, TP ve stop'u değişmez.
+   emirBy[coin] = { t, p: ilk girdiği andaki fiyat, tip, n: kaç kez girdiği, g: sonraki girişler { giriş numarası: { t, p } }, ara: şartı şu an bozuk }. İlk girişin fiyatı ve saati değişmez.
    Coin yalnızca Devamlılık'tan çıkınca çıkar (removeWatch). İlgi 15 dakika öncekinin ya da Min. kat'ın altına inince ya da fiyat 15 dakika öncekinden yüksek olmayınca (emirAra) giriş biter;
    giriş şartları yeniden sağlanınca yeni giriş sayılır (n artar). Hız yalnızca girişte aranır.
    Emir göndermez. Hız sayıları HIZ_TAZE'den eskiyse bakılmaz: uygulama uykudan kalkınca eski Hız ile yeni İlgi eşleşmesin. */
 var EMIR_KEY = "emir_v1", HIZ_TAZE = 5 * 60000, emirBy = nesne(EMIR_KEY);
 Object.keys(emirBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete emirBy[s]; });
-var TIP = { Amiral: { tp: 12, sl: 1.5 }, Elit: { tp: 15, sl: 3 }, Orta: { tp: 21, sl: 5 }, "Sığ": { tp: 33, sl: 5 } };
 function tipOf(s) {
   var k = kaldirac[s];
   return s === "BTCUSDT" || s === "ETHUSDT" ? "Amiral" : !k ? null : k >= 75 ? "Elit" : k >= 50 ? "Orta" : "Sığ";
@@ -732,8 +731,8 @@ function emirBul(bad) {
   watch.forEach(function(s) {
     var p = tickers[s] && Number(tickers[s].lastPrice), tip = tipOf(s), o = emirBy[s];
     if ((o && !o.ara) || bad.indexOf(s) >= 0 || !(p > 0) || (!o && !tip) || !emirSarti(s, p)) return;
-    if (o) { o.n = (o.n || 1) + 1; o.ara = false; return; }
-    emirBy[s] = { t: srvNow(), p: p, tip: tip, tp: TIP[tip].tp, sl: TIP[tip].sl, n: 1 };
+    if (o) { o.n = (o.n || 1) + 1; (o.g = o.g || {})[o.n] = { t: srvNow(), p: p }; o.ara = false; return; }
+    emirBy[s] = { t: srvNow(), p: p, tip: tip, n: 1 };
   });
   store(EMIR_KEY, emirBy);
 }
@@ -744,15 +743,14 @@ function emirCiz() {
   $("em").textContent = "";
   if (!l.length) { $("em").appendChild(el("p", "bos", "Liste boş.")); return; }
   l.forEach(function(s) {
-    var o = emirBy[s], x = tickers[s], d = el("div", "r"), h = el("div", "ilgi");
-    function yaz(v) { return x ? v.toFixed((String(x.lastPrice).split(".")[1] || "").length) : String(Number(v.toPrecision(5))); }
+    var o = emirBy[s], d = el("div", "r");
     d.appendChild(cardTop(s));
-    h.appendChild(el("b", "", "TP " + yaz(o.p * (1 + o.tp / 100)) + " · Stop " + yaz(o.p * (1 - o.sl / 100))));
-    h.appendChild(el("span", "", o.tip + " · +%" + o.tp + " / -%" + String(o.sl).replace(".", ",")));
-    d.appendChild(h);
-    var g = fiyatLine(s, "Giriş", o.p, o.t);
-    g.appendChild(document.createTextNode(" · " + (o.n || 1) + ". giriş"));
-    d.appendChild(g);
+    for (var n = 1; n <= (o.n || 1); n++) {
+      /* fiyatı kaydedilmemiş eski giriş "–" yazar */
+      var g = n === 1 ? o : (o.g || {})[n], satir = g ? fiyatLine(s, n + ". giriş", g.p, g.t) : el("div", "orijin", n + ". giriş –");
+      if (n === 1) satir.appendChild(document.createTextNode(" · " + o.tip));
+      d.appendChild(satir);
+    }
     $("em").appendChild(d);
   });
 }
