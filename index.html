@@ -715,13 +715,13 @@ function renderMove() {
 }
 
 /* ---- Emir ----
-   Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyük ve coin Hız barajlarını o anda da geçiyor (kart soluk değil),
+   Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyüğünün en az %90'ı (EMIR_HIZ: ufak yavaşlama affedilir, sönen girmez) ve coin Hız barajlarını o anda da geçiyor (kart soluk değil),
    fiyat da İlgi'nin kıyaslandığı o andaki fiyattan yüksek (hacim satışla da artar: düşen coin girmesin).
    emirBy[coin] = { t, p: ilk girdiği andaki fiyat, tip, n: kaç kez girdiği, g: sonraki girişler { giriş numarası: { t, p } }, ara: şartı şu an bozuk }. İlk girişin fiyatı ve saati değişmez.
    Coin yalnızca Devamlılık'tan çıkınca çıkar (removeWatch). İlgi 15 dakika öncekinin ya da Min. kat'ın altına inince ya da fiyat 15 dakika öncekinden yüksek olmayınca (emirAra) giriş biter;
    giriş şartları yeniden sağlanınca yeni giriş sayılır (n artar). Hız yalnızca girişte aranır.
    Emir göndermez. Hız sayıları HIZ_TAZE'den eskiyse bakılmaz: uygulama uykudan kalkınca eski Hız ile yeni İlgi eşleşmesin. */
-var EMIR_KEY = "emir_v1", HIZ_TAZE = 5 * 60000, emirBy = nesne(EMIR_KEY);
+var EMIR_KEY = "emir_v1", EMIR_HIZ = 0.9, HIZ_TAZE = 5 * 60000, emirBy = nesne(EMIR_KEY);
 Object.keys(emirBy).forEach(function(s) { if (watch.indexOf(s) < 0) delete emirBy[s]; });
 var TIP_RENK = { Amiral: "t-amiral", Elit: "t-elit", Orta: "t-orta", "Sığ": "t-sig" };
 function tipOf(s) {
@@ -733,7 +733,7 @@ function emirSarti(s, fiyat) {
   var i = interestBy[s], h = hotOf(s), e = i && oncekiP(i, h), x = hizListe[s];
   if (!e || !x || !(srvNow() - x.olcum < HIZ_TAZE) || x.kat.length < 3 || !hizGecti(x, hizAyar) || !(fiyat > e.p)) return false;
   var k = x.kat.map(function(v) { return Number(katText(v)); });
-  return Number(katText(h.ratio)) > Number(katText(e.ratio)) && k[2] > k[1] && k[2] > k[0];
+  return Number(katText(h.ratio)) > Number(katText(e.ratio)) && k[2] >= EMIR_HIZ * Math.max(k[0], k[1]) - 1e-9;
 }
 /* Giriş bitti mi. 15 dakika öncesi bilinmiyorsa karar verilmez. */
 function emirBozuk(s, fiyat) {
