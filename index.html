@@ -756,7 +756,7 @@ function emirCiz() {
 }
 
 /* ---- AHG (aylık, haftalık, günlük) ----
-   Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi, Emir'in sırasıyla. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
+   Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi; son kapanmış aylık mumda en çok düşen üstte, kapanmış ayı olmayan altta. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
    Kalın yazan: açık mumun açılışından şimdiki fiyata. "kapanan": son kapanmış mumun açılışından kapanışına. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
    ahgBy[coin] = { M, W, D }: her biri { t: açık mumun açılışı, o: açılış fiyatı, k: son kapanan mumun değişimi % ya da null }. Yalnızca sayfa açıkken, yeni mum başlayınca yeniden istenir. */
 var AHG_MUM = [["Aylık", "M"], ["Haftalık", "W"], ["Günlük", "D"]], ahgBy = {}, ahgMesgul = false;
@@ -786,7 +786,8 @@ function ahgYuzde(v) {
   return el("span", v > 0 ? "up" : v < 0 ? "down" : "", (v > 0 ? "+" : v < 0 ? "-" : "") + "%" + Math.abs(v).toFixed(1));
 }
 function ahgYaz() {
-  var l = Object.keys(emirBy).sort(function(a, b) { return emirBy[b].t - emirBy[a].t; });
+  function ay(s) { var o = ahgMum(s, "M"); return o && o.k !== null ? o.k : 1e9; }
+  var l = Object.keys(emirBy).sort(function(a, b) { return ay(a) - ay(b) || emirBy[b].t - emirBy[a].t; });
   $("t_ahg").textContent = "AHG (" + l.length + ")";
   $("ahg").textContent = "";
   if (!l.length) { $("ahg").appendChild(el("p", "bos", "Liste boş.")); return; }
