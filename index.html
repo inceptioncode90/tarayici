@@ -34,8 +34,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .f:has(input[type=checkbox]:not(:checked)) > :not(label){opacity:.4}
 #sifirla{width:100%;height:48px;margin:8px 0 10px;border:1px solid var(--dusus);border-radius:10px;background:none;color:var(--dusus);font-weight:600}
 #sifirla:disabled{opacity:.5}
-#hs,#s,#ms,#es,#as{color:var(--soluk);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
-#hl,#mo,#em,#ahg{margin-top:12px}
+#hs,#s,#ms,#ks{color:var(--soluk);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+#adl,#kar{margin-top:12px}
 .r{padding:10px 0 12px;border-top:1px solid var(--cizgi)}
 .line{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
 .line b{font-size:17px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
@@ -45,20 +45,17 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .t-orta{color:#6cb6f2;background:#6cb6f226}
 .t-sig{color:#f29a63;background:#f29a6326}
 .line span{white-space:nowrap}
+.aday{padding:4px 0}
+.aday .line b{font-size:15px;white-space:nowrap}
+.aday span{font-size:13px}
+.aday .yer{color:var(--soluk)}
 .line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
-.ilgi{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
-.ilgi b{font-size:15px;color:var(--yazi)}
-.ilgi.yok b{color:var(--soluk);font-weight:400}
 .orijin{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
-/* sütunlu satır (Emir girişleri, AHG): alt alta hizalı; inline-block, Kopyala'da tek satır kalsın diye */
+/* sütunlu satır (Karar): alt alta hizalı; inline-block, Kopyala'da tek satır kalsın diye */
 .sut{font-size:13px;line-height:1.7;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sut > *{display:inline-block}
 .sut .beyaz{color:var(--yazi)}
 .sut b{color:var(--yazi);font-weight:600}
-.giris > :nth-child(1){width:19%}
-.giris > :nth-child(2){width:27%}
-.giris > :nth-child(3){width:29%}
-.giris > :nth-child(4){width:21%;text-align:right}
 .mumlar > :nth-child(1){width:24%}
 .mumlar > :nth-child(2){width:28%;font-size:15px;font-weight:600}
 .up{color:var(--artis)}
@@ -67,12 +64,11 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--cizgi);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
 .btns{display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr;gap:8px;max-width:528px;margin:0 auto}
 .btns button{height:48px;padding:0 4px;border:0;border-radius:10px;background:var(--yuzey);font-size:14px;font-weight:600;white-space:nowrap}
-.btns.uc{grid-template-columns:1fr 1fr 1.5fr}
 .btns.iki{grid-template-columns:1fr 1.5fr}
 .btns button:disabled{opacity:.5}
 .b_set.sel{box-shadow:inset 0 0 0 2px var(--yesil)}
-#go,#h_tara,#e_go,#a_go{background:#1c7f64;color:#fff}
-.sayfalar{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;border-radius:12px;background:var(--yuzey)}
+#h_tara,#a_go{background:#1c7f64;color:#fff}
+.sayfalar{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;border-radius:12px;background:var(--yuzey)}
 .sayfalar button{height:44px;padding:0;white-space:nowrap;border:0;border-radius:9px;background:none;color:var(--soluk);font-weight:600}
 .sayfalar button[aria-selected=true]{background:var(--cizgi);color:var(--yazi)}
 </style>
@@ -92,37 +88,29 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="f"><label><input type="checkbox" id="on_sp" checked>Spread</label><span>en çok</span><input id="sp" type="number" inputmode="decimal" value="0.10" step="0.01" aria-label="Max. spread %"><span>%</span></div>
 <div class="f"><label><input type="checkbox" id="on_oi" checked>AP</label><span>en az</span><input id="oi" type="number" inputmode="decimal" value="0.5" aria-label="Min. açık pozisyon (M$)"><span>M$</span></div>
 <div class="f"><label><input type="checkbox" id="on_il" checked>İlgi</label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5" aria-label="Min. İlgi (kat)"><span>kat</span></div>
-<h2>AHG ayarları</h2>
+<h2>Karar ayarları</h2>
 <div class="f"><label for="a_atr">Oynaklık</label><span>en az</span><input id="a_atr" type="number" inputmode="decimal" value="0" step="any"><span>%</span></div>
 <div class="f"><label for="a_hac">24s hacim</label><span>en az</span><input id="a_hac" type="number" inputmode="decimal" value="0" step="any"><span>M$</span></div>
 <div class="f"><label for="a_ap">AP</label><span>en az</span><input id="a_ap" type="number" inputmode="decimal" value="0" step="any"><span>M$</span></div>
 <button id="sifirla" type="button">Her şeyi sıfırla</button>
 </div>
-<div class="sayfalar" role="tablist"><button id="t_hiz" type="button" role="tab" aria-controls="p_hiz">Hız</button><button id="t_dev" type="button" role="tab" aria-controls="p_dev">Devam</button><button id="t_emir" type="button" role="tab" aria-controls="p_emir">Emir</button><button id="t_ahg" type="button" role="tab" aria-controls="p_ahg">AHG</button></div>
-<div id="p_hiz" role="tabpanel" aria-labelledby="t_hiz">
+<div class="sayfalar" role="tablist"><button id="t_aday" type="button" role="tab" aria-controls="p_aday">Adaylar</button><button id="t_karar" type="button" role="tab" aria-controls="p_karar">Karar</button></div>
+<div id="p_aday" role="tabpanel" aria-labelledby="t_aday">
 <div id="hs"></div>
-<div id="hl"></div>
-</div>
-<div id="p_dev" role="tabpanel" aria-labelledby="t_dev" hidden>
 <div id="s"></div>
 <div id="ms"></div>
-<div id="mo"></div>
+<div id="adl"></div>
 </div>
-<div id="p_emir" role="tabpanel" aria-labelledby="t_emir" hidden>
-<div id="es"></div>
-<div id="em"></div>
-</div>
-<div id="p_ahg" role="tabpanel" aria-labelledby="t_ahg" hidden>
-<div id="as"></div>
-<div id="ahg"></div>
+<div id="p_karar" role="tabpanel" aria-labelledby="t_karar" hidden>
+<div id="ks"></div>
+<div id="kar"></div>
 </div>
 
 <div class="bar">
-<div class="btns uc" id="b_hiz"><button class="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="h_sil" type="button">Sil</button><button id="h_tara" type="button">Tara</button></div>
-<div class="btns" id="b_dev" hidden><button class="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="mclear" type="button">Sil</button><button id="go" type="button">Filtrele</button><button id="mgo" type="button">Kontrol</button></div>
-<div class="btns iki" id="b_emir" hidden><button class="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="e_go" type="button">Kontrol</button></div>
-<div class="btns iki" id="b_ahg" hidden><button class="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="a_go" type="button">Kontrol</button></div>
+<div class="btns" id="b_aday"><button class="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="mclear" type="button">Sil</button><button id="h_tara" type="button">Tara</button><button id="mgo" type="button">Kontrol</button></div>
+<div class="btns iki" id="b_karar" hidden><button class="b_set" type="button" aria-expanded="false" aria-controls="settings">Ayarlar</button><button id="a_go" type="button">Kontrol</button></div>
 </div>
+<button id="go" type="button" hidden></button><!-- Devamlılık taraması: Tara ve kendiliğinden tarama basar -->
 
 <script>
 var HOSTS = ["api.bybit.com", "api.bytick.com"];
@@ -135,8 +123,8 @@ var EXCLUDE = ["XAUTUSDT", "PAXGUSDT", "XAUUSDT", "XAGUSDT",
 var $ = function(id) { return document.getElementById(id); };
 
 /* ---- Yardımcılar ---- */
-/* Kontrolün durum yazısı Devamlılık, Emir ve AHG sayfalarında aynıdır */
-function msYaz(t) { $("ms").textContent = $("es").textContent = $("as").textContent = t; }
+/* Kontrolün durum yazısı iki sayfada da aynıdır */
+function msYaz(t) { $("ms").textContent = $("ks").textContent = t; }
 function showError(msg) {
   msYaz(msg); $("hs").textContent = msg;
 }
@@ -314,7 +302,7 @@ $("hizAyar").addEventListener("change", function(e) {
   /* boş ya da geçersiz kutu başlangıç değerine döner */
   if (ham === "" || !isFinite(v) || v < 0 || (k === "kal" && v < 1)) v = k === "hiz" ? H_VARS.hiz[hizAyar.mum] : H_VARS[k];
   if (k === "hiz") hizAyar.hiz[hizAyar.mum] = v; else hizAyar[k] = v;
-  hizYaz(H_AYAR, hizAyar); hizKutular(); hizCiz();
+  hizYaz(H_AYAR, hizAyar); hizKutular(); adayCiz();
   hizGerek = true; /* Ayarlar kapanınca yeniden taranır */
 });
 /* Kartta son kapanmış mum ile açık mumdan cirosu büyük olan yazar: yarım mum hızı ancak eksik gösterir.
@@ -353,7 +341,7 @@ function atrOlc(k, mum) {
 function atrTaze(s) { var o = atrBy[s]; return o && srvNow() - o.t < HIZ_TAZE ? o : null; }
 /* Emir girişine yazılacak oynaklık; taze ölçüm yoksa null */
 function atrSimdi(s) { var o = atrTaze(s); return o ? o.v : null; }
-/* AHG'nin Kontrol düğmesi: Emir'deki coinlerin oynaklığını yeniden ölçer. Sonuç: verisi gelmeyen coin sayısı */
+/* Karar'ın Kontrol düğmesi: Emir'deki coinlerin oynaklığını yeniden ölçer. Sonuç: verisi gelmeyen coin sayısı */
 function atrYenile() {
   var mum = hizAyar.mum, yok = 0;
   return pool(Object.keys(emirBy), PAR, function(s) {
@@ -367,23 +355,37 @@ function hizGecti(o, ayar) { return o.hiz >= ayar.hiz[ayar.mum] && hizKat(o) >= 
 /* Devamlılık'ın tarayacağı coinler: süresi (Listede kalma) dolmamış olanlar */
 function hizCoinleri() { return Object.keys(hizListe).filter(function(s) { return hizListe[s].son + hizAyar.kal * 60000 > srvNow(); }); }
 /* hizListe[coin] = { t: bulunduğu an, olcum: kat'ın son ölçüldüğü an, p: o andaki fiyat, son: barajı son geçtiği an, hiz, kat, mum, darbe, piyasa: Hızlanma ÷ o taramadaki bütün coinlerin ortanca Hızlanma'sı }. darbe ve piyasa yalnızca bilgidir. */
-function hizCiz() {
-  var l = Object.keys(hizListe);
-  $("t_hiz").textContent = "Hız (" + l.length + ")";
-  $("hl").textContent = "";
-  if (!l.length) { $("hl").appendChild(el("p", "bos", "Liste boş.")); return; }
-  l.sort(function(a, b) { return hizKat(hizListe[b]) - hizKat(hizListe[a]); }).forEach(function(s) {
-    var o = hizListe[s], d = el("div", "r"), h = el("div", hizGecti(o, hizAyar) ? "ilgi" : "ilgi yok");
-    d.appendChild(cardTop(s, function() {
-      var e = nesne(H_SILINEN); e[s] = srvNow(); hizYaz(H_SILINEN, e);
-      delete hizListe[s]; hizYaz(H_LISTE, hizListe); hizCiz();
-    }));
-    h.appendChild(el("b", "", o.kat.map(function(v) { return katText(v) + "x"; }).join(" → ")));
-    h.appendChild(el("span", "", "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ · " + o.mum + " dk"));
-    d.appendChild(h);
-    if (o.darbe) d.appendChild(el("div", "orijin", (o.piyasa ? "Piyasaya göre " + katText(o.piyasa) + "x · " : "") + "Darbe " + o.darbe.join("/")));
-    d.appendChild(fiyatLine(s, "Bulundu", Number(o.p), o.t));
-    $("hl").appendChild(d);
+/* Hız'ın ayrıntısı, yalnızca Kopyala metninde */
+function hizDetay(s) {
+  var o = hizListe[s];
+  return ["Hızlanma " + o.kat.map(function(v) { return katText(v) + "x"; }).join(" → ") + (hizGecti(o, hizAyar) ? "" : " (baraj altında)"),
+    "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ " + o.mum + " dk",
+    o.piyasa ? "Piyasaya göre " + katText(o.piyasa) + "x" : "", o.darbe ? "Darbe " + o.darbe.join("/") : "",
+    fiyatLine(s, "Bulundu", Number(o.p), o.t).textContent];
+}
+/* ---- Adaylar sayfası ---- Hız ve Devamlılık listeleri bir arada, her coin tek satır: önce Devamlılık (sortList), sonra yalnızca Hız'da olanlar (Hızlanma büyükten küçüğe). */
+function adaylar() {
+  return sortList(watch).concat(Object.keys(hizListe).filter(function(s) { return watch.indexOf(s) < 0; }).sort(function(a, b) { return hizKat(hizListe[b]) - hizKat(hizListe[a]); }));
+}
+function yerOf(s) { return [hizListe[s] ? "Hız" : "", watch.indexOf(s) >= 0 ? "Devam" : ""].filter(Boolean).join(" + "); }
+/* ✕: coin bulunduğu iki listeden de çıkar (Devamlılık'tan çıkan Karar'dan da çıkar) */
+function adaySil(s) {
+  if (hizListe[s]) {
+    var e = nesne(H_SILINEN); e[s] = srvNow(); hizYaz(H_SILINEN, e);
+    delete hizListe[s]; hizYaz(H_LISTE, hizListe);
+  }
+  if (watch.indexOf(s) >= 0) elleSil([s]);
+  renderMove();
+}
+function adayCiz() {
+  var l = adaylar();
+  $("t_aday").textContent = "Adaylar (" + l.length + ")";
+  $("adl").textContent = "";
+  if (!l.length) { $("adl").appendChild(el("p", "bos", "Liste boş.")); return; }
+  l.forEach(function(s) {
+    var d = el("div", "r aday");
+    d.appendChild(cardTop(s, function() { adaySil(s); }, yerOf(s)));
+    $("adl").appendChild(d);
   });
 }
 /* Bütün coinleri tarar, listeyi yeniler. elle: Tara düğmesi; ✕ ile silinen coin o zaman geri gelebilir. */
@@ -427,19 +429,13 @@ function hizTara(elle) {
     $("hs").textContent = "Tarama: " + now() + " · " + aday.length + " coin" + (giren ? " · " + giren + " girdi" : "") + (cikan ? " · " + cikan + " çıktı" : "") + (hatali ? " · " + hatali + " coinin verisi alınamadı" : "");
   }).catch(function(e) {
     $("hs").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
-  }).then(function() { lock("hiz", false); hizCiz(); });
+  }).then(function() { lock("hiz", false); adayCiz(); });
 }
 window.addEventListener("storage", function(e) {
-  if (e.key === H_LISTE) { hizListe = nesne(H_LISTE); hizCiz(); }
-  if (e.key === H_AYAR) { hizAyar = hizAyarOku(); hizKutular(); hizCiz(); }
+  if (e.key === H_LISTE) { hizListe = nesne(H_LISTE); adayCiz(); }
+  if (e.key === H_AYAR) { hizAyar = hizAyarOku(); hizKutular(); adayCiz(); }
 });
 $("h_tara").addEventListener("click", function() { tamTara(true); });
-$("h_sil").addEventListener("click", function() {
-  var n = Object.keys(hizListe).length;
-  if (!n || !confirm("Hız listesindeki " + n + " coin silinsin mi?")) return;
-  hizListe = {}; hizYaz(H_LISTE, hizListe); hizCiz();
-});
-
 /* ---- Devamlılık ayarları ---- */
 var SETTINGS_KEY = "ayar_v10";
 var fields = ["on_sp", "on_oi", "on_il", "sp", "oi", "ilMult"];
@@ -619,7 +615,7 @@ function tekrarTuru(symbol, il) {
   if (pts.length && bas - pts[pts.length - 1].t < SESSIZ) bas = 0;
   return bas - o.g >= SESSIZ ? 1 : il.ratio >= KAT * o.r ? 2 : null;
 }
-/* ✕ ile silinen coinler: { coin: silinme anı }. Kendiliğinden tarama ELLE_H saat geri eklemez; Filtrele'ye elle basılınca yine girer. */
+/* ✕ ile silinen coinler: { coin: silinme anı }. Kendiliğinden tarama ELLE_H saat geri eklemez; Tara'ya elle basılınca yine girer. */
 var ELLE_KEY = "silinen_v1", ELLE_H = 4;
 function elleSil(list) {
   var e = restore(ELLE_KEY, {}), n = {};
@@ -645,16 +641,17 @@ function removeWatch(symbol) {
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
-/* kart başı: sembol, fiyat, 24s %, ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
-function cardTop(symbol, onDel) {
+/* kart başı: sembol, fiyat (yer verilirse fiyatın yerine o yazar), 24s %, ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
+function cardTop(symbol, onDel, yer) {
   var x = tickers[symbol], tip = tipOf(symbol) || (emirBy[symbol] || {}).tip, top = el("div", "line");
   var ad = el("b", "", symbol.replace(/USDT$/, ""));
   if (tip) { ad.appendChild(document.createTextNode(" ")); ad.appendChild(el("i", "tip " + TIP_RENK[tip], tip)); }
   top.appendChild(ad);
+  if (yer) top.appendChild(el("span", "yer", yer));
   if (x) {
     var p = Number(x.price24hPcnt) * 100;
-    top.appendChild(el("span", "", x.lastPrice));
-    top.appendChild(el("span", p >= 0 ? "up" : "down", "24s " + (p > 0 ? "+" : "") + p.toFixed(2) + "%"));
+    if (!yer) top.appendChild(el("span", "", x.lastPrice));
+    top.appendChild(el("span", p >= 0 ? "up" : "down", (yer ? "" : "24s ") + (p > 0 ? "+" : "") + p.toFixed(2) + "%"));
   }
   if (!onDel) return top;
   var del = el("button", "", "✕");
@@ -665,7 +662,7 @@ function cardTop(symbol, onDel) {
   return top;
 }
 
-/* sıralamada kullanılan İlgi: kartta kalın yazan sayının aynısı (ilgiLine); değeri olmayan alta */
+/* sıralamada kullanılan İlgi: Kopyala metninde yazan sayının aynısı (devamDetay); değeri olmayan alta */
 function ilgiKey(symbol) {
   var i = interestBy[symbol];
   if (!i || i.ratio === null || !isFinite(i.ratio)) return -1;
@@ -689,16 +686,12 @@ function onceki(i, h) {
   var e = oncekiP(i, h);
   return e && katText(e.ratio) !== katText(h.ratio) ? katText(e.ratio) + "x → " : "";
 }
-/* İlgi satırı: fiyat yönü yazılmaz (testte İlgi yön bilgisi vermedi). Geçerli İlgi beyaz, eşiğin altındaki soluk. */
-function ilgiLine(symbol) {
-  var i = interestBy[symbol], h = hotOf(symbol);
-  if (!i || i.ratio === null) return null;
-  var d = el("div", h ? "ilgi" : "ilgi yok");
-  d.appendChild(el("b", "", "İlgi " + onceki(i, h) + katText((h || i).ratio) + "x"));
-  d.appendChild(el("span", "", !h ? "son 15 dk · eşiğin altında"
-    : h === i.pts[0] ? "son 15 dk"
-    : hhmm(h.t) + " · bitiş " + hhmm(h.t + STAY_H * HOUR) + " · son 15 dk " + katText(i.ratio) + "x"));
-  return d;
+/* Devamlılık'ın ayrıntısı, yalnızca Kopyala metninde. Fiyat yönü yazılmaz (testte İlgi yön bilgisi vermedi). */
+function devamDetay(s) {
+  var i = interestBy[s], h = hotOf(s), o = originBy[s], b = barajBy[s];
+  return [!i || i.ratio === null ? "" : "İlgi " + onceki(i, h) + katText((h || i).ratio) + "x " + (!h ? "(eşiğin altında)"
+      : h === i.pts[0] ? "son 15 dk" : hhmm(h.t) + ", bitiş " + hhmm(h.t + STAY_H * HOUR) + ", son 15 dk " + katText(i.ratio) + "x"),
+    o ? fiyatLine(s, "Orijin", o.avg, o.t).textContent : "", b ? fiyatLine(s, "Baraj", b.p, b.t).textContent : ""];
 }
 /* bugünse sadece saat, değilse gün ve ay da yazılır */
 function gunSaat(t) {
@@ -716,7 +709,7 @@ function sutunlar(ad, l) {
   l.forEach(function(e, i) { if (i) d.appendChild(document.createTextNode(" ")); d.appendChild(e); });
   return d;
 }
-/* Orijin ve Baraj satırları: ad fiyat · saat · o fiyattan beri değişim. Yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. */
+/* Fiyat satırı: ad fiyat · saat · o fiyattan beri değişim. Yalnızca bilgi: süzgece, sıralamaya, bildirime girmez. */
 function fiyatLine(symbol, ad, fiyat, t) {
   var x = tickers[symbol], d = el("div", "orijin", ad + " " + fiyatYaz(symbol, fiyat) + " · " + gunSaat(t));
   if (x) {
@@ -725,26 +718,10 @@ function fiyatLine(symbol, ad, fiyat, t) {
   }
   return d;
 }
-/* Kontrol kartı: İlgi, orijin ve baraj. Bilgi, karar yok. */
+/* İki sayfayı da baştan çizer */
 function renderMove() {
-  $("mo").textContent = "";
-  emirCiz(); ahgCiz();
-  $("t_dev").textContent = "Devam (" + watch.length + ")";
-  if (!watch.length) {
-    msYaz("");
-    $("mo").appendChild(el("p", "bos", "Liste boş."));
-    return;
-  }
-  sortList(watch).forEach(function(symbol) {
-    var d = el("div", "r");
-    d.appendChild(cardTop(symbol, function() { elleSil([symbol]); renderMove(); }));
-    var satir = ilgiLine(symbol);
-    if (satir) d.appendChild(satir);
-    var o = originBy[symbol], b = barajBy[symbol];
-    if (o) d.appendChild(fiyatLine(symbol, "Orijin", o.avg, o.t));
-    if (b) d.appendChild(fiyatLine(symbol, "Baraj", b.p, b.t));
-    $("mo").appendChild(d);
-  });
+  if (!watch.length) msYaz("");
+  adayCiz(); kararCiz();
 }
 
 /* ---- Emir ----
@@ -793,7 +770,7 @@ function emirBul(bad) {
   });
   store(EMIR_KEY, emirBy);
 }
-/* Emir'den çıkanlar: ekranda görünmez, Emir sayfasının Kopyala metnine eklenir. Sönen coinler unutulmasın, sonuç yalnız kalanlardan hesaplanmasın.
+/* Emir'den çıkanlar: ekranda görünmez, Karar sayfasının Kopyala metnine eklenir. Sönen coinler unutulmasın, sonuç yalnız kalanlardan hesaplanmasın.
    Kayıt: emirBy'daki girişler + { s: coin, ct, cp: çıkış anı ve fiyatı (bilinmiyorsa null), ay: ilk girişten önceki son kapanmış aylık mumun değişimi %, öyle bir mum yoksa null, henüz sorulmadıysa yok }. En yeni CIKAN_N kayıt durur; "Her şeyi sıfırla" siler. */
 var CIKAN_KEY = "emir_cikan_v1", CIKAN_N = 300;
 function cikanOku() { var v = restore(CIKAN_KEY, []); return Array.isArray(v) ? v : []; }
@@ -826,26 +803,21 @@ function cikanMetni() {
     return yaz.concat("çıkış " + (c.cp ? fiyat(c.cp) : "–") + " " + gunSaat(c.ct)).join(" · ");
   }).join("\n");
 }
-/* En yeni giren üstte */
-function emirCiz() {
+/* Emir'deki coinlerin bütün girişleri, yalnızca Kopyala metninde (eşik yüzünden Karar'da gizlenenler dahil); en yeni giren üstte */
+function girisMetni() {
   var l = Object.keys(emirBy).sort(function(a, b) { return emirBy[b].t - emirBy[a].t; });
-  $("t_emir").textContent = "Emir (" + l.length + ")";
-  $("em").textContent = "";
-  if (!l.length) { $("em").appendChild(el("p", "bos", "Liste boş.")); return; }
-  l.forEach(function(s) {
-    var o = emirBy[s], d = el("div", "r");
-    d.appendChild(cardTop(s));
+  return !l.length ? "" : "\nGirişler (" + l.length + ")\n" + l.map(function(s) {
+    var o = emirBy[s], x = tickers[s], yaz = [s];
     for (var n = 1; n <= (o.n || 1); n++) {
-      /* fiyatı kaydedilmemiş eski giriş "–" yazar */
-      var g = n === 1 ? o : (o.g || {})[n], x = tickers[s];
-      d.appendChild(sutunlar("giris", [el("span", "", n + ". giriş")].concat(g ? [el("b", "", fiyatYaz(s, g.p)), el("span", "", gunSaat(g.t)), yuzdeYaz(x ? (Number(x.lastPrice) / g.p - 1) * 100 : null)] : el("span", "", "–"))));
+      var g = n === 1 ? o : (o.g || {})[n]; /* fiyatı kaydedilmemiş eski giriş "–" yazar */
+      yaz.push(n + ". giriş " + (g ? fiyatYaz(s, g.p) + " " + gunSaat(g.t) + (x ? " " + yuzdeYaz((Number(x.lastPrice) / g.p - 1) * 100).textContent : "") : "–"));
     }
-    $("em").appendChild(d);
-  });
+    return yaz.join(" · ") + (ahgGorunur(s) ? "" : " · eşik altında, gizli");
+  }).join("\n");
 }
 
-/* ---- AHG (aylık, haftalık, günlük) ----
-   Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi; oynaklığı en yüksek olan üstte, ölçülmemiş olan altta. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
+/* ---- Karar sayfası (Emir + AHG: aylık, haftalık, günlük) ----
+   Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi; oynaklığı en yüksek olan üstte, ölçülmemiş olan altta. İlk giriş, 24 saatlik hacim ve AP de yazar. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
    Solda kalın yazan: son kapanmış mumun açılışından kapanışına. Sağdaki "açık": açık mumun açılışından şimdiki fiyata. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
    ahgBy[coin] = { M, W, D }: her biri { t: açık mumun açılışı, o: açılış fiyatı, k: son kapanan mumun değişimi % ya da null }. Yalnızca sayfa açıkken, yeni mum başlayınca yeniden istenir. */
 var AHG_MUM = [["Aylık", "M"], ["Haftalık", "W"], ["Günlük", "D"]], ahgBy = {}, ahgMesgul = false;
@@ -856,7 +828,7 @@ function ahgBas(m, t) { /* t anındaki (verilmezse şu anki) mumun açılışı 
 function ahgMum(s, m) { var o = ahgBy[s] && ahgBy[s][m]; return o && o.t === ahgBas(m) ? o : null; }
 function ahgYukle() {
   var l = [];
-  if (ahgMesgul || $("p_ahg").hidden) return;
+  if (ahgMesgul || $("p_karar").hidden) return;
   Object.keys(emirBy).forEach(function(s) { AHG_MUM.forEach(function(m) { if (!ahgMum(s, m[1])) l.push([s, m[1]]); }); });
   if (!l.length) return;
   ahgMesgul = true;
@@ -867,7 +839,7 @@ function ahgYukle() {
       if (!k[0] || Number(k[0][0]) !== t || !(Number(k[0][1]) > 0)) return;
       (ahgBy[x[0]] = ahgBy[x[0]] || {})[x[1]] = { t: t, o: Number(k[0][1]), k: k[1] && Number(k[1][1]) > 0 ? (Number(k[1][4]) / Number(k[1][1]) - 1) * 100 : null };
     }).catch(function() {});
-  }).then(function() { ahgMesgul = false; ahgYaz(); });
+  }).then(function() { ahgMesgul = false; kararYaz(); });
 }
 /* yuvarlanınca sıfırsa işaretsiz ve renksiz */
 function yuzdeYaz(v) {
@@ -875,7 +847,7 @@ function yuzdeYaz(v) {
   v = Number(v.toFixed(1));
   return el("span", v > 0 ? "up" : v < 0 ? "down" : "", (v > 0 ? "+" : v < 0 ? "-" : "") + "%" + Math.abs(v).toFixed(1));
 }
-/* AHG eşikleri: oynaklık (%), 24 saatlik hacim ve şu anki açık pozisyon (M$). Birinin altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Verisi olmayan coin görünür. */
+/* Karar eşikleri: oynaklık (%), 24 saatlik hacim ve şu anki açık pozisyon (M$). Birinin altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Verisi olmayan coin görünür. */
 var A_AYAR = "ahg_ayar_v1", A_KUTU = ["atr", "hac", "ap"], ahgEsik;
 function ahgSayi(v) { v = Number(v); return v > 0 && isFinite(v) ? v : 0; }
 function ahgAyarOku() {
@@ -887,24 +859,26 @@ ahgAyarOku();
 A_KUTU.forEach(function(a) {
   $("a_" + a).addEventListener("change", function(e) {
     ahgEsik[a] = ahgSayi(e.target.value.replace(",", "."));
-    hizYaz(A_AYAR, ahgEsik); ahgAyarOku(); ahgYaz();
+    hizYaz(A_AYAR, ahgEsik); ahgAyarOku(); kararYaz();
   });
 });
-window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); ahgYaz(); } });
+window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); kararYaz(); } });
 function ahgGorunur(s) {
   var a = atrTaze(s), x = tickers[s];
   if (a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr) return false; /* kartta yazan sayıyla kıyas */
   return !x || !(Number(x.turnover24h) < ahgEsik.hac * 1e6 || Number(x.openInterestValue) < ahgEsik.ap * 1e6);
 }
-function ahgYaz() {
+function milyon(v) { v = Number(v); return v > 0 ? (v / 1e6).toFixed(1) + "M$" : "–"; }
+function kararYaz() {
   function oynaklik(s) { var a = atrTaze(s); return a && a.v !== null ? Number(a.v.toFixed(2)) : -1; } /* kartta yazan sayı */
   var l = Object.keys(emirBy).filter(ahgGorunur).sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
-  $("t_ahg").textContent = "AHG (" + l.length + ")";
-  $("ahg").textContent = "";
-  if (!l.length) { $("ahg").appendChild(el("p", "bos", "Liste boş.")); return; }
+  $("t_karar").textContent = "Karar (" + l.length + ")";
+  $("kar").textContent = "";
+  if (!l.length) { $("kar").appendChild(el("p", "bos", "Liste boş.")); return; }
   l.forEach(function(s) {
     var d = el("div", "r"), x = tickers[s];
     d.appendChild(cardTop(s));
+    d.appendChild(fiyatLine(s, "İlk giriş", emirBy[s].p, emirBy[s].t));
     AHG_MUM.forEach(function(m) {
       var o = ahgMum(s, m[1]), acik = el("span", "", "açık ");
       acik.appendChild(yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
@@ -912,10 +886,11 @@ function ahgYaz() {
     });
     var a = atrTaze(s);
     d.appendChild(sutunlar("mumlar", [el("b", "", "Oynaklık"), el("span", "beyaz", a && a.v !== null ? "%" + a.v.toFixed(2) : "–")].concat(a ? el("span", "", a.mum + " dk") : [])));
-    $("ahg").appendChild(d);
+    if (x) d.appendChild(sutunlar("mumlar", [el("b", "", "24s hacim"), el("span", "beyaz", milyon(x.turnover24h)), el("span", "", "AP " + milyon(x.openInterestValue))]));
+    $("kar").appendChild(d);
   });
 }
-function ahgCiz() { ahgYaz(); ahgYukle(); }
+function kararCiz() { kararYaz(); ahgYukle(); }
 
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
@@ -923,7 +898,7 @@ function loadTickers() {
   return get("/v5/market/tickers?category=linear").then(function(r) {
     tickers = {};
     (r.list || []).forEach(function(x) { tickers[x.symbol] = x; });
-    hizCiz(); emirCiz(); ahgCiz();
+    adayCiz(); kararCiz();
   });
 }
 
@@ -1050,7 +1025,7 @@ function btcBak() {
   })).then(btcCiz);
 }
 
-/* Kontrol: fiyatları ve İlgi'yi yeniler; atr true ise (AHG'nin düğmesi) oynaklığı da. */
+/* Kontrol: fiyatları ve İlgi'yi yeniler; atr true ise (Karar'ın düğmesi) oynaklığı da. */
 function moveCheck(atr) {
   if (busy.move) return;
   btcBak();
@@ -1082,7 +1057,6 @@ function moveCheck(atr) {
   }).then(function() { busy.move = false; lock("move", false); syncTab(); haberVer(); });
 }
 $("mgo").addEventListener("click", moveCheck);
-$("e_go").addEventListener("click", moveCheck);
 $("a_go").addEventListener("click", function() { moveCheck(true); });
 
 /* ---- Süresi dolanlar ----
@@ -1116,13 +1090,15 @@ function prunedText() {
   return t;
 }
 
-var LOCK = { hiz: ["h_tara", "h_sil", "go", "mgo", "e_go", "a_go", "sifirla"], move: ["go", "mgo", "e_go", "a_go", "mclear", "h_tara", "sifirla"], scan: ["go", "mgo", "e_go", "a_go", "mclear", "h_tara", "sifirla"].concat(fields) };
+var DUGME = ["h_tara", "mclear", "go", "mgo", "a_go", "sifirla"], LOCK = { hiz: DUGME, move: DUGME, scan: DUGME.concat(fields) };
 function lock(page, on) { LOCK[page].forEach(function(id) { $(id).disabled = on; }); }
 
-/* ---- Listeyi sil: listeyi, orijinleri ve barajları boşaltır (Emir de boşalır); ayarlar değişmez. ✕'ten farkı: İlgi'si geçen coin sıradaki kendiliğinden taramada geri girer. ---- */
+/* ---- Sil: Hız ve Devamlılık listelerini, orijinleri ve barajları boşaltır (Karar da boşalır); ayarlar değişmez. ✕'ten farkı: şartı geçen coin sıradaki kendiliğinden taramada geri girer. ---- */
 $("mclear").addEventListener("click", function() {
-  if (busy.move || !watch.length) return;
-  if (!confirm("Devam listesindeki " + watch.length + " coin silinsin mi?")) return;
+  var n = adaylar().length;
+  if (busy.move || $("go").disabled || !n) return;
+  if (!confirm("Adaylar'daki " + n + " coin silinsin mi? Karar listesi de boşalır.")) return;
+  hizListe = {}; hizYaz(H_LISTE, hizListe);
   watch.slice().forEach(function(s) { removeWatch(s); });
   renderMove();
 });
@@ -1165,20 +1141,26 @@ setBtns.forEach(function(b) {
 /* ---- Sayfalar ---- Son bakılan sayfa hatırlanır. */
 var SAYFA_KEY = "sayfa_v1";
 function sayfaAc(ad) {
-  ["hiz", "dev", "emir", "ahg"].forEach(function(k) {
+  ["aday", "karar"].forEach(function(k) {
     $("p_" + k).hidden = $("b_" + k).hidden = k !== ad;
     $("t_" + k).setAttribute("aria-selected", String(k === ad));
   });
-  if (ad === "ahg") ahgCiz();
+  if (ad === "karar") kararCiz();
 }
-["hiz", "dev", "emir", "ahg"].forEach(function(k) { $("t_" + k).addEventListener("click", function() { sayfaAc(k); hizYaz(SAYFA_KEY, k); window.scrollTo(0, 0); }); });
+["aday", "karar"].forEach(function(k) { $("t_" + k).addEventListener("click", function() { sayfaAc(k); hizYaz(SAYFA_KEY, k); window.scrollTo(0, 0); }); });
 
-/* ---- Kopyala ---- Açık sayfanın listesini ekranda yazdığı gibi panoya koyar. */
+/* ---- Kopyala ---- Açık sayfanın listesini panoya koyar; kartta yazmayan ayrıntılar (Hız, İlgi, orijin, baraj, bütün girişler, Emir'den çıkanlar) da eklenir. */
+function adayMetni() {
+  return [$("hs").textContent, $("s").textContent, $("ms").textContent].concat(adaylar().map(function(s) {
+    var x = tickers[s], y = x ? Number(x.price24hPcnt) * 100 : 0;
+    return [s.replace(/USDT$/, ""), tipOf(s) || "", yerOf(s), x ? x.lastPrice + " 24s " + (y > 0 ? "+" : "") + y.toFixed(2) + "%" : ""]
+      .concat(hizListe[s] ? hizDetay(s) : [], watch.indexOf(s) >= 0 ? devamDetay(s) : []).filter(Boolean).join(" · ");
+  })).join("\n");
+}
 function kopyaMetni(panel) {
-  var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" +
-    ["hiz", "dev", "emir", "ahg"].map(function(k) { return $("t_" + k).textContent; }).join(" · ");
-  return (bas + "\n" + panel.innerText + (panel.id === "p_emir" ? cikanMetni() : "")).split("\n").map(function(x) { return x.trim(); })
-    .filter(function(x) { return x && x !== "✕"; }).join("\n");
+  var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" + $("t_aday").textContent + " · " + $("t_karar").textContent;
+  return (bas + "\n" + (panel.id === "p_aday" ? adayMetni() : panel.innerText + girisMetni() + cikanMetni())).split("\n").map(function(x) { return x.trim(); })
+    .filter(Boolean).join("\n");
 }
 function kopyaEski(metin) {
   var a = document.createElement("textarea"), oldu = false;
@@ -1204,7 +1186,7 @@ function taramaYasi() { return Math.abs(Date.now() - sonTara); }
 function tamTara(elle) {
   if ($("go").disabled || busy.move) return;
   sonTara = Date.now(); hizGerek = false;
-  hizTara(elle).then(function() { otoTara = true; $("go").click(); otoTara = false; });
+  hizTara(elle).then(function() { otoTara = !elle; $("go").click(); otoTara = false; });
 }
 function otoBak() {
   if (yeniSurum && !document.hidden && $("settings").hidden && !$("go").disabled && !busy.move) { yeniSurum = false; location.reload(); return; }
@@ -1274,8 +1256,8 @@ fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
 btcCiz();
 hizKutular();
-sayfaAc(["dev", "emir", "ahg"].indexOf(restore(SAYFA_KEY, "hiz")) < 0 ? "hiz" : restore(SAYFA_KEY, "hiz"));
-hizCiz();
+sayfaAc(["karar", "emir", "ahg"].indexOf(restore(SAYFA_KEY, "aday")) < 0 ? "aday" : "karar"); /* emir, ahg: eski sürümün kaydı */
+adayCiz();
 renderMove();
 if (watch.length) moveCheck(); else btcBak();
 document.addEventListener("change", function(e) {
