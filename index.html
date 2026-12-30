@@ -45,6 +45,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .t-orta{color:#6cb6f2;background:#6cb6f226}
 .t-sig{color:#f29a63;background:#f29a6326}
 .line span{white-space:nowrap}
+.grup{margin:0;padding:16px 0 6px}
 .aday{padding:4px 0}
 .aday .line b{font-size:15px;white-space:nowrap}
 .aday span{font-size:13px}
@@ -359,15 +360,29 @@ function hizDetay(s) {
     "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ " + o.mum + " dk",
     fiyatLine(s, "Bulundu", Number(o.p), o.t).textContent];
 }
-/* ---- Adaylar sayfası ---- Hız ve Devamlılık listeleri bir arada, her coin tek satır: önce Devamlılık (sortList), sonra yalnızca Hız'da olanlar (Hızlanma büyükten küçüğe). */
+/* ---- Adaylar sayfası ---- Hız ve Devamlılık listeleri bir arada, her coin tek satır, GRUP sırasıyla. "Artıyor" Karar'a girişteki İlgi şartının aynısıdır (yuvarlanmış sayılarla): yön İlgi'nindir, fiyatın değil. */
+var GRUP = ["▲ İlgi artıyor", "▼ İlgi artmıyor", "İlgi baraj altında", "İlgi bekleniyor", "Sadece Hız"];
+function grupOf(s) {
+  if (watch.indexOf(s) < 0) return 4;
+  var i = interestBy[s], h = hotOf(s);
+  if (!i || i.ratio === null) return 3;
+  if (!h || h !== i.pts[0]) return 2;
+  var e = oncekiP(i, h);
+  return e && Number(katText(h.ratio)) > Number(katText(e.ratio)) ? 0 : 1;
+}
 function adaylar() {
   return sortList(watch).concat(Object.keys(hizListe).filter(function(s) { return watch.indexOf(s) < 0; }).sort(function(a, b) { return hizKat(hizListe[b]) - hizKat(hizListe[a]); }));
 }
+/* Aynı gruptakiler: { ad: başlık, l: coinler }, boş grup yok */
+function gruplar() {
+  var l = adaylar();
+  return GRUP.map(function(ad, n) { var g = l.filter(function(s) { return grupOf(s) === n; }); return { ad: ad + " (" + g.length + ")", l: g }; }).filter(function(g) { return g.l.length; });
+}
 function yerOf(s) { return [hizListe[s] ? "Hız" : "", watch.indexOf(s) >= 0 ? "Devam" : ""].filter(Boolean).join(" + "); }
-/* Satırda yazan, sıralamada kullanılan sayı: Devamlılık'takinde İlgi, yalnızca Hız'dakinde Hızlanma */
+/* Satırda yazan, sıralamada kullanılan sayı: Devamlılık'takinde şu anki İlgi, yalnızca Hız'dakinde Hızlanma */
 function siraYaz(s) {
   if (watch.indexOf(s) < 0) return "Hız " + katText(hizKat(hizListe[s])) + "x";
-  var v = ilgiKey(s);
+  var v = ilgiSimdi(s);
   return "İlgi " + (v < 0 ? "–" : katText(v) + "x");
 }
 /* ✕ ile silinen coinler: { coin: silinme anı }. Kendiliğinden tarama ELLE_H saat geri almaz; Tara'ya elle basılınca yine girebilir. */
@@ -389,10 +404,13 @@ function adayCiz() {
   $("t_aday").textContent = "Adaylar (" + l.length + ")";
   $("adl").textContent = "";
   if (!l.length) { $("adl").appendChild(el("p", "bos", "Liste boş.")); return; }
-  l.forEach(function(s) {
-    var d = el("div", "r aday");
-    d.appendChild(cardTop(s, function() { adaySil(s); }, siraYaz(s)));
-    $("adl").appendChild(d);
+  gruplar().forEach(function(g) {
+    $("adl").appendChild(el("h2", "grup", g.ad));
+    g.l.forEach(function(s) {
+      var d = el("div", "r aday");
+      d.appendChild(cardTop(s, function() { adaySil(s); }, siraYaz(s)));
+      $("adl").appendChild(d);
+    });
   });
 }
 /* Bütün coinleri tarar, listeyi yeniler. elle: Tara düğmesi; ✕ ile silinen coin o zaman geri gelebilir. */
@@ -515,10 +533,9 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
-/* ---- Sıralama ---- İlgisi süren üstte; sonra kartta yazan İlgi büyükten küçüğe, sonra listeye giriş sırası. */
+/* ---- Sıralama ---- Önce grup (GRUP), sonra şu anki İlgi büyükten küçüğe, sonra listeye giriş sırası. */
 function sortList(list) {
-  function live(s) { return hotOf(s) ? 1 : 0; }
-  return list.slice().sort(function(a, b) { return live(b) - live(a) || watchCmp(a, b); });
+  return list.slice().sort(function(a, b) { return grupOf(a) - grupOf(b) || ilgiSimdi(b) - ilgiSimdi(a) || watch.indexOf(a) - watch.indexOf(b); });
 }
 
 function devamTara() {
@@ -643,14 +660,15 @@ function cardTop(symbol, onDel, yer) {
   return top;
 }
 
-/* sıralamada kullanılan İlgi: Kopyala metninde yazan sayının aynısı (devamDetay); değeri olmayan alta */
+/* şu anki İlgi, kartta yazdığı gibi yuvarlanmış; bilinmiyorsa -1 */
+function ilgiSimdi(s) { var i = interestBy[s]; return i && i.ratio !== null && isFinite(i.ratio) ? Number(katText(i.ratio)) : -1; }
+/* bildirimde yazan İlgi: barajı son geçtiği andaki; hiç geçmediyse şimdiki */
 function ilgiKey(symbol) {
   var i = interestBy[symbol];
   if (!i || i.ratio === null || !isFinite(i.ratio)) return -1;
   return Number(katText((hotOf(symbol) || i).ratio));
 }
 function katText(v) { return v < 0.1 ? v.toFixed(2) : v.toFixed(1); }
-function watchCmp(a, b) { return ilgiKey(b) - ilgiKey(a) || watch.indexOf(a) - watch.indexOf(b); }
 /* Son "Listede kalma" süresinde kayan İlgi'nin Min. kat'ı geçtiği en yeni an ({ t, ratio }); yoksa null.
    Kayıt tutulmaz, her seferinde mumlardan ve şimdiki ayardan bulunur. */
 function hotIdx(symbol) {
@@ -1093,11 +1111,11 @@ function sayfaAc(ad) {
 
 /* ---- Kopyala ---- Açık sayfanın listesini panoya koyar; kartta yazmayan ayrıntılar (Hız, İlgi, bütün girişler, Emir'den çıkanlar) da eklenir. */
 function adayMetni() {
-  return [$("hs").textContent, $("s").textContent, $("ms").textContent].concat(adaylar().map(function(s) {
+  return [$("hs").textContent, $("s").textContent, $("ms").textContent].concat(gruplar().map(function(g) { return g.ad + "\n" + g.l.map(function(s) {
     var x = tickers[s];
     return [s.replace(/USDT$/, ""), tipOf(s) || "", yerOf(s), x ? x.lastPrice + " 24s " + yuzde24(x) : ""]
       .concat(hizListe[s] ? hizDetay(s) : [], watch.indexOf(s) >= 0 ? devamDetay(s) : []).filter(Boolean).join(" · ");
-  })).join("\n");
+  }).join("\n"); })).join("\n");
 }
 function kopyaMetni(panel) {
   var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" + $("t_aday").textContent + " · " + $("t_karar").textContent;
