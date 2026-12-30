@@ -726,7 +726,7 @@ function renderMove() {
 /* ---- Emir ----
    Devamlılık'taki coin üç şartı birden sağlayınca girer: kartta yazan İlgi 15 dakika öncekinden büyük, Hız kartındaki üç sayının sonuncusu en büyüğünün en az %90'ı (EMIR_HIZ: ufak yavaşlama affedilir, sönen girmez) ve coin Hız barajlarını o anda da geçiyor (kart soluk değil),
    fiyat da İlgi'nin kıyaslandığı o andaki fiyattan yüksek (hacim satışla da artar: düşen coin girmesin).
-   emirBy[coin] = { t, p: ilk girdiği andaki fiyat, tip, n: kaç kez girdiği, g: sonraki girişler { giriş numarası: { t, p, atr } }, atr: girişteki oynaklık %, ay: ilk girişten önceki son kapanmış aylık mumun değişimi %, öyle bir mum yoksa null, henüz sorulmadıysa yok (ikisi yalnızca kayıt), ara: şartı şu an bozuk }. İlk girişin fiyatı ve saati değişmez.
+   emirBy[coin] = { t, p: ilk girdiği andaki fiyat, tip, n: kaç kez girdiği, g: sonraki girişler { giriş numarası: { t, p, atr } }, atr: girişteki oynaklık %, ay: ilk girişten önceki son kapanmış aylık mumun değişimi %, öyle bir mum yoksa null, henüz sorulmadıysa yok (ikisi yalnızca kayıt), z: en yüksek (tepeYaz), ara: şartı şu an bozuk }. İlk girişin fiyatı ve saati değişmez.
    Coin yalnızca Devamlılık'tan çıkınca çıkar (removeWatch). İlgi 15 dakika öncekinin ya da Min. kat'ın altına inince ya da fiyat 15 dakika öncekinden yüksek olmayınca (emirAra) giriş biter;
    giriş şartları yeniden sağlanınca yeni giriş sayılır (n artar). Hız yalnızca girişte aranır.
    Emir göndermez. Hız sayıları HIZ_TAZE'den eskiyse bakılmaz: uygulama uykudan kalkınca eski Hız ile yeni İlgi eşleşmesin. */
@@ -759,6 +759,12 @@ function emirAra(bad) {
     if (bad.indexOf(s) < 0 && p > 0 && emirBozuk(s, p)) emirBy[s].ara = true;
   });
 }
+/* İlk girişten beri görülen en yüksek fiyat, z = { t, p }: girişten sonra açılan 3 dk mumlarının tepesi ve şimdiki fiyat. Mumlar geriye de baktığı için uygulama uyurken olan tepe de yakalanır. Yalnızca kayıt, Kopyala metninde yazar. */
+function tepeYaz(s) {
+  var o = emirBy[s], x = tickers[s];
+  o.z = ((rollBy[s] || {}).yuk || []).concat(x ? { t: srvNow(), p: Number(x.lastPrice) } : [])
+    .reduce(function(z, c) { return c.t >= o.t && c.p > z.p ? { t: c.t, p: c.p } : z; }, o.z || { t: o.t, p: o.p });
+}
 function emirBul(bad) {
   emirAra(bad);
   watch.forEach(function(s) {
@@ -767,6 +773,7 @@ function emirBul(bad) {
     if (o) { o.n = (o.n || 1) + 1; (o.g = o.g || {})[o.n] = { t: srvNow(), p: p, atr: atrSimdi(s) }; o.ara = false; return; }
     emirBy[s] = { t: srvNow(), p: p, tip: tip, n: 1, atr: atrSimdi(s) };
   });
+  Object.keys(emirBy).forEach(tepeYaz);
   store(EMIR_KEY, emirBy);
 }
 /* Emir'den çıkanlar: ekranda görünmez, Karar sayfasının Kopyala metnine eklenir. Sönen coinler unutulmasın, sonuç yalnız kalanlardan hesaplanmasın.
@@ -776,7 +783,8 @@ function cikanOku() { return dizi(CIKAN_KEY); }
 function cikanYaz(s) {
   var o = emirBy[s], x = tickers[s];
   if (!o) return;
-  var k = { s: s, t: o.t, p: o.p, tip: o.tip, n: o.n || 1, g: o.g, atr: o.atr, ay: o.ay, ct: srvNow(), cp: x ? Number(x.lastPrice) : null };
+  tepeYaz(s);
+  var k = { s: s, t: o.t, p: o.p, tip: o.tip, n: o.n || 1, g: o.g, atr: o.atr, ay: o.ay, z: o.z, ct: srvNow(), cp: x ? Number(x.lastPrice) : null };
   store(CIKAN_KEY, cikanOku().concat(k).slice(-CIKAN_N));
 }
 /* Emir'deki ve çıkan coinlerin eksik ay yüzdelerini tamamlar; gelmeyen sonraki kontrolde yeniden istenir */
@@ -801,6 +809,7 @@ function girisSatiri(s, o, son) {
     var g = n === 1 ? o : (o.g || {})[n]; /* fiyatı kaydedilmemiş eski giriş "–" yazar */
     yaz.push(n + ". giriş " + (g ? fiyatKisa(g.p) + " " + gunSaat(g.t) + (son ? " " + yuzde((son / g.p - 1) * 100) : "") + (g.atr > 0 ? " oynaklık %" + g.atr.toFixed(2) : "") : "–"));
   }
+  if (o.z) yaz.push("en yüksek " + yuzde((o.z.p / o.p - 1) * 100) + " " + gunSaat(o.z.t));
   return yaz.join(" · ");
 }
 function cikanMetni() {
@@ -910,7 +919,7 @@ function loadTickers() {
 
 /* İlgi (kayan 15 dk) = son 15 dakikanın cirosu ÷ son 7 günün kapanmış 15 dk mumlarının ortanca cirosu (tek pompa ortancayı bozmasın).
    Son 15 dakika 3 dk mumlarından toplanır: son 5 kapanmış mum ya da son 4 + açık mum, hangisi büyükse (ikisi de 15 dakikayı aşmaz).
-   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts }: pts yeniden eskiye { t, ratio, p: t anındaki fiyat (ilkinde yok) }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (gecmisMs).
+   normBy[coin] = { h, med }: ortanca, saatte bir istek. rollBy[coin] = { at, pts, yuk: 3 dk mumlarının en yüksekleri (tepeYaz) }: pts yeniden eskiye { t, ratio, p: t anındaki fiyat (ilkinde yok) }; ilki şu an, sonrakiler 3 dk'lık kapanışlar (gecmisMs).
    interestBy[coin] = { at, pts, ratio: şu an }. */
 var interestBy = {}, normBy = {}, rollBy = {}, Q = 900000, BAR = 180000, BARS = 5, NORM_N = 7 * 96;
 function median(a) { var b = a.slice().sort(function(x, y) { return x - y; }), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : 0; }
@@ -934,7 +943,7 @@ function loadRoll(symbol) {
   return Promise.all([loadNorm(symbol), get(klinePath(symbol, "3", Math.ceil(gecmisMs() / BAR) + BARS + 1))]).then(function(res) {
     /* boş yanıt "ilgi yok" değil, gelmeyen veridir: coin listeden çıkmasın */
     if (!res[0].n || !(res[1].list || []).length) throw new Error("boş yanıt");
-    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, kapanis = {}, med = res[0].med, rec = { at: now, pts: [] };
+    var now = srvNow(), q = Math.floor(now / BAR) * BAR, by = {}, kapanis = {}, med = res[0].med, rec = { at: now, pts: [], yuk: (res[1].list || []).map(function(c) { return { t: Number(c[0]), p: Number(c[2]) }; }) };
     (res[1].list || []).forEach(function(c) { by[Number(c[0])] = Number(c[6]); kapanis[Number(c[0])] = Number(c[4]); });
     function sum(last) { var s = 0; for (var i = 0; i < BARS; i++) s += by[last - i * BAR] || 0; return s; }
     if (med > 0 && (res[1].list || []).length) {
