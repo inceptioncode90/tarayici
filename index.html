@@ -544,7 +544,7 @@ function devamTara() {
   var hiz = hizCoinleri(), log = [], ids = ORDER.filter(function(id) { return id !== "il" || $("on_il").checked; });
   get("/v5/market/tickers?category=linear").then(function(r) {
     var list = (r.list || []).filter(function(x) { return hiz.indexOf(x.symbol) >= 0; });
-    log.push("Liste " + list.length);
+    log.push("Hız + Hızlanma " + list.length);
     return runSteps(ids, list, log);
   }).then(function(list) {
     /* İlgi açık taramada listedeki coinlerin de İlgi'sine bakılır (arada ilgisi yükselmiş olabilir) */
