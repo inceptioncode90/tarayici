@@ -68,8 +68,11 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .sut .beyaz{color:var(--yazi)}
 .sut b{color:var(--yazi);font-weight:600}
 .mumlar > :nth-child(1){width:32%}
-.mumlar > :nth-child(2){width:28%;font-size:15px;font-weight:600}
-.mumlar.ust2 > *{font-size:12px;font-weight:400}
+.mumlar > :nth-child(2){width:28%}
+.mumlar > :nth-child(n+2){font-size:15px;font-weight:600}
+/* bölüm başlığı: Neden burada, Fiyat, Para ve oynaklık */
+.bolum{margin-top:10px;border-bottom:1px solid var(--cizgi);margin-bottom:3px}
+.bolum > *,.bolum > :nth-child(n+2){font-size:12px;font-weight:400;color:var(--soluk)}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
@@ -640,7 +643,7 @@ function removeWatch(symbol) {
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
-/* kart başı: sembol, fiyat (yer verilirse fiyatın yerine o sayılar yazar), 24s %, ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
+/* kart başı: sembol, fiyat (yer verilirse fiyatın yerine o sayılar ve 24s % yazar), ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
 function yuzde24(x) { var y = Number(x.price24hPcnt) * 100; return (y > 0 ? "+" : "") + y.toFixed(2) + "%"; }
 function cardTop(symbol, onDel, yer) {
   var x = tickers[symbol], tip = tipOf(symbol) || (emirBy[symbol] || {}).tip, top = el("div", "line");
@@ -649,8 +652,7 @@ function cardTop(symbol, onDel, yer) {
   top.appendChild(ad);
   if (yer) yer.forEach(function(y) { top.appendChild(el("span", "yer", y)); });
   if (x) {
-    if (!yer) top.appendChild(el("span", "", x.lastPrice));
-    top.appendChild(el("span", Number(x.price24hPcnt) >= 0 ? "up" : "down", (yer ? "" : "24s ") + yuzde24(x)));
+    top.appendChild(yer ? el("span", Number(x.price24hPcnt) >= 0 ? "up" : "down", yuzde24(x)) : el("span", "", x.lastPrice));
   }
   if (!onDel) return top;
   var del = el("button", "", "✕");
@@ -895,14 +897,22 @@ function kararYaz() {
     var d = el("div", "r"), x = tickers[s];
     d.appendChild(cardTop(s));
     d.appendChild(fiyatLine(s, "İlk giriş", emirBy[s].p, emirBy[s].t));
-    d.appendChild(sutunlar("mumlar ust2", [el("span", "", "Fiyat değişimi"), el("span", "", "Kapanan"), el("span", "", "Şu an")]));
+    function bolum(l) { d.appendChild(sutunlar("mumlar bolum", l.map(function(a) { return el("span", "", a); }))); }
+    function satir(ad, a, b) { d.appendChild(sutunlar("mumlar", [el("b", "", ad), a].concat(b || []))); }
+    function beyaz(v) { return el("span", "beyaz", v); }
+    var i = interestBy[s], h = hotOf(s), a = atrTaze(s);
+    bolum(["Neden burada", "15 dk önce", "Şu an"]);
+    satir("İlgi", el("span", "", katText(oncekiP(i, h).ratio) + "x"), beyaz(katText(h.ratio) + "x"));
+    satir("Hızlanma", el("span"), beyaz(siraYaz(s)[0]));
+    bolum(["Fiyat", "Kapanan", "Şu an"]);
     AHG_MUM.forEach(function(m) {
       var o = ahgMum(s, m[1]);
-      d.appendChild(sutunlar("mumlar", [el("b", "", m[0]), yuzdeYaz(o ? o.k : null), yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null)]));
+      satir(m[0], yuzdeYaz(o ? o.k : null), yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
     });
-    var a = atrTaze(s);
-    d.appendChild(sutunlar("mumlar", [el("b", "", "Oynaklık"), el("span", "beyaz", a && a.v !== null ? "%" + a.v.toFixed(2) : "–")].concat(a ? el("span", "", a.mum + " dk") : [])));
-    if (x) [["24s hacim", x.turnover24h], ["Açık pozisyon", x.openInterestValue]].forEach(function(v) { d.appendChild(sutunlar("mumlar", [el("b", "", v[0]), el("span", "beyaz", milyon(v[1]))])); });
+    bolum(["Para ve oynaklık"]);
+    satir("24s hacim", beyaz(milyon(x.turnover24h)));
+    satir("Açık pozisyon", beyaz(milyon(x.openInterestValue)));
+    satir("Oynaklık", beyaz(a && a.v !== null ? "%" + a.v.toFixed(2) : "–"));
     $("kar").appendChild(d);
   });
 }
