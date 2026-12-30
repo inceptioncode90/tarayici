@@ -45,11 +45,15 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .t-orta{color:#6cb6f2;background:#6cb6f226}
 .t-sig{color:#f29a63;background:#f29a6326}
 .line span{white-space:nowrap}
-.grup{margin:0;padding:16px 0 6px}
+/* Adaylar: Coin | Hızlanma | İlgi | Değişim | ✕ sütunları */
 .aday{padding:4px 0}
-.aday .line b{font-size:15px;white-space:nowrap}
+.aday .line,.baslik{gap:6px}
+.baslik{margin:0;padding:12px 30px 6px 0}
+.baslik b{font-size:13px}
+.aday span,.baslik span{flex:none;width:66px;text-align:right}
+.aday .yer + .yer,.baslik span:nth-child(3){width:48px}
+.aday .line b{font-size:15px}
 .aday span{font-size:13px}
-.aday .yer{color:var(--soluk)}
 .line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
 .satir{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
 /* sütunlu satır (Karar): alt alta hizalı; inline-block, Kopyala'da tek satır kalsın diye */
@@ -360,30 +364,20 @@ function hizDetay(s) {
     "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ " + o.mum + " dk",
     fiyatLine(s, "Bulundu", Number(o.p), o.t).textContent];
 }
-/* ---- Adaylar sayfası ---- Hız ve Devamlılık listeleri bir arada, her coin tek satır, GRUP sırasıyla. "Artıyor" Karar'a girişteki İlgi şartının aynısıdır (yuvarlanmış sayılarla): yön İlgi'nindir, fiyatın değil. */
-var GRUP = ["▲ İlgi artıyor", "▼ İlgi artmıyor", "İlgi baraj altında", "İlgi bekleniyor", "Sadece Hız"];
-function grupOf(s) {
-  if (watch.indexOf(s) < 0) return 4;
-  var i = interestBy[s], h = hotOf(s);
-  if (!i || i.ratio === null) return 3;
-  if (!h || h !== i.pts[0]) return 2;
-  var e = oncekiP(i, h);
-  return e && Number(katText(h.ratio)) > Number(katText(e.ratio)) ? 0 : 1;
-}
+/* ---- Adaylar sayfası ---- Hız ve Devamlılık listeleri bir arada, her coin tek satır: önce Devamlılık (İlgi büyükten küçüğe), sonra yalnızca Hız'da olanlar (Hızlanma büyükten küçüğe). */
 function adaylar() {
   return sortList(watch).concat(Object.keys(hizListe).filter(function(s) { return watch.indexOf(s) < 0; }).sort(function(a, b) { return hizKat(hizListe[b]) - hizKat(hizListe[a]); }));
 }
-/* Aynı gruptakiler: { ad: başlık, l: coinler }, boş grup yok */
-function gruplar() {
-  var l = adaylar();
-  return GRUP.map(function(ad, n) { var g = l.filter(function(s) { return grupOf(s) === n; }); return { ad: ad + " (" + g.length + ")", l: g }; }).filter(function(g) { return g.l.length; });
+/* İlgi baraj üstünde ve 15 dakika öncekinden yüksek: Karar'a girişteki İlgi şartının aynısı (yuvarlanmış sayılarla) */
+function ilgiArtiyor(s) {
+  var i = interestBy[s], h = hotOf(s), e = i && oncekiP(i, h);
+  return !!e && Number(katText(h.ratio)) > Number(katText(e.ratio));
 }
 function yerOf(s) { return [hizListe[s] ? "Hız" : "", watch.indexOf(s) >= 0 ? "Devam" : ""].filter(Boolean).join(" + "); }
-/* Satırda yazan, sıralamada kullanılan sayı: Devamlılık'takinde şu anki İlgi, yalnızca Hız'dakinde Hızlanma */
+/* Satırdaki sayılar: Hızlanma, şu anki İlgi; bilinmeyen "–" */
 function siraYaz(s) {
-  if (watch.indexOf(s) < 0) return "Hız " + katText(hizKat(hizListe[s])) + "x";
-  var v = ilgiSimdi(s);
-  return "İlgi " + (v < 0 ? "–" : katText(v) + "x");
+  var v = watch.indexOf(s) < 0 ? -1 : ilgiSimdi(s);
+  return [hizListe[s] ? katText(hizKat(hizListe[s])) + "x" : "–", v < 0 ? "–" : katText(v) + "x"];
 }
 /* ✕ ile silinen coinler: { coin: silinme anı }. Kendiliğinden tarama ELLE_H saat geri almaz; Tara'ya elle basılınca yine girebilir. */
 var ELLE_KEY = "silinen_v1", ELLE_H = 4;
@@ -404,13 +398,14 @@ function adayCiz() {
   $("t_aday").textContent = "Adaylar (" + l.length + ")";
   $("adl").textContent = "";
   if (!l.length) { $("adl").appendChild(el("p", "bos", "Liste boş.")); return; }
-  gruplar().forEach(function(g) {
-    $("adl").appendChild(el("h2", "grup", g.ad));
-    g.l.forEach(function(s) {
-      var d = el("div", "r aday");
-      d.appendChild(cardTop(s, function() { adaySil(s); }, siraYaz(s)));
-      $("adl").appendChild(d);
-    });
+  var bas = el("h2", "baslik line");
+  bas.appendChild(el("b", "", "Coin"));
+  ["Hızlanma", "İlgi", "Değişim"].forEach(function(a) { bas.appendChild(el("span", "", a)); });
+  $("adl").appendChild(bas);
+  l.forEach(function(s) {
+    var d = el("div", "r aday");
+    d.appendChild(cardTop(s, function() { adaySil(s); }, siraYaz(s)));
+    $("adl").appendChild(d);
   });
 }
 /* Bütün coinleri tarar, listeyi yeniler. elle: Tara düğmesi; ✕ ile silinen coin o zaman geri gelebilir. */
@@ -533,9 +528,9 @@ function runSteps(ids, list, log) {
   }, Promise.resolve(list));
 }
 
-/* ---- Sıralama ---- Önce grup (GRUP), sonra şu anki İlgi büyükten küçüğe, sonra listeye giriş sırası. */
+/* ---- Sıralama ---- Şu anki İlgi büyükten küçüğe, sonra listeye giriş sırası. */
 function sortList(list) {
-  return list.slice().sort(function(a, b) { return grupOf(a) - grupOf(b) || ilgiSimdi(b) - ilgiSimdi(a) || watch.indexOf(a) - watch.indexOf(b); });
+  return list.slice().sort(function(a, b) { return ilgiSimdi(b) - ilgiSimdi(a) || watch.indexOf(a) - watch.indexOf(b); });
 }
 
 function devamTara() {
@@ -639,14 +634,14 @@ function removeWatch(symbol) {
   store(WATCH_KEY, watch);
   store(STAY_KEY, stayBy);
 }
-/* kart başı: sembol, fiyat (yer verilirse fiyatın yerine o yazar), 24s %, ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
+/* kart başı: sembol, fiyat (yer verilirse fiyatın yerine o sayılar yazar), 24s %, ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
 function yuzde24(x) { var y = Number(x.price24hPcnt) * 100; return (y > 0 ? "+" : "") + y.toFixed(2) + "%"; }
 function cardTop(symbol, onDel, yer) {
   var x = tickers[symbol], tip = tipOf(symbol) || (emirBy[symbol] || {}).tip, top = el("div", "line");
   var ad = el("b", "", symbol.replace(/USDT$/, ""));
   if (tip) { ad.appendChild(document.createTextNode(" ")); ad.appendChild(el("i", "tip " + TIP_RENK[tip], tip)); }
   top.appendChild(ad);
-  if (yer) top.appendChild(el("span", "yer", yer));
+  if (yer) yer.forEach(function(y) { top.appendChild(el("span", "yer", y)); });
   if (x) {
     if (!yer) top.appendChild(el("span", "", x.lastPrice));
     top.appendChild(el("span", Number(x.price24hPcnt) >= 0 ? "up" : "down", (yer ? "" : "24s ") + yuzde24(x)));
@@ -873,9 +868,9 @@ A_KUTU.forEach(function(a) {
   });
 });
 window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); kararYaz(); } });
-/* Karar'da yalnızca şartı şu an süren coin görünür: İlgi baraj üstünde ve 15 dakika öncekinden yüksek (GRUP 0), fiyat da o andakinden yüksek. Bozulan gizlenir, Emir'den çıkmaz; düzelince ilk giriş fiyatıyla geri gelir. */
+/* Karar'da yalnızca şartı şu an süren coin görünür: İlgi baraj üstünde ve 15 dakika öncekinden yüksek (ilgiArtiyor), fiyat da o andakinden yüksek. Bozulan gizlenir, Emir'den çıkmaz; düzelince ilk giriş fiyatıyla geri gelir. */
 function sartSurer(s) {
-  if (!tickers[s] || grupOf(s) !== 0) return false;
+  if (!tickers[s] || !ilgiArtiyor(s)) return false;
   return Number(tickers[s].lastPrice) > oncekiP(interestBy[s], hotOf(s)).p;
 }
 function ahgGorunur(s) {
@@ -1125,11 +1120,11 @@ function sayfaAc(ad) {
 
 /* ---- Kopyala ---- Açık sayfanın listesini panoya koyar; kartta yazmayan ayrıntılar (Hız, İlgi, bütün girişler, Emir'den çıkanlar) da eklenir. */
 function adayMetni() {
-  return [$("hs").textContent, $("s").textContent, $("ms").textContent].concat(gruplar().map(function(g) { return g.ad + "\n" + g.l.map(function(s) {
+  return [$("hs").textContent, $("s").textContent, $("ms").textContent].concat(adaylar().map(function(s) {
     var x = tickers[s];
     return [s.replace(/USDT$/, ""), tipOf(s) || "", yerOf(s), x ? x.lastPrice + " 24s " + yuzde24(x) : ""]
       .concat(hizListe[s] ? hizDetay(s) : [], watch.indexOf(s) >= 0 ? devamDetay(s) : []).filter(Boolean).join(" · ");
-  }).join("\n"); })).join("\n");
+  })).join("\n");
 }
 function kopyaMetni(panel) {
   var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" + $("t_aday").textContent + " · " + $("t_karar").textContent;
