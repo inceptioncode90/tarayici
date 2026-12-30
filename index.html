@@ -349,8 +349,19 @@ function atrOlc(k, mum) {
   }
   return top / ATR_N / Number(c[0][4]) * 100;
 }
+/* Taze oynaklık ölçümü; HIZ_TAZE'den eskiyse null: eski sayı yeniymiş gibi görünmesin */
+function atrTaze(s) { var o = atrBy[s]; return o && srvNow() - o.t < HIZ_TAZE ? o : null; }
 /* Emir girişine yazılacak oynaklık; taze ölçüm yoksa null */
-function atrSimdi(s) { var o = atrBy[s]; return o && srvNow() - o.t < HIZ_TAZE ? o.v : null; }
+function atrSimdi(s) { var o = atrTaze(s); return o ? o.v : null; }
+/* AHG'nin Kontrol düğmesi: Emir'deki coinlerin oynaklığını yeniden ölçer. Sonuç: verisi gelmeyen coin sayısı */
+function atrYenile() {
+  var mum = hizAyar.mum, yok = 0;
+  return pool(Object.keys(emirBy), PAR, function(s) {
+    return get(klinePath(s, mum, ATR_N + 2)).then(function(r) {
+      atrBy[s] = { t: srvNow(), mum: mum, v: atrOlc(r.list || [], mum) };
+    }).catch(function() { yok++; });
+  }).then(function() { return yok; });
+}
 function hizKat(o) { return o.kat[o.kat.length - 1]; }
 function hizGecti(o, ayar) { return o.hiz >= ayar.hiz[ayar.mum] && hizKat(o) >= ayar.kat; }
 /* Devamlılık'ın tarayacağı coinler: süresi (Listede kalma) dolmamış olanlar */
@@ -881,12 +892,12 @@ A_KUTU.forEach(function(a) {
 });
 window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); ahgYaz(); } });
 function ahgGorunur(s) {
-  var a = atrBy[s], x = tickers[s];
+  var a = atrTaze(s), x = tickers[s];
   if (a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr) return false; /* kartta yazan sayıyla kıyas */
   return !x || !(Number(x.turnover24h) < ahgEsik.hac * 1e6 || Number(x.openInterestValue) < ahgEsik.ap * 1e6);
 }
 function ahgYaz() {
-  function oynaklik(s) { var a = atrBy[s]; return a && a.v !== null ? Number(a.v.toFixed(2)) : -1; } /* kartta yazan sayı */
+  function oynaklik(s) { var a = atrTaze(s); return a && a.v !== null ? Number(a.v.toFixed(2)) : -1; } /* kartta yazan sayı */
   var l = Object.keys(emirBy).filter(ahgGorunur).sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
   $("t_ahg").textContent = "AHG (" + l.length + ")";
   $("ahg").textContent = "";
@@ -899,7 +910,7 @@ function ahgYaz() {
       acik.appendChild(yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
       d.appendChild(sutunlar("mumlar", [el("b", "", m[0]), yuzdeYaz(o ? o.k : null), acik]));
     });
-    var a = atrBy[s];
+    var a = atrTaze(s);
     d.appendChild(sutunlar("mumlar", [el("b", "", "Oynaklık"), el("span", "beyaz", a && a.v !== null ? "%" + a.v.toFixed(2) : "–")].concat(a ? el("span", "", a.mum + " dk") : [])));
     $("ahg").appendChild(d);
   });
@@ -1039,17 +1050,18 @@ function btcBak() {
   })).then(btcCiz);
 }
 
-/* Kontrol: fiyatları ve İlgi'yi yeniler. */
-function moveCheck() {
+/* Kontrol: fiyatları ve İlgi'yi yeniler; atr true ise (AHG'nin düğmesi) oynaklığı da. */
+function moveCheck(atr) {
   if (busy.move) return;
   btcBak();
   if (!watch.length) { renderMove(); cikanAy(); haberVer(); return; }
   busy.move = true; lock("move", true);
   msYaz("Fiyatlar kontrol ediliyor...");
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
-  var tickErr = false;
+  var tickErr = false, atrYok = 0;
   /* coinSet: Emir'deki coin tipi için, saatte bir istek; gelmezse coin Emir'e sonraki kontrolde girer */
-  Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
+  Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {}),
+    atr === true ? atrYenile().then(function(n) { atrYok = n; }) : null]).then(function() {
     renderMove();
     msYaz("İlgi kontrol ediliyor...");
     return loadInterest(watch);
@@ -1063,14 +1075,15 @@ function moveCheck() {
     var none = tickErr && watch.length && failed.length >= watch.length;
     msYaz((none ? "Veri alınamadı · " : "Kontrol: ") + now()
       + (tickErr && !none ? " · fiyatlar alınamadı" : "")
-      + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "") + prunedText());
+      + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "")
+      + (atrYok ? " · " + atrYok + " coinin oynaklığı alınamadı" : "") + prunedText());
   }).catch(function(e) {
     msYaz("Kontrol başarısız. " + (e && e.message ? e.message : e));
   }).then(function() { busy.move = false; lock("move", false); syncTab(); haberVer(); });
 }
 $("mgo").addEventListener("click", moveCheck);
 $("e_go").addEventListener("click", moveCheck);
-$("a_go").addEventListener("click", moveCheck);
+$("a_go").addEventListener("click", function() { moveCheck(true); });
 
 /* ---- Süresi dolanlar ----
    İlgi süren coinin süresi son geçtiği andan STAY_H saat sonraya uzar; süresi dolan coin çıkar (stayBy).
