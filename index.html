@@ -679,7 +679,8 @@ function hotIdx(symbol) {
   return -1;
 }
 function hotOf(symbol) { var k = hotIdx(symbol); return k < 0 ? null : interestBy[symbol].pts[k]; }
-function ilMult() { return Math.max(1, num("ilMult", 3)); }
+/* İlgi tiki kapalıyken eşik yoktur (0): giriş, orijin ve Karar İlgi barajı aramaz; coin süresini eklenişinden sayar (pruneStale) */
+function ilMult() { return $("on_il").checked ? Math.max(1, num("ilMult", 3)) : 0; }
 /* Değişim: İlgi şu an sürüyorsa 15 dakika önceki İlgi, "9.1x → " (iki 15 dakika çakışmaz); aynıysa ya da o an bilinmiyorsa boş */
 function oncekiP(i, h) { return h && h === i.pts[0] ? i.pts.filter(function(p) { return p.t <= h.t - Q; })[0] : undefined; }
 function onceki(i, h) {
@@ -1066,7 +1067,7 @@ var pruned = [];
 function pruneStale() {
   watch.slice().forEach(function(s) {
     var h = hotOf(s), i = interestBy[s];
-    if (h) { setStay(s, h.t + STAY_H * HOUR); return; }
+    if (h && $("on_il").checked) { setStay(s, h.t + STAY_H * HOUR); return; }
     if (!i || srvNow() - i.at > Q) return; /* taze İlgi verisi yoksa karar verilmez */
     if (!stayBy[s]) { setStay(s, srvNow() + STAY_H * HOUR); return; }
     if (srvNow() >= stayBy[s].t) { pruned.push(s); removeWatch(s); }
@@ -1115,9 +1116,9 @@ $("sifirla").addEventListener("click", function() {
   location.reload();
 });
 
-/* Boş bırakılan kutuya varsayılan yazılır; sınırı olan kutu sınırın dışındaysa sınıra düzelir: görünen = kullanılan. */
+/* Boş bırakılan ya da eksi yazılan kutuya varsayılan yazılır; sınırı olan kutu sınırın dışındaysa sınıra düzelir: görünen = kullanılan. */
 function fixLimits() {
-  document.querySelectorAll("#settings input[type=number]").forEach(function(e) { if (e.value === "") e.value = e.defaultValue; });
+  document.querySelectorAll("#settings input[type=number]").forEach(function(e) { if (e.value === "" || Number(e.value) < 0) e.value = e.defaultValue; });
   document.querySelectorAll("input[data-min]").forEach(function(e) {
     var raw = String(e.value).replace(",", ".");
     if (raw === "" || !isFinite(Number(raw))) return;
@@ -1262,8 +1263,9 @@ renderMove();
 if (watch.length) moveCheck(); else btcBak();
 document.addEventListener("change", function(e) {
   fixLimits(); save();
+  if (fields.indexOf(e.target.id) >= 0) hizGerek = true; /* Devam ayarı da Ayarlar kapanınca yeniden taratır */
   /* eşik değişince orijin ve kartlar hemen yenilenir; kısa bekleme, kutudan doğrudan ✕'e basılınca basışın kaybolmaması için */
-  if (e.target.id === "ilMult" && watch.length) setTimeout(function() { orijinleriBul(); renderMove(); }, 300);
+  if ((e.target.id === "ilMult" || e.target.id === "on_il") && watch.length) setTimeout(function() { orijinleriBul(); renderMove(); }, 300);
 });
 </script>
 </body>
