@@ -67,8 +67,9 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .sut > *{display:inline-block}
 .sut .beyaz{color:var(--yazi)}
 .sut b{color:var(--yazi);font-weight:600}
-.mumlar > :nth-child(1){width:24%}
+.mumlar > :nth-child(1){width:32%}
 .mumlar > :nth-child(2){width:28%;font-size:15px;font-weight:600}
+.mumlar.ust2 > *{font-size:12px;font-weight:400}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
@@ -500,7 +501,7 @@ function scan(list, title, fn) {
 }
 
 var ORDER = ["sp", "oi", "il"];
-var NAMES = { sp: "Spread", oi: "AP", il: "İlgi" };
+var NAMES = { sp: "Spread", oi: "Açık pozisyon", il: "İlgi" };
 var steps = {
   sp: function(l) {
     var m = hizAyar.sp; /* Hız ile ortak kutu */
@@ -828,7 +829,7 @@ function girisMetni() {
 
 /* ---- Karar sayfası (Emir + AHG: aylık, haftalık, günlük) ----
    Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi; oynaklığı en yüksek olan üstte, ölçülmemiş olan altta. İlk giriş, 24 saatlik hacim ve AP de yazar. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
-   Solda kalın yazan: son kapanmış mumun açılışından kapanışına. Sağdaki "açık": açık mumun açılışından şimdiki fiyata. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
+   Solda kalın yazan: son kapanmış mumun açılışından kapanışına. Sağdaki "Şu an": açık mumun açılışından şimdiki fiyata. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
    ahgBy[coin] = { M, W, D }: her biri { t: açık mumun açılışı, o: açılış fiyatı, k: son kapanan mumun değişimi % ya da null }. Yalnızca sayfa açıkken, yeni mum başlayınca yeniden istenir. */
 var AHG_MUM = [["Aylık", "M"], ["Haftalık", "W"], ["Günlük", "D"]], ahgBy = {}, ahgMesgul = false;
 function ahgBas(m, t) { /* t anındaki (verilmezse şu anki) mumun açılışı */
@@ -894,14 +895,14 @@ function kararYaz() {
     var d = el("div", "r"), x = tickers[s];
     d.appendChild(cardTop(s));
     d.appendChild(fiyatLine(s, "İlk giriş", emirBy[s].p, emirBy[s].t));
+    d.appendChild(sutunlar("mumlar ust2", [el("span", "", "Fiyat değişimi"), el("span", "", "Kapanan"), el("span", "", "Şu an")]));
     AHG_MUM.forEach(function(m) {
-      var o = ahgMum(s, m[1]), acik = el("span", "", "açık ");
-      acik.appendChild(yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
-      d.appendChild(sutunlar("mumlar", [el("b", "", m[0]), yuzdeYaz(o ? o.k : null), acik]));
+      var o = ahgMum(s, m[1]);
+      d.appendChild(sutunlar("mumlar", [el("b", "", m[0]), yuzdeYaz(o ? o.k : null), yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null)]));
     });
     var a = atrTaze(s);
     d.appendChild(sutunlar("mumlar", [el("b", "", "Oynaklık"), el("span", "beyaz", a && a.v !== null ? "%" + a.v.toFixed(2) : "–")].concat(a ? el("span", "", a.mum + " dk") : [])));
-    if (x) d.appendChild(sutunlar("mumlar", [el("b", "", "24s hacim"), el("span", "beyaz", milyon(x.turnover24h)), el("span", "", "AP " + milyon(x.openInterestValue))]));
+    if (x) [["24s hacim", x.turnover24h], ["Açık pozisyon", x.openInterestValue]].forEach(function(v) { d.appendChild(sutunlar("mumlar", [el("b", "", v[0]), el("span", "beyaz", milyon(v[1]))])); });
     $("kar").appendChild(d);
   });
 }
