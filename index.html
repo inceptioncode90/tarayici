@@ -221,6 +221,7 @@ function fetchJson(url) {
       if (!res.ok) {
         var e = new Error("HTTP " + res.status);
         e.rate = res.status === 429;
+        e.yasak = res.status === 403;
         throw e;
       }
       return res.json();
@@ -229,6 +230,7 @@ function fetchJson(url) {
       if (j.retCode !== 0) {
         var e = new Error(j.retMsg || "API hatası");
         e.rate = j.retCode === 10006;
+        e.yasak = j.retCode === 10018;
         throw e;
       }
       /* Bybit her yanıtta kendi saatini gönderir: telefon saati kaymışsa mum açık/kapalı kararları şaşmasın */
@@ -239,13 +241,19 @@ function fetchJson(url) {
   });
 }
 
+/* Bybit istek sınırı (5 saniyede 600) aşılırsa 403 verir ve en az 10 dakika hiç istek gönderilmemesini ister. İki adres de reddederse YASAK_SURE boyunca istek çıkmaz; sayfa yenilense de sürer. */
+var YASAK_KEY = "yasak_v1", YASAK_SURE = 10 * 60000;
+function yasakBitis() { var t = Number(restore(YASAK_KEY, 0)), k = t - Date.now(); return k > 0 && k <= YASAK_SURE ? t : 0; }
+function yasakMetni() { return "Bybit istek sınırı aşıldı, bekleniyor. Yeniden deneme: " + hhmm(yasakBitis()); }
+function yasakYaz() { $("hs").textContent = $("ks").textContent = "Veri alınamadı. " + yasakMetni(); $("s").textContent = $("ms").textContent = ""; }
 /* Önce en son çalışan adres, olmazsa diğeri; istek sınırına takılırsa bekleyip 3 kez daha dener. */
 var goodHost = HOSTS[0];
 function get(path, attempt) {
   attempt = attempt || 0;
   var order = [goodHost].concat(HOSTS.filter(function(h) { return h !== goodHost; }));
-  var i = 0, errs = [], limited = false;
+  var i = 0, errs = [], limited = false, yasak = 0;
   function next() {
+    if (yasakBitis()) return Promise.reject(new Error(yasakMetni()));
     if (i >= order.length) {
       if (limited && attempt < 3) return sleep(1000 * (attempt + 1)).then(function() { return get(path, attempt + 1); });
       return Promise.reject(new Error(errs.join(" | ")));
@@ -254,6 +262,7 @@ function get(path, attempt) {
     return fetchJson("https://" + h + path).then(function(r) { goodHost = h; return r; }, function(e) {
       errs.push(h + ": " + (e && e.message ? e.message : e));
       if (e && e.rate) limited = true;
+      if (e && e.yasak && ++yasak === order.length) hizYaz(YASAK_KEY, Date.now() + YASAK_SURE);
       return next();
     });
   }
@@ -599,7 +608,7 @@ function devamTara() {
     /* taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi'si) */
     if (staleTab && !document.hidden) { $("s").textContent += "\nListe diğer pencerede değişti, bu taramanın sonucu kaydedilmedi."; syncTab(); return; }
     renderMove();
-    if (ok) moveCheck(); else haberVer();
+    if (ok) moveCheck(); else { if (yasakBitis()) yasakYaz(); haberVer(); }
   });
 }
 
@@ -1014,6 +1023,7 @@ function btcBak() {
 /* Kontrol: fiyatları ve İlgi'yi yeniler; atr true ise (Karar'ın düğmesi) oynaklığı da. */
 function moveCheck(atr) {
   if (mesgul()) return;
+  if (yasakBitis()) { yasakYaz(); return; }
   btcBak();
   if (!watch.length) { renderMove(); ayTamamla(); haberVer(); return; }
   lock(true);
@@ -1039,7 +1049,7 @@ function moveCheck(atr) {
       + (atrYok ? " · " + atrYok + " coinin oynaklığı alınamadı" : "") + prunedText());
   }).catch(function(e) {
     msYaz("Kontrol başarısız. " + (e && e.message ? e.message : e));
-  }).then(function() { lock(false); syncTab(); haberVer(); });
+  }).then(function() { lock(false); if (yasakBitis()) yasakYaz(); syncTab(); haberVer(); });
 }
 $("a_go").addEventListener("click", function() { moveCheck(true); });
 
@@ -1170,8 +1180,9 @@ var sonTara = 0;
 function taramaYasi() { return Math.abs(Date.now() - sonTara); }
 function tamTara(elle) {
   if (mesgul()) return;
+  if (yasakBitis()) { yasakYaz(); return; }
   sonTara = Date.now(); hizGerek = false;
-  hizTara(elle).then(devamTara);
+  hizTara(elle).then(function() { if (yasakBitis()) { yasakYaz(); haberVer(); } else devamTara(); });
 }
 function otoBak() {
   if (yeniSurum && !document.hidden && $("settings").hidden && !mesgul()) { yeniSurum = false; location.reload(); return; }
