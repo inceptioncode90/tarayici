@@ -809,11 +809,11 @@ function cikanMetni() {
     return girisSatiri(c.s, c, c.cp) + " · çıkış " + (c.cp ? fiyatKisa(c.cp) : "–") + " " + gunSaat(c.ct);
   }).join("\n");
 }
-/* Emir'deki coinlerin bütün girişleri, yalnızca Kopyala metninde (eşik yüzünden Karar'da gizlenenler dahil); en yeni giren üstte */
+/* Emir'deki coinlerin bütün girişleri, yalnızca Kopyala metninde (Karar'da gizlenenler dahil); en yeni giren üstte */
 function girisMetni() {
   var l = Object.keys(emirBy).sort(function(a, b) { return emirBy[b].t - emirBy[a].t; });
   return !l.length ? "" : "\nGirişler (" + l.length + ")\n" + l.map(function(s) {
-    return girisSatiri(s, emirBy[s], tickers[s] && Number(tickers[s].lastPrice)) + (ahgGorunur(s) ? "" : " · eşik altında, gizli");
+    return girisSatiri(s, emirBy[s], tickers[s] && Number(tickers[s].lastPrice)) + (!sartSurer(s) ? " · şartı bozuk, gizli" : ahgGorunur(s) ? "" : " · eşik altında, gizli");
   }).join("\n");
 }
 
@@ -864,6 +864,11 @@ A_KUTU.forEach(function(a) {
   });
 });
 window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); kararYaz(); } });
+/* Karar'da yalnızca şartı şu an süren coin görünür: İlgi baraj üstünde ve 15 dakika öncekinden yüksek (GRUP 0), fiyat da o andakinden yüksek. Bozulan gizlenir, Emir'den çıkmaz; düzelince ilk giriş fiyatıyla geri gelir. */
+function sartSurer(s) {
+  if (!tickers[s] || grupOf(s) !== 0) return false;
+  return Number(tickers[s].lastPrice) > oncekiP(interestBy[s], hotOf(s)).p;
+}
 function ahgGorunur(s) {
   var a = atrTaze(s), x = tickers[s];
   if (a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr) return false; /* kartta yazan sayıyla kıyas */
@@ -872,7 +877,7 @@ function ahgGorunur(s) {
 function milyon(v) { v = Number(v); return v > 0 ? (v / 1e6).toFixed(1) + "M$" : "–"; }
 function kararYaz() {
   function oynaklik(s) { var a = atrTaze(s); return a && a.v !== null ? Number(a.v.toFixed(2)) : -1; } /* kartta yazan sayı */
-  var l = Object.keys(emirBy).filter(ahgGorunur).sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
+  var l = Object.keys(emirBy).filter(function(s) { return sartSurer(s) && ahgGorunur(s); }).sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
   $("t_karar").textContent = "Karar (" + l.length + ")";
   $("kar").textContent = "";
   if (!l.length) { $("kar").appendChild(el("p", "bos", "Liste boş.")); return; }
