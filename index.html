@@ -362,9 +362,10 @@ function hizCoinleri() { return Object.keys(hizListe).filter(function(s) { retur
 /* hizListe[coin] = { t: bulunduğu an, olcum: kat'ın son ölçüldüğü an, p: o andaki fiyat, son: barajı son geçtiği an, hiz, kat, mum }. */
 /* Hız'ın ayrıntısı, yalnızca Kopyala metninde */
 function hizDetay(s) {
-  var o = hizListe[s];
-  return ["Hızlanma " + o.kat.map(function(v) { return katText(v) + "x"; }).join(" → ") + (hizGecti(o, hizAyar) ? "" : " (baraj altında)"),
-    "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ " + o.mum + " dk",
+  var o = hizListe[s], ayni = o.mum === hizAyar.mum;
+  function alt(v, baraj) { return ayni && v < baraj ? " (baraj altında)" : ""; } /* başka mumla ölçülen kıyaslanmaz */
+  return ["Hızlanma " + o.kat.map(function(v) { return katText(v) + "x"; }).join(" → ") + alt(hizKat(o), hizAyar.kat),
+    "Hız " + o.hiz.toFixed(o.hiz < 10 ? 1 : 0) + "M$ " + o.mum + " dk" + alt(o.hiz, hizAyar.hiz[hizAyar.mum]),
     fiyatLine(s, "Bulundu", Number(o.p), o.t).textContent];
 }
 /* ---- Adaylar sayfası ---- Hız ve Devamlılık listeleri bir arada, her coin tek satır: önce Devamlılık (İlgi büyükten küçüğe), sonra yalnızca Hız'da olanlar (Hızlanma büyükten küçüğe). */
@@ -376,7 +377,6 @@ function ilgiArtiyor(s) {
   var i = interestBy[s], h = hotOf(s), e = i && oncekiP(i, h);
   return !!e && Number(katText(h.ratio)) > Number(katText(e.ratio));
 }
-function yerOf(s) { return [hizListe[s] ? "Hız" : "", watch.indexOf(s) >= 0 ? "Devam" : ""].filter(Boolean).join(" + "); }
 /* Satırdaki sayılar: Hızlanma, şu anki İlgi; bilinmeyen "–" */
 function siraYaz(s) {
   var v = watch.indexOf(s) < 0 ? -1 : ilgiSimdi(s);
@@ -544,7 +544,7 @@ function devamTara() {
   var hiz = hizCoinleri(), log = [], ids = ORDER.filter(function(id) { return id !== "il" || $("on_il").checked; });
   get("/v5/market/tickers?category=linear").then(function(r) {
     var list = (r.list || []).filter(function(x) { return hiz.indexOf(x.symbol) >= 0; });
-    log.push("Hız " + list.length);
+    log.push("Liste " + list.length);
     return runSteps(ids, list, log);
   }).then(function(list) {
     /* İlgi açık taramada listedeki coinlerin de İlgi'sine bakılır (arada ilgisi yükselmiş olabilir) */
@@ -1125,7 +1125,7 @@ function sayfaAc(ad) {
 function adayMetni() {
   return [$("hs").textContent, $("s").textContent, $("ms").textContent].concat(adaylar().map(function(s) {
     var x = tickers[s];
-    return [s.replace(/USDT$/, ""), tipOf(s) || "", yerOf(s), x ? x.lastPrice + " 24s " + yuzde24(x) : ""]
+    return [s.replace(/USDT$/, ""), tipOf(s) || "", x ? x.lastPrice + " 24s " + yuzde24(x) : ""]
       .concat(hizListe[s] ? hizDetay(s) : [], watch.indexOf(s) >= 0 ? devamDetay(s) : []).filter(Boolean).join(" · ");
   })).join("\n");
 }
