@@ -363,6 +363,12 @@ function adaylar() {
   return sortList(watch).concat(Object.keys(hizListe).filter(function(s) { return watch.indexOf(s) < 0; }).sort(function(a, b) { return hizKat(hizListe[b]) - hizKat(hizListe[a]); }));
 }
 function yerOf(s) { return [hizListe[s] ? "Hız" : "", watch.indexOf(s) >= 0 ? "Devam" : ""].filter(Boolean).join(" + "); }
+/* Satırda yazan, sıralamada kullanılan sayı: Devamlılık'takinde İlgi, yalnızca Hız'dakinde Hızlanma */
+function siraYaz(s) {
+  if (watch.indexOf(s) < 0) return "Hız " + katText(hizKat(hizListe[s])) + "x";
+  var v = ilgiKey(s);
+  return "İlgi " + (v < 0 ? "–" : katText(v) + "x");
+}
 /* ✕: coin bulunduğu iki listeden de çıkar (Devamlılık'tan çıkan Karar'dan da çıkar) */
 function adaySil(s) {
   if (hizListe[s]) {
@@ -379,7 +385,7 @@ function adayCiz() {
   if (!l.length) { $("adl").appendChild(el("p", "bos", "Liste boş.")); return; }
   l.forEach(function(s) {
     var d = el("div", "r aday");
-    d.appendChild(cardTop(s, function() { adaySil(s); }, yerOf(s)));
+    d.appendChild(cardTop(s, function() { adaySil(s); }, siraYaz(s)));
     $("adl").appendChild(d);
   });
 }
