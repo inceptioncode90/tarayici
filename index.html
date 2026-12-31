@@ -78,7 +78,9 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .uclu > :nth-child(2){width:30.5%}
 .uclu > .genis:nth-child(2){width:calc(58.5% + .28em)}
 .uclu .simdi{font-size:14px;font-weight:600}
-.vurgu{padding:1px 6px;border-radius:6px;background:var(--cizgi)}
+.vurgu{padding:1px 4px;border-radius:6px;background:var(--cizgi)}
+.apd{font-size:11px;font-weight:600}
+.apd.vurgu{padding:1px 3px;border-radius:5px}
 .yon{font-size:10px;font-style:normal;vertical-align:1px}
 .ara{margin-top:6px;padding-top:6px;border-top:1px solid var(--cizgi)}
 .up{color:var(--artis)}
@@ -906,10 +908,36 @@ function ahgGorunur(s) {
   if (a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr) return false; /* kartta yazan sayıyla kıyas */
   return !x || !(Number(x.turnover24h) < ahgEsik.hac * 1e6);
 }
-function milyon(v) { v = Number(v); return v > 0 ? (v / 1e6).toFixed(v < 1e8 ? 1 : 0) + "M$" : "–"; }
+function milyon(v) { v = Number(v); return v >= 1e9 ? (v / 1e9).toFixed(1) + "Mr$" : v > 0 ? (v / 1e6).toFixed(v < 1e8 ? 1 : 0) + "M$" : "–"; }
+/* ---- AP adedi ---- Açık pozisyonun coin adedi son 15 dakikada yüzde kaç değişti; adet olduğu için fiyat artışı karışmaz. Yalnızca bilgi.
+   İki sayı da aynı kayıttan (5 dakikalık) gelir: canlı veriyle karıştırılmaz, o başka türlü sayıyor olabilir.
+   apBy[coin] = { son: son istek anı, t: en yeni kaydın saati, v: değişim % }. Yalnızca Karar'da görünen coinler için, 5 dakikada bir istek. */
+var apBy = {}, apMesgul = false, AP_ARA = 5 * 60000;
+function apTaze(s) { var o = apBy[s]; return o && o.v !== undefined && srvNow() - o.t < 3 * AP_ARA ? o.v : null; }
+function apOlc(l) {
+  l = (l || []).map(function(k) { return { t: Number(k.timestamp), v: Number(k.openInterest) }; }).sort(function(a, b) { return b.t - a.t; });
+  var e = l.filter(function(k) { return k.t <= l[0].t - Q; })[0];
+  return e && e.v > 0 && l[0].t - e.t < 2 * Q ? { t: l[0].t, v: (l[0].v / e.v - 1) * 100 } : null;
+}
+function apYukle() {
+  if (apMesgul || $("p_karar").hidden) return;
+  var an = srvNow(), l = kararListe().filter(function(s) {
+    var o = apBy[s];
+    return !o || (an - o.son > 30000 && !(an - o.t < AP_ARA));
+  });
+  if (!l.length) return;
+  apMesgul = true;
+  pool(l, PAR, function(s) {
+    var o = apBy[s] = apBy[s] || {}; o.son = an;
+    return get("/v5/market/open-interest?category=linear&symbol=" + encodeURIComponent(s) + "&intervalTime=5min&limit=5").then(function(r) {
+      var y = apOlc(r.list); if (y) { o.t = y.t; o.v = y.v; }
+    }).catch(function() {});
+  }).then(function() { apMesgul = false; kararYaz(); });
+}
+function kararListe() { return Object.keys(emirBy).filter(function(s) { return sartSurer(s) && ahgGorunur(s); }); }
 function kararYaz() {
   function oynaklik(s) { var a = atrTaze(s); return a && a.v !== null ? Number(a.v.toFixed(2)) : -1; } /* kartta yazan sayı */
-  var l = Object.keys(emirBy).filter(function(s) { return sartSurer(s) && ahgGorunur(s); }).sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
+  var l = kararListe().sort(function(a, b) { return oynaklik(b) - oynaklik(a) || emirBy[b].t - emirBy[a].t; });
   $("t_karar").textContent = "Karar (" + l.length + ")";
   $("kar").textContent = "";
   if (!l.length) { $("kar").appendChild(el("p", "bos", "Liste boş.")); return; }
@@ -925,10 +953,21 @@ function kararYaz() {
     /* Hızlanma: bir önceki mumdaki → şimdiki; hacmin üstündeki boş sütunu da kullanır */
     var hk = hizListe[s] ? hizListe[s].kat : [], hizla = cift("Hızlanma" + (hk.length > 1 ? " " + kisa(hk[hk.length - 2]) + "x →" : ""), siraYaz(s)[0]);
     hizla.className = "genis";
-    d.appendChild(sutunlar("uclu ara", [cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x"), hizla]));
+    var ilgi = cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x");
+    /* İlgi ve Hızlanma öncekinden büyükse (yazan sayılarla) ikisi de kutuda; AP adedi de arttıysa üçü */
+    var ikisi = ilgiArtiyor(s) && hk.length > 1 && Number(katText(hk[hk.length - 1])) > Number(katText(hk[hk.length - 2]));
+    if (ikisi) ilgi.lastChild.className = hizla.lastChild.className = "vurgu";
+    d.appendChild(sutunlar("uclu ara", [ilgi, hizla]));
     var oyn = cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–");
     oyn.lastChild.className = "vurgu"; /* listenin sıralandığı sayı */
-    d.appendChild(sutunlar("uclu ara", [oyn, cift("AP", milyon(x.openInterestValue)), cift("Hacim", milyon(x.turnover24h))]));
+    var ap = cift("AP", milyon(x.openInterestValue)), av = apTaze(s);
+    if (av !== null) {
+      var ay = yuzdeYaz(Math.abs(av) < 9.95 ? av : Math.round(av)), arti = Number(av.toFixed(1)) > 0;
+      if (Math.abs(av) >= 9.95) ay.textContent = ay.textContent.replace(/\.0$/, "");
+      ay.className += " apd" + (ikisi && arti ? " vurgu" : "");
+      ap.appendChild(document.createTextNode(" ")); ap.appendChild(ay);
+    }
+    d.appendChild(sutunlar("uclu ara", [oyn, ap, cift("Hacim", milyon(x.turnover24h))]));
     /* Son iki mum birlikte: önceki mumun açılışından şimdiye gerçek değişim. Yüzdeler toplanmaz, çarpılır (-37.5 ile +57.7 = -1.4) */
     d.appendChild(sutunlar("uclu ara", AHG_MUM.map(function(m) {
       var o = ahgMum(s, m[1]), e = yaz(m[0] + " "), v = yuzdeYaz(o && o.k !== null ? (son / o.o * (1 + o.k / 100) - 1) * 100 : null);
@@ -941,7 +980,7 @@ function kararYaz() {
     $("kar").appendChild(d);
   });
 }
-function kararCiz() { kararYaz(); ahgYukle(); }
+function kararCiz() { kararYaz(); ahgYukle(); apYukle(); }
 
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
