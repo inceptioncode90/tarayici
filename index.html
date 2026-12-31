@@ -62,17 +62,15 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .aday span{font-size:13px}
 .line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
 .satir{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
-/* sütunlu satır (Karar): alt alta hizalı; inline-block, Kopyala'da tek satır kalsın diye */
-.sut{font-size:13px;line-height:1.7;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Karar kartı: parlak = coin ve girişten beri değişim, orta = şu anki sayılar, soluk = gerisi. inline-block, Kopyala'da tek satır kalsın diye */
+#kar .r{padding:14px 0 16px}
+#kar .line span{font-size:20px;font-weight:700}
+.sut{font-size:12px;line-height:1.5;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sut > *{display:inline-block}
-.sut .beyaz{color:var(--yazi)}
-.sut b{color:var(--yazi);font-weight:600}
-.mumlar > :nth-child(1){width:32%}
-.mumlar > :nth-child(2){width:28%}
-.mumlar > :nth-child(n+2){font-size:15px;font-weight:600}
-/* bölüm başlığı: Neden burada, Fiyat, Para ve oynaklık */
-.bolum{margin-top:10px;border-bottom:1px solid var(--cizgi);margin-bottom:3px}
-.bolum > *,.bolum > :nth-child(n+2){font-size:12px;font-weight:400;color:var(--soluk)}
+.sut b{font-size:15px;font-weight:600;color:var(--yazi)}
+.uclu > *{width:32%}
+.uclu .simdi{font-size:16px;font-weight:600}
+.ara{margin-top:10px}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 .bos{color:var(--soluk);margin:0;padding:24px 0;border-top:1px solid var(--cizgi)}
@@ -840,7 +838,7 @@ function girisMetni() {
 
 /* ---- Karar sayfası (Emir + AHG: aylık, haftalık, günlük) ----
    Emir'deki coinlerin Bybit aylık, haftalık ve günlük mumlarındaki değişimi; oynaklığı en yüksek olan üstte, ölçülmemiş olan altta. İlk giriş, 24 saatlik hacim ve AP de yazar. Yalnızca bilgidir: Emir'i ve öteki listeleri etkilemez.
-   Solda kalın yazan: son kapanmış mumun açılışından kapanışına. Sağdaki "Şu an": açık mumun açılışından şimdiki fiyata. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
+   Üstte renkli yazan: açık mumun açılışından şimdiki fiyata. Altta soluk "önceki": son kapanmış mumun açılışından kapanışına. Gün 00:00 UTC'de (03:00 TSİ), hafta pazartesi, ay ayın 1'i aynı saatte başlar.
    ahgBy[coin] = { M, W, D }: her biri { t: açık mumun açılışı, o: açılış fiyatı, k: son kapanan mumun değişimi % ya da null }. Yalnızca sayfa açıkken, yeni mum başlayınca yeniden istenir. */
 var AHG_MUM = [["Aylık", "M"], ["Haftalık", "W"], ["Günlük", "D"]], ahgBy = {}, ahgMesgul = false;
 function ahgBas(m, t) { /* t anındaki (verilmezse şu anki) mumun açılışı */
@@ -904,24 +902,18 @@ function kararYaz() {
   if (!l.length) { $("kar").appendChild(el("p", "bos", "Liste boş.")); return; }
   l.forEach(function(s) {
     var d = el("div", "r"), x = tickers[s];
-    d.appendChild(cardTop(s));
-    d.appendChild(fiyatLine(s, "İlk giriş", emirBy[s].p, emirBy[s].t));
-    function bolum(l) { d.appendChild(sutunlar("mumlar bolum", l.map(function(a) { return el("span", "", a); }))); }
-    function satir(ad, a, b) { d.appendChild(sutunlar("mumlar", [el("b", "", ad), a].concat(b || []))); }
-    function beyaz(v) { return el("span", "beyaz", v); }
-    var i = interestBy[s], h = hotOf(s), a = atrTaze(s);
-    bolum(["Neden burada", "15 dk önce", "Şu an"]);
-    satir("İlgi", el("span", "", katText(oncekiP(i, h).ratio) + "x"), beyaz(katText(h.ratio) + "x"));
-    satir("Hızlanma", el("span"), beyaz(siraYaz(s)[0]));
-    bolum(["Fiyat", "Kapanan", "Şu an"]);
-    AHG_MUM.forEach(function(m) {
-      var o = ahgMum(s, m[1]);
-      satir(m[0], yuzdeYaz(o ? o.k : null), yuzdeYaz(o && x ? (Number(x.lastPrice) / o.o - 1) * 100 : null));
-    });
-    bolum(["Para ve oynaklık"]);
-    satir("24s hacim", beyaz(milyon(x.turnover24h)));
-    satir("Açık pozisyon", beyaz(milyon(x.openInterestValue)));
-    satir("Oynaklık", beyaz(a && a.v !== null ? "%" + a.v.toFixed(2) : "–"));
+    var i = interestBy[s], h = hotOf(s), a = atrTaze(s), son = Number(x.lastPrice), g = emirBy[s], top = cardTop(s);
+    /* kart başında fiyatın yerine ilk girişten beri değişim; fiyat alt satırda */
+    top.replaceChild(yuzdeYaz((son / g.p - 1) * 100), top.lastChild);
+    d.appendChild(top);
+    d.appendChild(el("div", "satir", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)));
+    function yaz(v, cls) { return el("span", cls || "", v); }
+    d.appendChild(sutunlar("ara", [yaz("İlgi " + katText(oncekiP(i, h).ratio) + "x →"), el("b", "", katText(h.ratio) + "x"), yaz("\u2003Hızlanma"), el("b", "", siraYaz(s)[0])]));
+    var mum = AHG_MUM.map(function(m) { return ahgMum(s, m[1]); });
+    d.appendChild(sutunlar("uclu ara", AHG_MUM.map(function(m) { return yaz(m[0]); })));
+    d.appendChild(sutunlar("uclu", mum.map(function(o) { var e = yuzdeYaz(o ? (son / o.o - 1) * 100 : null); e.className += " simdi"; return e; })));
+    d.appendChild(sutunlar("uclu", mum.map(function(o) { return yaz("önceki " + yuzdeYaz(o ? o.k : null).textContent); })));
+    d.appendChild(sutunlar("ara", [yaz("Oynaklık " + (a && a.v !== null ? "%" + a.v.toFixed(2) : "–")), yaz("· 24s hacim " + milyon(x.turnover24h)), yaz("· AP " + milyon(x.openInterestValue))]));
     $("kar").appendChild(d);
   });
 }
