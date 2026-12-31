@@ -51,7 +51,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .t-orta{color:#6cb6f2;background:#6cb6f226}
 .t-sig{color:#f29a63;background:#f29a6326}
 .line span{white-space:nowrap}
-/* Adaylar: Coin | Hızlanma | İlgi | Değişim | ✕ sütunları */
+/* Adaylar: Coin | Hızlanma | İlgi | 24s | ✕ sütunları */
 .aday{padding:4px 0}
 .aday .line,.baslik{gap:6px}
 .baslik{margin:0;padding:12px 30px 6px 0}
@@ -403,7 +403,7 @@ function ilgiArtiyor(s) {
 /* Satırdaki sayılar: Hızlanma, şu anki İlgi; bilinmeyen "–" */
 function siraYaz(s) {
   var v = watch.indexOf(s) < 0 ? -1 : ilgiSimdi(s);
-  return [hizListe[s] ? katText(hizKat(hizListe[s])) + "x" : "–", v < 0 ? "–" : katText(v) + "x"];
+  return [hizListe[s] ? katText(hizKat(hizListe[s])) + "x" : "–", v < 0 ? "–" : kisa(v) + "x"];
 }
 /* ✕ ile silinen coinler: { coin: silinme anı }. Kendiliğinden tarama ELLE_H saat geri almaz; Tara'ya elle basılınca yine girebilir. */
 var ELLE_KEY = "silinen_v1", ELLE_H = 4;
@@ -426,7 +426,7 @@ function adayCiz() {
   if (!l.length) { $("adl").appendChild(el("p", "bos", "Liste boş.")); return; }
   var bas = el("h2", "baslik line");
   bas.appendChild(el("b", "", "Coin"));
-  ["Hızlanma", "İlgi", "Değişim"].forEach(function(a) { bas.appendChild(el("span", "", a)); });
+  ["Hızlanma", "İlgi", "24s"].forEach(function(a) { bas.appendChild(el("span", "", a)); });
   $("adl").appendChild(bas);
   l.forEach(function(s) {
     var d = el("div", "r aday");
@@ -661,7 +661,7 @@ function removeWatch(symbol) {
   store(STAY_KEY, stayBy);
 }
 /* kart başı: sembol, fiyat (yer verilirse fiyatın yerine o sayılar ve 24s % yazar), ✕ (onDel yoksa ✕ de yok). Tip etiketi kaldıraç listesi gelince görünür */
-function yuzde24(x) { var y = Number(x.price24hPcnt) * 100; return (y > 0 ? "+" : "") + y.toFixed(2) + "%"; }
+function yuzde24(x) { return yuzdeYaz(Number(x.price24hPcnt) * 100).textContent; }
 function cardTop(symbol, onDel, yer) {
   var x = tickers[symbol], tip = tipOf(symbol) || (emirBy[symbol] || {}).tip, top = el("div", "line");
   var ad = el("b", "", symbol.replace(/USDT$/, ""));
@@ -669,7 +669,7 @@ function cardTop(symbol, onDel, yer) {
   top.appendChild(ad);
   if (yer) yer.forEach(function(y) { top.appendChild(el("span", "yer", y)); });
   if (x) {
-    top.appendChild(yer ? el("span", Number(x.price24hPcnt) >= 0 ? "up" : "down", yuzde24(x)) : el("span", "", x.lastPrice));
+    top.appendChild(yer ? yuzdeYaz(Number(x.price24hPcnt) * 100) : el("span", "", x.lastPrice));
   }
   if (!onDel) return top;
   var del = el("button", "", "✕");
@@ -688,6 +688,7 @@ function ilgiKey(symbol) {
   if (!i || i.ratio === null || !isFinite(i.ratio)) return -1;
   return Number(katText((hotOf(symbol) || i).ratio));
 }
+function kisa(v) { return v < 1000 ? katText(v) : v.toFixed(0); } /* dört haneli sayı sütuna sığsın; yalnızca görünüş */
 function katText(v) { return v < 0.1 ? v.toFixed(2) : v.toFixed(1); }
 /* Son "Listede kalma" süresinde kayan İlgi'nin Min. kat'ı geçtiği en yeni an ({ t, ratio }); yoksa null.
    Kayıt tutulmaz, her seferinde mumlardan ve şimdiki ayardan bulunur. */
@@ -882,6 +883,8 @@ var A_AYAR = "ahg_ayar_v1", A_KUTU = ["atr", "hac"], ahgEsik;
 function ahgSayi(v) { v = Number(v); return v > 0 && isFinite(v) ? v : 0; }
 function ahgAyarOku() {
   var k = nesne(A_AYAR);
+  /* 24s hacim varsayılanı 1M$: hiç ayarlanmamış ya da 0 kalmışsa bir kez yazılır; sonra 0 yapılırsa 0 kalır */
+  if (!restore("ahg_hac_v1", 0)) { if (!ahgSayi(k.hac)) { k.hac = 1; hizYaz(A_AYAR, k); } hizYaz("ahg_hac_v1", 1); }
   ahgEsik = {};
   A_KUTU.forEach(function(a) { ahgEsik[a] = ahgSayi(k[a]); $("a_" + a).value = ahgEsik[a]; });
 }
@@ -918,7 +921,6 @@ function kararYaz() {
     top.insertBefore(el("div", "sut giris", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)), top.lastChild);
     d.appendChild(top);
     function yaz(v, cls) { return el("span", cls || "", v); }
-    function kisa(v) { return v < 1000 ? katText(v) : v.toFixed(0); } /* dört haneli İlgi sütuna sığsın; yalnızca görünüş */
     function cift(ad, v) { var e = yaz(ad + " "); e.appendChild(el("b", "", v)); return e; }
     /* Hızlanma: bir önceki mumdaki → şimdiki; hacmin üstündeki boş sütunu da kullanır */
     var hk = hizListe[s] ? hizListe[s].kat : [], hizla = cift("Hızlanma" + (hk.length > 1 ? " " + kisa(hk[hk.length - 2]) + "x →" : ""), siraYaz(s)[0]);
