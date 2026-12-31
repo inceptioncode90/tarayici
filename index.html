@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 body{font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--yazi);margin:0 auto;padding:16px 16px 100px;max-width:560px}
 .ust{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:8px}
-#btc{margin-right:auto;border:1px solid var(--cizgi);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--soluk);white-space:nowrap}
+#btc{margin-left:auto;border:1px solid var(--cizgi);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--soluk);white-space:nowrap}
 #kopya{flex:none;width:74px;height:32px;padding:0;border:1px solid var(--cizgi);border-radius:8px;background:var(--yuzey);font-size:12px;font-weight:600}
 #btc b{font-weight:600;color:var(--yazi)}
 #btc span{display:inline-block}
@@ -40,6 +40,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 #sifirla{width:100%;height:48px;margin:0 0 4px;border:1px solid var(--dusus);border-radius:10px;background:none;color:var(--dusus);font-weight:600}
 #sifirla:disabled{opacity:.5}
 #hs,#s,#ms,#ks{color:var(--soluk);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+#ks{flex:1;min-width:0;font-size:12px;line-height:1.3;font-variant-numeric:tabular-nums}
 #adl,#kar{margin-top:12px}
 .r{padding:10px 0 12px;border-top:1px solid var(--cizgi)}
 .line{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
@@ -93,7 +94,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 </style>
 </head>
 <body>
-<div class="ust"><div id="btc"></div><button id="kopya" type="button">Kopyala</button></div>
+<div class="ust"><div id="ks" hidden></div><div id="btc"></div><button id="kopya" type="button">Kopyala</button></div>
 <div id="settings" hidden>
 <section class="k k-aday" id="hizAyar"><h2>Adaylar</h2>
 <div class="f"><label for="h_mum">Mum</label><span></span><select id="h_mum"><option>3</option><option>5</option><option>15</option></select><span>dk</span></div>
@@ -118,7 +119,6 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div id="adl"></div>
 </div>
 <div id="p_karar" role="tabpanel" aria-labelledby="t_karar" hidden>
-<div id="ks"></div>
 <div id="kar"></div>
 </div>
 
@@ -913,8 +913,9 @@ function kararYaz() {
     top.insertBefore(el("div", "sut giris", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)), top.lastChild);
     d.appendChild(top);
     function yaz(v, cls) { return el("span", cls || "", v); }
+    function kisa(v) { return v < 1000 ? katText(v) : v.toFixed(0); } /* dört haneli İlgi sütuna sığsın; yalnızca görünüş */
     function cift(ad, v) { var e = yaz(ad + " "); e.appendChild(el("b", "", v)); return e; }
-    d.appendChild(sutunlar("uclu ara", [cift("İlgi " + katText(oncekiP(i, h).ratio) + "x →", katText(h.ratio) + "x"), cift("Hızlanma", siraYaz(s)[0]), yaz("\u00a0")]));
+    d.appendChild(sutunlar("uclu ara", [cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x"), cift("Hızlanma", siraYaz(s)[0]), yaz("\u00a0")]));
     d.appendChild(sutunlar("uclu", [cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–"), cift("AP", milyon(x.openInterestValue)), cift("Hacim", milyon(x.turnover24h))]));
     var mum = AHG_MUM.map(function(m) { return ahgMum(s, m[1]); });
     d.appendChild(sutunlar("uclu ara", mum.map(function(o, k) {
@@ -1151,6 +1152,7 @@ setBtns.forEach(function(b) {
 /* ---- Sayfalar ---- Son bakılan sayfa hatırlanır. */
 var SAYFA_KEY = "sayfa_v1";
 function sayfaAc(ad) {
+  $("ks").hidden = ad !== "karar"; /* Karar'ın durum yazısı üst satırda */
   ["aday", "karar"].forEach(function(k) {
     $("p_" + k).hidden = $("b_" + k).hidden = k !== ad;
     $("t_" + k).setAttribute("aria-selected", String(k === ad));
@@ -1169,7 +1171,7 @@ function adayMetni() {
 }
 function kopyaMetni(panel) {
   var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" + $("t_aday").textContent + " · " + $("t_karar").textContent;
-  return (bas + "\n" + (panel.id === "p_aday" ? adayMetni() : panel.innerText + girisMetni() + cikanMetni())).split("\n").map(function(x) { return x.trim(); })
+  return (bas + "\n" + (panel.id === "p_aday" ? adayMetni() : $("ks").textContent + "\n" + panel.innerText + girisMetni() + cikanMetni())).split("\n").map(function(x) { return x.trim(); })
     .filter(Boolean).join("\n");
 }
 function kopyaEski(metin) {
