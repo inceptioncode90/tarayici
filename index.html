@@ -909,11 +909,11 @@ function kararYaz() {
     d.appendChild(el("div", "satir", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)));
     function yaz(v, cls) { return el("span", cls || "", v); }
     d.appendChild(sutunlar("ara", [yaz("İlgi " + katText(oncekiP(i, h).ratio) + "x →"), el("b", "", katText(h.ratio) + "x"), yaz("\u2003Hızlanma"), el("b", "", siraYaz(s)[0])]));
+    d.appendChild(sutunlar("ara", [yaz("Oynaklık " + (a && a.v !== null ? "%" + a.v.toFixed(2) : "–")), yaz("· 24s hacim " + milyon(x.turnover24h)), yaz("· AP " + milyon(x.openInterestValue))]));
     var mum = AHG_MUM.map(function(m) { return ahgMum(s, m[1]); });
     d.appendChild(sutunlar("uclu ara", AHG_MUM.map(function(m) { return yaz(m[0]); })));
     d.appendChild(sutunlar("uclu", mum.map(function(o) { var e = yuzdeYaz(o ? (son / o.o - 1) * 100 : null); e.className += " simdi"; return e; })));
     d.appendChild(sutunlar("uclu", mum.map(function(o) { return yaz("önceki " + yuzdeYaz(o ? o.k : null).textContent); })));
-    d.appendChild(sutunlar("ara", [yaz("Oynaklık " + (a && a.v !== null ? "%" + a.v.toFixed(2) : "–")), yaz("· 24s hacim " + milyon(x.turnover24h)), yaz("· AP " + milyon(x.openInterestValue))]));
     $("kar").appendChild(d);
   });
 }
