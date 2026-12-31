@@ -8,10 +8,9 @@
 :root{color-scheme:dark;--bg:#0d1420;--yuzey:#151f30;--cizgi:#24324a;--yazi:#eef2f7;--soluk:#93a3b8;--yesil:#2a8;--artis:#3c8;--dusus:#f07070}
 *{box-sizing:border-box}
 body{font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--yazi);margin:0 auto;padding:16px 16px 100px;max-width:560px}
-h1{font-size:18px;line-height:1.2;margin:0 auto 0 0}
 .ust{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:8px}
-#btc{border:1px solid var(--cizgi);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--soluk);white-space:nowrap}
-#kopya{flex:none;width:84px;height:40px;padding:0;border:1px solid var(--cizgi);border-radius:8px;background:var(--yuzey);font-size:13px;font-weight:600}
+#btc{margin-right:auto;border:1px solid var(--cizgi);border-radius:8px;padding:3px 8px;font-size:13px;color:var(--soluk);white-space:nowrap}
+#kopya{flex:none;width:74px;height:32px;padding:0;border:1px solid var(--cizgi);border-radius:8px;background:var(--yuzey);font-size:12px;font-weight:600}
 #btc b{font-weight:600;color:var(--yazi)}
 #btc span{display:inline-block}
 #btc .yarim{transform:rotate(45deg)}
@@ -94,7 +93,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 </style>
 </head>
 <body>
-<div class="ust"><h1>Vadeli Tarayıcı</h1><div id="btc"></div><button id="kopya" type="button">Kopyala</button></div>
+<div class="ust"><div id="btc"></div><button id="kopya" type="button">Kopyala</button></div>
 <div id="settings" hidden>
 <section class="k k-aday" id="hizAyar"><h2>Adaylar</h2>
 <div class="f"><label for="h_mum">Mum</label><span></span><select id="h_mum"><option>3</option><option>5</option><option>15</option></select><span>dk</span></div>
