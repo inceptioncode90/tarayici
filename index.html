@@ -850,7 +850,7 @@ function girisMetni() {
 }
 
 /* ---- Takip ---- Karar'da görünen coin o anki değerleriyle kaydedilir, fiyatı TAKIP_S saat izlenir. Ekranda görünmez, Karar sayfasının Kopyala metnine eklenir; hangi değerin işe yaradığı oradan ölçülür. Hiçbir listeyi ve kuralı etkilemez.
-   Kayıt: { s: coin, t, p: kayıt anı ve fiyatı, girişteki değerler, ap15: AP adedinin 15 dk değişimi %, M, W, D: [önceki mum %, süren mum %], y: tamamlanan her saat için [en yüksek, en düşük, kapanış] kayıt fiyatına göre % }.
+   Kayıt: { s: coin, t, p: kayıt anı ve fiyatı, girişteki değerler, ap15: AP adedinin 15 dk değişimi %, M, W, D: [önceki mum %, süren mum %], am: oynaklığın mum dakikası, y: tamamlanan her saat için [en yüksek, en düşük, kapanış] kayıt fiyatına göre % }.
    Aynı coin süresi dolmadan ikinci kez kaydedilmez. Fiyat yolu ve eksik değerler Bybit'in geçmiş verisinden tamamlanır: uygulama uyusa da boşluk kalmaz.
    Gece sıfırlaması ve Sil dokunmaz (12 saat yarıda kesilmesin); "Her şeyi sıfırla" siler. En yeni TAKIP_N kayıt durur. */
 var TAKIP_KEY = "karar_takip_v1", TAKIP_S = 12, TAKIP_N = 400, takipMesgul = false;
@@ -862,7 +862,7 @@ function takipAl(bad) {
     if (bad.indexOf(s) >= 0 || l.some(function(k) { return k.s === s && an < k.t + TAKIP_S * HOUR; })) return;
     var x = tickers[s], h = hotOf(s), z = hizListe[s];
     l.push({ s: s, t: an, p: Number(x.lastPrice), tip: emirBy[s].tip, n: emirBy[s].n || 1, gp: emirBy[s].p, il: [oncekiP(interestBy[s], h).ratio, h.ratio],
-      kat: z ? z.kat : [], hiz: z ? z.hiz : null, mum: z ? z.mum : null, atr: atrSimdi(s), hac: Number(x.turnover24h), ap: Number(x.openInterestValue), sp: spread(x),
+      kat: z ? z.kat : [], hiz: z ? z.hiz : null, mum: z ? z.mum : null, atr: atrSimdi(s), am: hizAyar.mum, hac: Number(x.turnover24h), ap: Number(x.openInterestValue), sp: spread(x),
       g24: Number(x.price24hPcnt) * 100, btc: BTC_DILIM.map(btc), y: [] });
   });
   if (l.length > once) store(TAKIP_KEY, l.slice(-TAKIP_N));
@@ -875,13 +875,14 @@ function takipTamamla() {
     if (an - k.t > 3 * 24 * HOUR) return;
     ["M", "W", "D"].forEach(function(m) { if (k[m] === undefined) is.push([k, m]); });
     if (k.ap15 === undefined) is.push([k, "ap15"]);
+    if (k.atr === null) is.push([k, "atr"]);
     if (Math.min(TAKIP_S, Math.floor((an - takipBas(k)) / HOUR)) > k.y.length) is.push([k, "y"]);
   });
   if (!is.length) return;
   takipMesgul = true;
   pool(is, PAR, function(i) {
     var k = i[0], a = i[1];
-    return (a === "y" ? takipYol(k, an) : a === "ap15" ? takipAp(k) : takipMum(k, a)).then(function(v) {
+    return (a === "y" ? takipYol(k, an) : a === "ap15" ? takipAp(k) : a === "atr" ? takipAtr(k) : takipMum(k, a)).then(function(v) {
       if (v === undefined) return;
       var l = takipOku(); /* arada değişmiş olabilir: taze okunur, yalnızca bu alan yazılır */
       l.forEach(function(x) { if (x.s === k.s && x.t === k.t) x[a] = v; });
@@ -909,6 +910,14 @@ function takipAp(k) {
   return get("/v5/market/open-interest?category=linear&symbol=" + encodeURIComponent(k.s) + "&intervalTime=5min&limit=5&endTime=" + k.t).then(function(r) {
     if (!(r.list || []).length) return;
     var o = apOlc(r.list); return o ? Number(o.v.toFixed(2)) : null;
+  });
+}
+/* Kayıt anında taze ölçüm yoksa oynaklık, o an kapanmış olan mumlardan hesaplanır. Mum yetmezse 0 yazılır ("–" görünür, yeniden sorulmaz) */
+function takipAtr(k) {
+  var mum = k.am || k.mum || hizAyar.mum, ms = mum * 60000;
+  return get(klinePath(k.s, mum, ATR_N + 2) + "&end=" + (Math.floor(k.t / ms) * ms - 1)).then(function(r) {
+    if (!(r.list || []).length) return;
+    return atrOlc(r.list, mum) || 0;
   });
 }
 function takipMum(k, m) {
