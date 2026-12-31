@@ -915,9 +915,12 @@ function kararYaz() {
     function yaz(v, cls) { return el("span", cls || "", v); }
     function kisa(v) { return v < 1000 ? katText(v) : v.toFixed(0); } /* dört haneli İlgi sütuna sığsın; yalnızca görünüş */
     function cift(ad, v) { var e = yaz(ad + " "); e.appendChild(el("b", "", v)); return e; }
-    d.appendChild(sutunlar("uclu ara", [cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x"), cift("Hızlanma", siraYaz(s)[0]), yaz("\u00a0")]));
-    d.appendChild(sutunlar("uclu", [cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–"), cift("AP", milyon(x.openInterestValue)), cift("Hacim", milyon(x.turnover24h))]));
     var mum = AHG_MUM.map(function(m) { return ahgMum(s, m[1]); });
+    /* 2 aylık: önceki ayın açılışından şimdiye gerçek değişim; iki ayın yüzdesi toplanmaz, çarpılır (-37.5 ile +57.7 = -1.4) */
+    var ay = mum[0], iki = yaz("2 aylık "), top2 = yuzdeYaz(ay && ay.k !== null ? (son / ay.o * (1 + ay.k / 100) - 1) * 100 : null);
+    top2.className += " simdi"; iki.appendChild(top2);
+    d.appendChild(sutunlar("uclu ara", [cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x"), cift("Hızlanma", siraYaz(s)[0]), iki]));
+    d.appendChild(sutunlar("uclu", [cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–"), cift("AP", milyon(x.openInterestValue)), cift("Hacim", milyon(x.turnover24h))]));
     d.appendChild(sutunlar("uclu ara", mum.map(function(o, k) {
       var e = yaz(AHG_MUM[k][0] + " "), v = yuzdeYaz(o ? (son / o.o - 1) * 100 : null);
       v.className += " simdi"; e.appendChild(v); return e;
