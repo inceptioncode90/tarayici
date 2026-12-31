@@ -473,7 +473,7 @@ function hizTara(elle) {
     hizYaz(H_LISTE, hizListe); hizYaz(ELLE_KEY, silinen); hizYaz(H_SON, bas);
     $("hs").textContent = "Tarama: " + now() + " · " + aday.length + " coin" + (giren ? " · " + giren + " girdi" : "") + (cikan ? " · " + cikan + " çıktı" : "") + (hatali ? " · " + hatali + " coinin verisi alınamadı" : "");
   }).catch(function(e) {
-    $("hs").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
+    $("hs").textContent = "Veri alınamadı: " + (e && e.message ? e.message : e);
   }).then(function() { lock(false); adayCiz(); });
 }
 window.addEventListener("storage", function(e) {
@@ -587,7 +587,7 @@ function devamTara() {
         if (hits[s] || failBy[s] || hotOf(s)) return;
         removeWatch(s); dropped++;
       });
-      if (dropped) $("s").textContent += " · " + dropped + " ilgisiz coin çıkarıldı";
+      if (dropped) $("s").textContent += " · " + dropped + " coin İlgi'si düştüğü için çıkarıldı";
     }
     /* bulunan coinler listeye kendiliğinden girer. İlgi kapalıysa ön elemeden geçen tüm coinler girer. */
     var added = 0, all = ids.indexOf("il") < 0, giris = srvNow();
@@ -610,7 +610,7 @@ function devamTara() {
     if (added) $("s").textContent += " · " + added + " coin listeye eklendi";
     return true;
   }).catch(function(e) {
-    $("s").textContent = "Veri alınamadı. " + (e && e.message ? e.message : e);
+    $("s").textContent = "Veri alınamadı: " + (e && e.message ? e.message : e);
   }).then(function(ok) {
     lock(false, fields);
     /* taramadan sonra liste kendiliğinden kontrol edilir (yeni coinlerin İlgi'si) */
@@ -835,7 +835,7 @@ function girisSatiri(s, o, son) {
 }
 function cikanMetni() {
   var l = cikanOku();
-  return !l.length ? "" : "\nEmir'den çıkanlar (" + l.length + ")\n" + l.reverse().map(function(c) {
+  return !l.length ? "" : "\nKarar'dan çıkanlar (" + l.length + ")\n" + l.reverse().map(function(c) {
     return girisSatiri(c.s, c, c.cp) + " · çıkış " + (c.cp ? fiyatKisa(c.cp) : "–") + " " + gunSaat(c.ct);
   }).join("\n");
 }
@@ -1064,7 +1064,7 @@ function moveCheck(atr) {
       + (failed.length ? " · " + failed.length + " coinde İlgi verisi alınamadı (" + failed.join(", ") + ")" : "")
       + (atrYok ? " · " + atrYok + " coinin oynaklığı alınamadı" : "") + prunedText());
   }).catch(function(e) {
-    msYaz("Kontrol başarısız. " + (e && e.message ? e.message : e));
+    msYaz("Kontrol başarısız: " + (e && e.message ? e.message : e));
   }).then(function() { lock(false); if (yasakBitis()) yasakYaz(); syncTab(); haberVer(); });
 }
 $("a_go").addEventListener("click", function() { moveCheck(true); });
