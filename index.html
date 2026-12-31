@@ -787,7 +787,7 @@ function emirBul(bad) {
   store(EMIR_KEY, emirBy);
 }
 /* Emir'den çıkanlar: ekranda görünmez, Karar sayfasının Kopyala metnine eklenir. Sönen coinler unutulmasın, sonuç yalnız kalanlardan hesaplanmasın.
-   Kayıt: emirBy'daki girişler + { s: coin, ct, cp: çıkış anı ve fiyatı (bilinmiyorsa null) }. En yeni CIKAN_N kayıt durur; "Her şeyi sıfırla" siler. */
+   Kayıt: emirBy'daki girişler + { s: coin, ct, cp: çıkış anı ve fiyatı (bilinmiyorsa null) }. En yeni CIKAN_N kayıt durur; "Her şeyi sıfırla" ve gece sıfırlaması siler. */
 var CIKAN_KEY = "emir_cikan_v1", CIKAN_N = 300;
 function cikanOku() { return dizi(CIKAN_KEY); }
 function cikanYaz(s) {
@@ -1090,6 +1090,21 @@ $("mclear").addEventListener("click", function() {
   renderMove();
 });
 
+/* ---- Gece sıfırlaması ---- Her gün 00:00 UTC'de (03:00 TSİ, günlük mumla aynı an) Adaylar, Karar ve Emir'den çıkanlar silinir; ayarlar ve ✕ süresi kalır.
+   GUN_KEY son sıfırlanan günü tutar: o saatte uygulama uyuyorsa ilk uyanışta yapılır. İlk çalışmada yalnızca gün yazılır. Tarama ya da kontrol sürüyorsa bitince yapılır.
+   Kayıt bir gün ilerideyse beklenir (telefon saati biraz ilerideyken sıfırlanmıştır, ikinci kez silinmesin). */
+var GUN_KEY = "gun_v1";
+function gunBak() {
+  var g = Math.floor(srvNow() / (24 * HOUR)), k = Number(restore(GUN_KEY, 0));
+  if (k === g || k === g + 1 || staleTab || mesgul()) return;
+  hizYaz(GUN_KEY, g);
+  if (!k || k > g) return;
+  hizListe = {}; watch = []; stayBy = {}; emirBy = {};
+  hizYaz(H_LISTE, hizListe); store(WATCH_KEY, watch); store(STAY_KEY, stayBy); store(EMIR_KEY, emirBy); store(CIKAN_KEY, []);
+  hizGerek = true; /* boşalan liste hemen yeniden taranır */
+  renderMove();
+}
+
 /* ---- Her şeyi sıfırla ---- Bu sayfanın bütün kayıtları silinir, ayarlar varsayılana döner, sayfa baştan açılır. Aynı adresteki bıçak uygulamasının kayıtlarına dokunulmaz. */
 $("sifirla").addEventListener("click", function() {
   if (mesgul()) return;
@@ -1172,11 +1187,13 @@ var sonTara = 0;
 function taramaYasi() { return Math.abs(Date.now() - sonTara); }
 function tamTara(elle) {
   if (mesgul()) return;
+  gunBak();
   if (yasakBitis()) { yasakYaz(); return; }
   sonTara = Date.now(); hizGerek = false;
   hizTara(elle).then(function() { if (yasakBitis()) { yasakYaz(); haberVer(); } else devamTara(); });
 }
 function otoBak() {
+  gunBak();
   if (yeniSurum && !document.hidden && $("settings").hidden && !mesgul()) { yeniSurum = false; location.reload(); return; }
   if (document.hidden || staleTab || !$("settings").hidden || mesgul() || (!hizGerek && taramaYasi() < (hizAyar.mum === 3 ? 1 : 3) * 60000)) return;
   tamTara(false);
@@ -1244,6 +1261,7 @@ fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
 btcCiz();
 hizKutular();
+gunBak();
 sayfaAc(["karar", "emir", "ahg"].indexOf(restore(SAYFA_KEY, "aday")) < 0 ? "aday" : "karar"); /* emir, ahg: eski sürümün kaydı */
 adayCiz();
 renderMove();
