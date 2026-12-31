@@ -63,14 +63,16 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
 .satir{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
 /* Karar kartı: parlak = coin ve girişten beri değişim, orta = şu anki sayılar, soluk = gerisi. inline-block, Kopyala'da tek satır kalsın diye */
-#kar .r{margin:0 -8px 8px;padding:7px 12px 8px;border:0;border-radius:12px;background:var(--yuzey)}
-#kar .line span{font-size:20px;font-weight:700}
-.sut{font-size:12px;line-height:1.5;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
+#kar .r{margin:0 0 8px;padding:7px 10px 8px;border:0;border-radius:12px;background:var(--yuzey)}
+#kar .line b,#kar .line span{font-size:18px;font-weight:700}
+.sut{font-size:13px;line-height:1.5;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sut > *{display:inline-block}
-.sut b{font-size:15px;font-weight:600;color:var(--yazi)}
-.uclu > *{width:30%}
-.uclu > * + *{width:32%;padding-left:9px;border-left:1px solid var(--cizgi)}
-.uclu > :nth-child(2){width:36%}
+.sut b{font-size:14px;font-weight:600;color:var(--yazi)}
+.uclu > *{width:32.5%}
+.uclu > * + *{width:30.5%;padding-left:7px;border-left:1px solid var(--cizgi)}
+.uclu > :nth-child(2){width:34.5%}
+.uclu > .iki{width:calc(67% + .28em)}
+.uclu > .iki + *{border-color:transparent}
 .uclu .simdi{font-size:14px;font-weight:600}
 .ara{margin-top:5px;padding-top:5px;border-top:1px solid var(--cizgi)}
 .up{color:var(--artis)}
@@ -910,8 +912,9 @@ function kararYaz() {
     d.appendChild(top);
     d.appendChild(el("div", "satir", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)));
     function yaz(v, cls) { return el("span", cls || "", v); }
-    d.appendChild(sutunlar("ara", [yaz("İlgi " + katText(oncekiP(i, h).ratio) + "x →"), el("b", "", katText(h.ratio) + "x"), yaz("\u2003Hızlanma"), el("b", "", siraYaz(s)[0])]));
-    d.appendChild(sutunlar("", [yaz("Oynaklık"), el("b", "", a && a.v !== null ? "%" + a.v.toFixed(2) : "–"), yaz("· Hacim"), el("b", "", milyon(x.turnover24h)), yaz("· AP"), el("b", "", milyon(x.openInterestValue))]));
+    function cift(ad, v, cls) { var e = yaz(ad + " ", cls); e.appendChild(el("b", "", v)); return e; }
+    d.appendChild(sutunlar("uclu ara", [cift("İlgi " + katText(oncekiP(i, h).ratio) + "x →", katText(h.ratio) + "x", "iki"), cift("Hızlanma", siraYaz(s)[0])]));
+    d.appendChild(sutunlar("uclu", [cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–"), cift("Hacim", milyon(x.turnover24h)), cift("AP", milyon(x.openInterestValue))]));
     var mum = AHG_MUM.map(function(m) { return ahgMum(s, m[1]); });
     d.appendChild(sutunlar("uclu ara", mum.map(function(o, k) {
       var e = yaz(AHG_MUM[k][0] + " "), v = yuzdeYaz(o ? (son / o.o - 1) * 100 : null);
