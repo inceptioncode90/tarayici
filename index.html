@@ -78,6 +78,8 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .uclu > :nth-child(2){width:30.5%}
 .uclu > .genis:nth-child(2){width:calc(58.5% + .28em)}
 .uclu .simdi{font-size:14px;font-weight:600}
+.vurgu{padding:1px 6px;border-radius:6px;background:var(--cizgi)}
+.yon{font-size:10px;font-style:normal;vertical-align:1px}
 .ara{margin-top:6px;padding-top:6px;border-top:1px solid var(--cizgi)}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
@@ -922,11 +924,17 @@ function kararYaz() {
     var hk = hizListe[s] ? hizListe[s].kat : [], hizla = cift("Hızlanma" + (hk.length > 1 ? " " + kisa(hk[hk.length - 2]) + "x →" : ""), siraYaz(s)[0]);
     hizla.className = "genis";
     d.appendChild(sutunlar("uclu ara", [cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x"), hizla]));
-    d.appendChild(sutunlar("uclu ara", [cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–"), cift("AP", milyon(x.openInterestValue)), cift("Hacim", milyon(x.turnover24h))]));
+    var oyn = cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–");
+    oyn.lastChild.className = "vurgu"; /* listenin sıralandığı sayı */
+    d.appendChild(sutunlar("uclu ara", [oyn, cift("AP", milyon(x.openInterestValue)), cift("Hacim", milyon(x.turnover24h))]));
     /* Son iki mum birlikte: önceki mumun açılışından şimdiye gerçek değişim. Yüzdeler toplanmaz, çarpılır (-37.5 ile +57.7 = -1.4) */
     d.appendChild(sutunlar("uclu ara", AHG_MUM.map(function(m) {
       var o = ahgMum(s, m[1]), e = yaz(m[0] + " "), v = yuzdeYaz(o && o.k !== null ? (son / o.o * (1 + o.k / 100) - 1) * 100 : null);
-      v.className += " simdi"; e.appendChild(v); return e;
+      v.className += " simdi"; e.appendChild(v);
+      /* ok: yalnızca süren ayın/haftanın/günün yönü (düşüp dönen ile hâlâ düşen ayrılsın) */
+      var y = o ? Number(((son / o.o - 1) * 100).toFixed(1)) : 0;
+      if (y) e.appendChild(el("i", "yon " + (y > 0 ? "up" : "down"), y > 0 ? " ▲" : " ▼"));
+      return e;
     })));
     $("kar").appendChild(d);
   });
