@@ -58,24 +58,24 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 .aday .line b{font-size:15px}
 .aday span{font-size:13px;font-weight:600}
 .line button{width:44px;height:44px;margin:-4px -14px -4px -6px;padding:0;border:0;background:none;color:var(--soluk);flex:none}
-/* Karar kartı: parlak = coin ve girişten beri değişim, orta = şu anki sayılar, soluk = gerisi. inline-block, Kopyala'da tek satır kalsın diye */
-#kar .r{margin:0 0 8px;padding:8px 10px 9px;border:0;border-radius:12px;background:var(--yuzey)}
+/* Karar kartı: üstte coin, giriş ve girişten beri değişim; altta iki sıra, üç hizalı sütun (soluk ad üstte, parlak sayı altta) */
+#kar .r{margin:0 0 8px;padding:10px 12px;border:0;border-radius:12px;background:var(--yuzey)}
 #kar .line b{font-size:15px}
 #kar .line span{font-size:14px;font-weight:600}
-.sut{font-size:13px;line-height:1.5;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
-.sut > *{display:inline-block}
-.sut b{font-size:14px;font-weight:600;color:var(--yazi)}
-#kar .line b{margin-right:0}
 #kar .line{gap:8px;align-items:baseline}
+#kar .line b{margin-right:0;white-space:nowrap}
 #kar .tip{vertical-align:1px}
-.giris{margin-right:auto;font-size:11px}
-.uclu > *{width:39.5%}
-.uclu > * + *{width:28%}
-.uclu > :nth-child(2){width:30.5%}
-.uclu .simdi{font-size:14px;font-weight:600}
-.vurgu{padding:1px 4px;border-radius:6px;background:var(--cizgi)}
+/* giriş coin adının yanında; sığmazsa adın altına iner */
+#kar .sol{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+#kar .giris{font-size:11px;line-height:16px;color:var(--soluk);white-space:nowrap}
+.uclu{display:grid;grid-template-columns:42fr 29fr 29fr;margin-top:7px;padding-top:6px;border-top:1px solid var(--cizgi);font-size:13px;line-height:20px;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
+.uclu > :last-child{text-align:right}
+.uclu small{display:block;font-size:11px;line-height:15px}
+.uclu b{font-size:14px;font-weight:600;color:var(--yazi)}
+.uclu b.up{color:var(--artis)}
+.uclu b.down{color:var(--dusus)}
+.vurgu{margin-left:-5px;padding:1px 5px;border-radius:6px;background:var(--cizgi)}
 .yon{font-size:10px;font-style:normal;vertical-align:1px}
-.ara{margin-top:6px;padding-top:6px;border-top:1px solid var(--cizgi)}
 .up{color:var(--artis)}
 .down{color:var(--dusus)}
 #adl:has(.r){padding:0 10px;border-radius:12px;background:var(--yuzey)}
@@ -618,10 +618,15 @@ function fiyatYaz(symbol, fiyat) {
   var x = tickers[symbol];
   return x ? fiyat.toFixed((String(x.lastPrice).split(".")[1] || "").length) : String(Number(fiyat.toPrecision(5)));
 }
-/* alt alta hizalı sütunlar; aradaki boşluk Kopyala metninde sütunları ayırır */
-function sutunlar(ad, l) {
-  var d = el("div", "sut " + ad);
-  l.forEach(function(e, i) { if (i) d.appendChild(document.createTextNode(" ")); d.appendChild(e); });
+/* Karar kartının bir sırası: her hücrede üstte ad, altta değer */
+function sira(l) {
+  var d = el("div", "uclu");
+  l.forEach(function(h) {
+    var e = el("div");
+    e.appendChild(el("small", "", h[0]));
+    h.slice(1).forEach(function(p) { e.appendChild(typeof p === "string" ? document.createTextNode(p) : p); });
+    d.appendChild(e);
+  });
   return d;
 }
 /* İki sayfayı da baştan çizer */
@@ -723,22 +728,22 @@ function kararYaz() {
     var i = interestBy[s], h = hotOf(s), a = atrTaze(s), son = Number(x.lastPrice), g = emirBy[s], top = cardTop(s);
     /* kart başında fiyatın yerine ilk girişten beri değişim; fiyatlar coin adının yanında */
     top.replaceChild(yuzdeYaz((son / g.p - 1) * 100), top.lastChild);
-    top.insertBefore(el("div", "sut giris", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)), top.lastChild);
+    var sol = el("div", "sol");
+    sol.appendChild(top.firstChild); sol.appendChild(document.createTextNode(" "));
+    sol.appendChild(el("div", "giris", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)));
+    top.insertBefore(sol, top.firstChild);
     d.appendChild(top);
-    function yaz(v, cls) { return el("span", cls || "", v); }
-    function cift(ad, v) { var e = yaz(ad + " "); e.appendChild(el("b", "", v)); return e; }
-    d.appendChild(el("div", "sut ara")).appendChild(cift("İlgi " + kisa(oncekiP(i, h).ratio) + "x →", kisa(h.ratio) + "x"));
-    var oyn = cift("Oynaklık", a && a.v !== null ? "%" + a.v.toFixed(2) : "–");
-    oyn.lastChild.className = "vurgu"; /* listenin sıralandığı sayı */
-    d.appendChild(sutunlar("uclu ara", [oyn, cift("Hacim", milyon(x.turnover24h))]));
+    d.appendChild(sira([
+      ["İlgi", kisa(oncekiP(i, h).ratio) + "x → ", el("b", "", kisa(h.ratio) + "x")],
+      ["Oynaklık", el("b", "vurgu", a && a.v !== null ? "%" + a.v.toFixed(2) : "–")], /* listenin sıralandığı sayı */
+      ["Hacim", el("b", "", milyon(x.turnover24h))]
+    ]));
     /* Son iki mum birlikte: önceki mumun açılışından şimdiye gerçek değişim. Yüzdeler toplanmaz, çarpılır (-37.5 ile +57.7 = -1.4) */
-    d.appendChild(sutunlar("uclu ara", AHG_MUM.map(function(m) {
-      var o = ahgMum(s, m[1]), e = yaz(m[0] + " "), v = yuzdeYaz(o && o.k !== null ? (son / o.o * (1 + o.k / 100) - 1) * 100 : null);
-      v.className += " simdi"; e.appendChild(v);
+    d.appendChild(sira(AHG_MUM.map(function(m) {
+      var o = ahgMum(s, m[1]), v = yuzdeYaz(o && o.k !== null ? (son / o.o * (1 + o.k / 100) - 1) * 100 : null);
       /* ok: yalnızca süren ayın/haftanın/günün yönü (düşüp dönen ile hâlâ düşen ayrılsın) */
       var y = o ? Number(((son / o.o - 1) * 100).toFixed(1)) : 0;
-      if (y) e.appendChild(el("i", "yon " + (y > 0 ? "up" : "down"), y > 0 ? " ▲" : " ▼"));
-      return e;
+      return [m[0], el("b", v.className, v.textContent)].concat(y ? el("i", "yon " + (y > 0 ? "up" : "down"), y > 0 ? " ▲" : " ▼") : []);
     })));
     $("kar").appendChild(d);
   });
@@ -984,9 +989,16 @@ function adayMetni() {
       .concat(devamDetay(s)).filter(Boolean).join(" · ");
   })).join("\n");
 }
+function kararMetni() {
+  return Array.from($("kar").querySelectorAll(".r")).map(function(d) {
+    return Array.from(d.children).map(function(sat) {
+      return Array.from(sat.children).map(function(h) { return h.firstElementChild && sat.className === "uclu" ? h.firstElementChild.textContent + " " + h.textContent.slice(h.firstElementChild.textContent.length) : h.textContent; }).join(sat.className === "uclu" ? " · " : " ");
+    }).join(" · ");
+  }).join("\n") || "Liste boş.";
+}
 function kopyaMetni(panel) {
   var bas = "Vadeli Tarayıcı · " + now() + "\n" + $("btc").innerText.trim() + "\n" + $("t_aday").textContent + " · " + $("t_karar").textContent;
-  return (bas + "\n" + (panel.id === "p_aday" ? adayMetni() : $("ks").textContent + "\n" + panel.innerText)).split("\n").map(function(x) { return x.trim(); })
+  return (bas + "\n" + (panel.id === "p_aday" ? adayMetni() : $("ks").textContent + "\n" + kararMetni())).split("\n").map(function(x) { return x.trim(); })
     .filter(Boolean).join("\n");
 }
 function kopyaEski(metin) {
