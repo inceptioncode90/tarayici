@@ -527,14 +527,14 @@ function tara(elle) {
 var WATCH_KEY = "takip_v1";
 var watch = dizi(WATCH_KEY);
 var tickers = {};
-/* stayBy[coin] = { t: verisi gelmeyen coin için bekleme sonu (dropDelisted), g: son bildirildiği tarama, r: o andaki İlgi, y: 1 yeniden yükseldi, 2 aynı hareket büyüyor }. g, r, y yalnızca bildirim içindir.
-   Coin İlgi'si Min. kat'ın altına inince listeden hemen çıkar; bildirim kaydı 2 saat durur: 3x çevresinde girip çıkan coin her seferinde bildirilmesin. */
+/* stayBy[coin] = { t: İlgi'nin barajı son geçtiği an + KAL, g: son bildirildiği tarama, r: o andaki İlgi, y: 1 yeniden yükseldi, 2 aynı hareket büyüyor }. g, r, y yalnızca bildirim içindir.
+   Coin İlgi'si Min. kat'ın altına inince listeden hemen çıkar; bildirim kaydı t'ye kadar durur: 3x çevresinde girip çıkan coin her seferinde bildirilmesin. */
 var STAY_KEY = "liste_sure_v1", HOUR = 3600000;
 var KAL = 2 * HOUR; /* verisi gelmeyen coinin son İlgi'si en çok bu kadar sayılır */
 /* İlgi geçmişi: 15 dakika öncesi ve bildirim için gerekir */
 var GECMIS = 2 * HOUR;
 var stayBy = nesne(STAY_KEY);
-function stayTemizle() { Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0 && !(stayBy[s].g > srvNow() - 2 * HOUR)) delete stayBy[s]; }); }
+function stayTemizle() { Object.keys(stayBy).forEach(function(s) { if (watch.indexOf(s) < 0 && !(stayBy[s].t > srvNow())) delete stayBy[s]; }); }
 stayTemizle();
 watch.forEach(function(s) { if (!stayBy[s] || !(stayBy[s].t > 0)) stayBy[s] = { t: srvNow() + KAL }; });
 store(STAY_KEY, stayBy);
