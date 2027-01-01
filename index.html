@@ -98,12 +98,12 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <section class="k k-aday"><h2>Adaylar</h2>
 <div class="f"><label for="h_sp">Spread</label><span>en çok</span><input id="h_sp" type="number" inputmode="decimal" step="any"><span>%</span></div>
 <div class="f"><label for="h_ap">Açık pozisyon</label><span>en az</span><input id="h_ap" type="number" inputmode="decimal" step="any"><span>M$</span></div>
+<div class="f"><label for="h_hac">24s hacim</label><span>en az</span><input id="h_hac" type="number" inputmode="decimal" step="any"><span>M$</span></div>
 <div class="f"><label for="ilMult"><b>İlgi<small>7 güne göre</small></b></label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5"><span>kat</span></div>
 </section>
 <section class="k k-karar"><h2>Karar</h2>
 <div class="f"><label for="h_mum"><b>Mum<small>oynaklık için</small></b></label><span></span><select id="h_mum"><option>3</option><option>5</option><option>15</option></select><span>dk</span></div>
 <div class="f"><label for="a_atr">Oynaklık</label><span>en az</span><input id="a_atr" type="number" inputmode="decimal" value="0" step="any"><span>%</span></div>
-<div class="f"><label for="a_hac">24s hacim</label><span>en az</span><input id="a_hac" type="number" inputmode="decimal" value="0" step="any"><span>M$</span></div>
 </section>
 <button id="sifirla" type="button">Her şeyi sıfırla</button>
 </div>
@@ -297,14 +297,16 @@ function spread(x) {
   return bid > 0 && ask >= bid ? (ask - bid) / ((ask + bid) / 2) * 100 : null;
 }
 
-/* ---- Ayarlar: mum (oynaklık için), Spread, açık pozisyon ---- */
-var H_AYAR = "hiz_ayar_v2", H_VARS = { mum: 5, sp: 0.1, ap: 0.5 };
+/* ---- Ayarlar: mum (oynaklık için), Spread, açık pozisyon, 24 saatlik hacim ---- */
+var H_AYAR = "hiz_ayar_v2", H_VARS = { mum: 5, sp: 0.1, ap: 0.5, hac: 1 };
 var ayar = ayarOku(), taraGerek = false;
 function nesne(k) { var v = restore(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
 function dizi(k) { var v = restore(k, []); return Array.isArray(v) ? v : []; }
 function kaydet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function ayarOku() {
-  var v = nesne(H_AYAR), o = {};
+  var v = nesne(H_AYAR), o = {}, eski = Number(nesne("ahg_ayar_v1").hac);
+  /* 24s hacim eskiden Karar ayarlarındaydı: oradaki sayı bir kez buraya taşınır */
+  if (v.hac === undefined && eski >= 0) { v.hac = eski; kaydet(H_AYAR, v); }
   Object.keys(H_VARS).forEach(function(k) { o[k] = v[k] === undefined ? H_VARS[k] : v[k]; });
   return o;
 }
@@ -395,7 +397,7 @@ function load() {
   });
 }
 
-/* ---- Tarama ---- Bütün USDT vadeli coinler: Spread ve Açık pozisyon elemesinden geçenlerin İlgi'si ölçülür. */
+/* ---- Tarama ---- Bütün USDT vadeli coinler: Spread, Açık pozisyon ve 24s hacim elemesinden geçenlerin İlgi'si ölçülür. */
 var failed = 0, failList = [], failBy = {}, noData = 0;
 
 /* list'teki her coine fn uygular, true dönenleri tutar; hata alanları sayar. */
@@ -415,8 +417,9 @@ function scan(list, title, fn) {
   });
 }
 
-var ORDER = ["sp", "oi", "il"];
-var NAMES = { sp: "Spread", oi: "Açık pozisyon", il: "İlgi" };
+function hacimYeter(x) { return !(Number(x.turnover24h) < ayar.hac * 1e6); }
+var ORDER = ["sp", "oi", "hac", "il"];
+var NAMES = { sp: "Spread", oi: "Açık pozisyon", hac: "24s hacim", il: "İlgi" };
 var steps = {
   sp: function(l) {
     var m = ayar.sp;
@@ -426,6 +429,7 @@ var steps = {
     var m = ayar.ap * 1e6;
     return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
   },
+  hac: function(l) { return Promise.resolve(l.filter(hacimYeter)); },
   /* İlgi (kayan 15 dk): son 15 dakikanın cirosu, coinin 7 günlük ortanca 15 dakikasının en az Min. kat'ı */
   il: function(l) {
     var mult = ilMult();
@@ -479,15 +483,16 @@ function tara(elle) {
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("hs").textContent = "Tarama: " + now() + " · " + sayi + " coin";
     $("s").textContent = log.join(" → ");
-    /* Listede duran, İlgi'si şu an barajın altında olan coinler çıkar.
+    /* Listede duran, İlgi'si ya da 24 saatlik hacmi şu an barajın altında olan coinler çıkar.
        Verisi alınamayanlar kalır. */
     var hits = {}, dropped = 0;
     list.forEach(function(x) { hits[x.symbol] = true; });
     watch.slice().forEach(function(s) {
-      if (hits[s] || failBy[s] || hotOf(s)) return;
+      var az = tickers[s] && !hacimYeter(tickers[s]);
+      if (hits[s] || (!az && (failBy[s] || hotOf(s)))) return;
       removeWatch(s, true); dropped++;
     });
-    if (dropped) $("s").textContent += " · " + dropped + " coin İlgi'si düştüğü için çıkarıldı";
+    if (dropped) $("s").textContent += " · " + dropped + " coin çıktı";
     /* bulunan coinler listeye kendiliğinden girer. */
     var added = 0, giris = srvNow(), silinen = silinenler();
     /* Listedeki coinin bildirimi ve süresi yalnızca İlgi'sine bakar: Spread ve AP sadece girişi eler. */
@@ -686,13 +691,11 @@ function yuzdeYaz(v) {
   v = Number(v.toFixed(1));
   return el("span", v > 0 ? "up" : v < 0 ? "down" : "", (v > 0 ? "+" : v < 0 ? "-" : "") + "%" + Math.abs(v).toFixed(Math.abs(v) < 100 ? 1 : 0));
 }
-/* Karar eşikleri: oynaklık (%) ve 24 saatlik hacim (M$). Birinin altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Verisi olmayan coin görünür. */
-var A_AYAR = "ahg_ayar_v1", A_KUTU = ["atr", "hac"], ahgEsik;
+/* Karar eşiği: oynaklık (%). Altında kalan coin yalnızca bu sayfada gizlenir, Emir'den çıkmaz. 0 = kapalı. Verisi olmayan coin görünür. */
+var A_AYAR = "ahg_ayar_v1", A_KUTU = ["atr"], ahgEsik;
 function ahgSayi(v) { v = Number(v); return v > 0 && isFinite(v) ? v : 0; }
 function ahgAyarOku() {
   var k = nesne(A_AYAR);
-  /* 24s hacim varsayılanı 1M$: hiç ayarlanmamış ya da 0 kalmışsa bir kez yazılır; sonra 0 yapılırsa 0 kalır */
-  if (!restore("ahg_hac_v1", 0)) { if (!ahgSayi(k.hac)) { k.hac = 1; kaydet(A_AYAR, k); } kaydet("ahg_hac_v1", 1); }
   ahgEsik = {};
   A_KUTU.forEach(function(a) { ahgEsik[a] = ahgSayi(k[a]); $("a_" + a).value = ahgEsik[a]; });
 }
@@ -710,9 +713,8 @@ function sartSurer(s) {
   return Number(tickers[s].lastPrice) > oncekiP(interestBy[s], hotOf(s)).p;
 }
 function ahgGorunur(s) {
-  var a = atrTaze(s), x = tickers[s];
-  if (a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr) return false; /* kartta yazan sayıyla kıyas */
-  return !x || !(Number(x.turnover24h) < ahgEsik.hac * 1e6);
+  var a = atrTaze(s);
+  return !(a && a.v !== null && Number(a.v.toFixed(2)) < ahgEsik.atr); /* kartta yazan sayıyla kıyas */
 }
 function milyon(v) { v = Number(v); return v >= 1e9 ? (v / 1e9).toFixed(1) + "Mr$" : v > 0 ? (v / 1e6).toFixed(v < 1e8 ? 1 : 0) + "M$" : "–"; }
 function kararListe() { return Object.keys(emirBy).filter(function(s) { return sartSurer(s) && ahgGorunur(s); }); }
@@ -937,7 +939,7 @@ $("sifirla").addEventListener("click", function() {
   if (mesgul()) return;
   if (!confirm("Bütün listeler silinsin, ayarlar varsayılana dönsün mü?")) return;
   staleTab = false;
-  [H_AYAR, WATCH_KEY, STAY_KEY, EMIR_KEY, ELLE_KEY, SAYFA_KEY, A_AYAR, "ahg_hac_v1"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+  [H_AYAR, WATCH_KEY, STAY_KEY, EMIR_KEY, ELLE_KEY, SAYFA_KEY, A_AYAR].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
   /* tarayıcı yenilemede kutuların eski değerini geri getirebilir: varsayılanlar kaydedilir */
   fields.forEach(function(id) { var e = $(id); e.value = e.defaultValue; });
   save();
@@ -1090,7 +1092,7 @@ window.tarayiciKopru = {
 };
 
 /* ---- Başlangıç ---- */
-try { ["ayar_v9", "hiz_ayar_v1", "hiz_silinen_v1", "defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_v4", "orijin_v5", "baraj_v1", "orijin_dusen_v1", "emir_cikan_v1", "karar_takip_v1", "hiz_liste_v1", "hiz_son_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
+try { ["ayar_v9", "hiz_ayar_v1", "hiz_silinen_v1", "defter_v1", "panel_v1", "orijin_7gun_v1", "katman_v1", "orijin_v3", "orijin_v4", "orijin_v5", "baraj_v1", "orijin_dusen_v1", "emir_cikan_v1", "karar_takip_v1", "hiz_liste_v1", "hiz_son_v1", "ahg_hac_v1"].forEach(function(k) { localStorage.removeItem(k); }); } catch (e) {} /* kaldırılan bölümlerin telefonda kalan kayıtları */
 load();
 fixLimits();
 /* açılışta liste çizilir ve kendiliğinden kontrol edilir */
