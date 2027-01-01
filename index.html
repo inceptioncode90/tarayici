@@ -251,7 +251,7 @@ function fetchJson(url) {
 var YASAK_KEY = "yasak_v1", YASAK_SURE = 10 * 60000;
 function yasakBitis() { var t = Number(restore(YASAK_KEY, 0)), k = t - Date.now(); return k > 0 && k <= YASAK_SURE ? t : 0; }
 function yasakMetni() { return "Bybit istek sınırı aşıldı, bekleniyor. Yeniden deneme: " + hhmm(yasakBitis()); }
-function yasakYaz() { $("hs").textContent = $("ks").textContent = "Veri alınamadı. " + yasakMetni(); $("s").textContent = $("ms").textContent = ""; }
+function yasakYaz() { $("hs").textContent = $("ks").textContent = "Veri alınamadı. " + yasakMetni(); $("s").textContent = $("ms").textContent = ""; kararYaz(); }
 /* Önce en son çalışan adres, olmazsa diğeri; istek sınırına takılırsa bekleyip 3 kez daha dener. */
 var goodHost = HOSTS[0];
 function get(path, attempt) {
@@ -466,7 +466,8 @@ function hizTara(elle) {
     });
     /* süresi dolan ve Bybit'ten kalkan çıkar; verisi gelmeyen kalır */
     Object.keys(hizListe).forEach(function(s) { if (!by[s] || (sonuc[s] && an - hizListe[s].son >= sure)) { delete hizListe[s]; cikan++; } });
-    hizYaz(H_LISTE, hizListe); hizYaz(ELLE_KEY, silinen); hizYaz(H_SON, bas);
+    hizYaz(H_LISTE, hizListe); hizYaz(ELLE_KEY, silinen);
+    if (!hatali) hizYaz(H_SON, bas); /* verisi gelmeyen coin varsa saat ilerlemez: sonraki tarama o araya da bakar */
     $("hs").textContent = "Tarama: " + now() + " · " + aday.length + " coin" + (giren ? " · " + giren + " girdi" : "") + (cikan ? " · " + cikan + " çıktı" : "") + (hatali ? " · " + hatali + " coinin verisi alınamadı" : "");
   }).catch(function(e) {
     $("hs").textContent = "Veri alınamadı: " + (e && e.message ? e.message : e);
@@ -811,9 +812,9 @@ A_KUTU.forEach(function(a) {
   });
 });
 window.addEventListener("storage", function(e) { if (e.key === A_AYAR) { ahgAyarOku(); kararYaz(); } });
-/* Karar'da yalnızca şartı şu an süren coin görünür: İlgi baraj üstünde ve 15 dakika öncekinden yüksek (ilgiArtiyor), fiyat da o andakinden yüksek. Bozulan gizlenir, Emir'den çıkmaz; düzelince ilk giriş fiyatıyla geri gelir. */
+/* Karar'da yalnızca şartı şu an süren coin görünür: İlgi baraj üstünde ve 15 dakika öncekinden yüksek (ilgiArtiyor), fiyat da o andakinden yüksek. Bozulan gizlenir, Emir'den çıkmaz; düzelince ilk giriş fiyatıyla geri gelir. İlgi HIZ_TAZE'den eskiyse de gizlenir: eski sayı şimdikiymiş gibi görünmesin. */
 function sartSurer(s) {
-  if (!tickers[s] || !ilgiArtiyor(s)) return false;
+  if (!tickers[s] || !ilgiArtiyor(s) || !(srvNow() - interestBy[s].at < HIZ_TAZE)) return false;
   return Number(tickers[s].lastPrice) > oncekiP(interestBy[s], hotOf(s)).p;
 }
 function ahgGorunur(s) {
@@ -1052,7 +1053,7 @@ $("sifirla").addEventListener("click", function() {
   if (mesgul()) return;
   if (!confirm("Bütün listeler silinsin, ayarlar varsayılana dönsün mü?")) return;
   staleTab = false;
-  [H_AYAR, H_LISTE, H_SON, WATCH_KEY, STAY_KEY, EMIR_KEY, ELLE_KEY, SAYFA_KEY, A_AYAR].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+  [H_AYAR, H_LISTE, H_SON, WATCH_KEY, STAY_KEY, EMIR_KEY, ELLE_KEY, SAYFA_KEY, A_AYAR, "ahg_hac_v1"].forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
   /* tarayıcı yenilemede kutuların eski değerini geri getirebilir: varsayılanlar kaydedilir */
   fields.forEach(function(id) { var e = $(id); e.value = e.defaultValue; });
   save();
