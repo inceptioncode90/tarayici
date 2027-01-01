@@ -96,9 +96,9 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 <div class="ust"><div id="ks" hidden></div><div id="btc"></div><button id="kopya" type="button">Kopyala</button></div>
 <div id="settings" hidden>
 <section class="k k-aday"><h2>Adaylar</h2>
-<div class="f"><label for="h_sp">Spread</label><span>en çok</span><input id="h_sp" type="number" inputmode="decimal" step="any"><span>%</span></div>
-<div class="f"><label for="h_ap">Açık pozisyon</label><span>en az</span><input id="h_ap" type="number" inputmode="decimal" step="any"><span>M$</span></div>
 <div class="f"><label for="h_hac">24s hacim</label><span>en az</span><input id="h_hac" type="number" inputmode="decimal" step="any"><span>M$</span></div>
+<div class="f"><label for="h_ap">Açık pozisyon</label><span>en az</span><input id="h_ap" type="number" inputmode="decimal" step="any"><span>M$</span></div>
+<div class="f"><label for="h_sp">Spread</label><span>en çok</span><input id="h_sp" type="number" inputmode="decimal" step="any"><span>%</span></div>
 <div class="f"><label for="ilMult"><b>İlgi<small>7 güne göre</small></b></label><span>en az</span><input id="ilMult" data-min="1" type="number" inputmode="decimal" value="3" step="0.5"><span>kat</span></div>
 </section>
 <section class="k k-karar"><h2>Karar</h2>
@@ -320,7 +320,7 @@ $("settings").addEventListener("change", function(e) {
   taraGerek = true; /* Ayarlar kapanınca yeniden taranır */
 });
 /* Oynaklık: ATR, son ATR_N kapanmış mumun gerçek aralığının (önceki kapanıştan sıçrama dahil) ortalaması, son kapanışın yüzdesi. Yalnızca Emir'deki coinler için istenir. Yön bildirmez; yalnızca bilgidir.
-   atrBy[coin] = { t: ölçüldüğü an, mum, v }. Mum yetmezse null. */
+   atrBy[coin] = { t: ölçüldüğü an, mum, v, son: son kapanmış mumun açılışı }. Mum yetmezse null. */
 var ATR_N = 12, atrBy = {};
 function atrOlc(k, mum) {
   var c = closedOf(k, mum * 60000), top = 0;
@@ -333,12 +333,15 @@ function atrOlc(k, mum) {
 }
 /* Taze oynaklık ölçümü; TAZE'den eskiyse null: eski sayı yeniymiş gibi görünmesin */
 function atrTaze(s) { var o = atrBy[s]; return o && srvNow() - o.t < TAZE ? o : null; }
-/* Her kontrolde Emir'deki coinlerin oynaklığını yeniden ölçer. Sonuç: verisi gelmeyen coin sayısı */
+/* Emir'deki coinlerin oynaklığını ölçer. Yeni mum kapanmadıysa sayı değişmez: istek atılmaz. Sonuç: verisi gelmeyen coin sayısı */
 function atrYenile() {
   var mum = ayar.mum, yok = 0;
   return pool(Object.keys(emirBy), PAR, function(s) {
+    var o = atrBy[s];
+    if (o && o.mum === mum && srvNow() < o.son + 2 * mum * 60000) { o.t = srvNow(); return; }
     return get(klinePath(s, mum, ATR_N + 2)).then(function(r) {
-      atrBy[s] = { t: srvNow(), mum: mum, v: atrOlc(r.list || [], mum) };
+      var k = closedOf(r.list || [], mum * 60000);
+      atrBy[s] = { t: srvNow(), mum: mum, v: atrOlc(r.list || [], mum), son: k.length ? Number(k[0][0]) : 0 };
     }).catch(function() { yok++; });
   }).then(function() { return yok; });
 }
@@ -397,7 +400,7 @@ function load() {
   });
 }
 
-/* ---- Tarama ---- Bütün USDT vadeli coinler: Spread, Açık pozisyon ve 24s hacim elemesinden geçenlerin İlgi'si ölçülür. */
+/* ---- Tarama ---- Bütün USDT vadeli coinler: 24s hacim, Açık pozisyon ve Spread tek istekle gelen fiyat listesinden elenir; İlgi coin başına istek harcar, o yüzden en sonda ve yalnızca kalanlar için ölçülür. */
 var failed = 0, failList = [], failBy = {}, noData = 0;
 
 /* list'teki her coine fn uygular, true dönenleri tutar; hata alanları sayar. */
@@ -418,7 +421,7 @@ function scan(list, title, fn) {
 }
 
 function hacimYeter(x) { return !(Number(x.turnover24h) < ayar.hac * 1e6); }
-var ORDER = ["sp", "oi", "hac", "il"];
+var ORDER = ["hac", "oi", "sp", "il"];
 var NAMES = { sp: "Spread", oi: "Açık pozisyon", hac: "24s hacim", il: "İlgi" };
 var steps = {
   sp: function(l) {
@@ -466,7 +469,7 @@ function tara(elle) {
   /* tarama sürerken ayar kilitli: yarıda değişen ayar sonucu bozmasın */
   lock(true, fields);
   $("hs").textContent = "Yükleniyor..."; $("s").textContent = "";
-  Promise.all([coinSet(), loadTickers()]).then(function(res) {
+  Promise.all([coinSet(), loadTickers(elle)]).then(function(res) {
     var coins = res[0], silinen = silinenler();
     if (!tickers.BTCUSDT || !coins.BTCUSDT) throw new Error("coin listesi eksik geldi");
     /* 1 günü dolmamış coinin İlgi'si hesaplanamaz (loadNorm) */
@@ -752,10 +755,14 @@ function kararCiz() { kararYaz(); ahgYukle(); }
 
 function hhmm(t) { return new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
 
-function loadTickers() {
+/* Fiyat listesi: bütün coinler tek istek. 30 saniyeden yeniyse yeniden istenmez (taramanın ardından gelen kontrol aynı listeyi kullanır); elle basılınca (zorla) hep istenir. */
+var tickAn = 0;
+function loadTickers(zorla) {
+  if (!zorla && tickAn && Math.abs(srvNow() - tickAn) < 30000) { adayCiz(); kararCiz(); return Promise.resolve(); }
   return get("/v5/market/tickers?category=linear").then(function(r) {
     tickers = {};
     (r.list || []).forEach(function(x) { tickers[x.symbol] = x; });
+    tickAn = srvNow();
     adayCiz(); kararCiz();
   });
 }
@@ -844,7 +851,7 @@ function btcBak() {
 }
 
 /* Kontrol: fiyatları, İlgi'yi ve Emir'deki coinlerin oynaklığını yeniler. */
-function moveCheck() {
+function moveCheck(elle) {
   if (mesgul()) return;
   if (yasakBitis()) { yasakYaz(); return; }
   btcBak();
@@ -854,7 +861,7 @@ function moveCheck() {
   /* veri gelmezse saat yazmaz, neyin alınamadığını söyler */
   var tickErr = false, atrYok = 0;
   /* coinSet: Emir'deki coin tipi için, saatte bir istek; gelmezse coin Emir'e sonraki kontrolde girer */
-  Promise.all([loadTickers().catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
+  Promise.all([loadTickers(elle).catch(function() { tickErr = true; }), coinSet().catch(function() {})]).then(function() {
     renderMove();
     msYaz("İlgi kontrol ediliyor...");
     return loadInterest(watch);
@@ -875,7 +882,7 @@ function moveCheck() {
     msYaz("Kontrol başarısız: " + (e && e.message ? e.message : e));
   }).then(function() { lock(false); if (yasakBitis()) yasakYaz(); syncTab(); haberVer(); });
 }
-$("a_go").addEventListener("click", function() { moveCheck(); });
+$("a_go").addEventListener("click", function() { moveCheck(true); });
 
 /* ---- Çıkanlar ----
    İlgi'si barajın altına inen coin çıkar. İlgi verisi alınamayan coin çıkarılmaz; tek istisna dropDelisted. */
