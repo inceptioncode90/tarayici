@@ -423,7 +423,8 @@ function scan(list, title, fn) {
   });
 }
 
-function hacimYeter(x) { return !(Number(x.turnover24h) < ayar.hac * 1e6); }
+/* pay: girişte yok, listede duran coinde TUT (1.2M$'da giren 0.96M$'ın altında çıkar) */
+function hacimYeter(x, pay) { return !(Number(x.turnover24h) < ayar.hac * 1e6 * pay - 1e-3); }
 var ORDER = ["hac", "oi", "sp", "il"];
 var NAMES = { sp: "Spread", oi: "Açık pozisyon", hac: "24s hacim", il: "İlgi" };
 var steps = {
@@ -435,7 +436,7 @@ var steps = {
     var m = ayar.ap * 1e6;
     return Promise.resolve(l.filter(function(x) { return Number(x.openInterestValue) >= m; }));
   },
-  hac: function(l) { return Promise.resolve(l.filter(hacimYeter)); },
+  hac: function(l) { return Promise.resolve(l.filter(function(x) { return hacimYeter(x, 1); })); },
   /* İlgi (kayan 15 dk): son 15 dakikanın cirosu, coinin 7 günlük ortanca 15 dakikasının en az Min. kat'ı */
   il: function(l) {
     var mult = ilMult();
@@ -489,12 +490,12 @@ function tara(elle) {
     if (failed) log.push(failed + " istekte veri alınamadı (" + failList.join(" | ") + ")");
     $("hs").textContent = "Tarama: " + now() + " · " + sayi + " coin";
     $("s").textContent = log.join(" → ");
-    /* Listede duran, İlgi'si çıkış barajının ya da 24 saatlik hacmi barajın altında olan coinler çıkar.
+    /* Listede duran, İlgi'si ya da 24 saatlik hacmi çıkış barajının (girişin TUT katı) altında olan coinler çıkar.
        Verisi alınamayanlar kalır. */
     var hits = {}, dropped = 0;
     list.forEach(function(x) { hits[x.symbol] = true; });
     watch.slice().forEach(function(s) {
-      var az = tickers[s] && !hacimYeter(tickers[s]);
+      var az = tickers[s] && !hacimYeter(tickers[s], TUT);
       if (hits[s] || (!az && (failBy[s] || hotOf(s)))) return;
       removeWatch(s, true); dropped++;
     });
