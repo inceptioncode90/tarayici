@@ -66,6 +66,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 #kar .line b{margin-right:0;white-space:nowrap}
 #kar .tip{vertical-align:1px}
 /* giriş coin adının yanında; sığmazsa adın altına iner */
+#kar .girten small{font-size:11px;font-weight:400;color:var(--soluk)}
 #kar .sol{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 #kar .giris{font-size:11px;line-height:16px;color:var(--soluk);white-space:nowrap}
 .uclu{display:grid;grid-template-columns:minmax(max-content,41fr) minmax(max-content,32fr) minmax(max-content,27fr);gap:2px 4px;margin-top:5px;padding-top:5px;border-top:1px solid var(--cizgi);font-size:12px;line-height:20px;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -730,7 +731,10 @@ function kararYaz() {
     var d = el("div", "r"), x = tickers[s];
     var i = interestBy[s], h = hotOf(s), a = atrTaze(s), son = Number(x.lastPrice), g = emirBy[s], top = cardTop(s);
     /* kart başında fiyatın yerine ilk girişten beri değişim; fiyatlar coin adının yanında */
-    top.replaceChild(yuzdeYaz((son / g.p - 1) * 100), top.lastChild);
+    var gir = el("span", "girten"); /* Grş: girişten beri */
+    gir.appendChild(el("small", "", "Grş "));
+    gir.appendChild(yuzdeYaz((son / g.p - 1) * 100));
+    top.replaceChild(gir, top.lastChild);
     var sol = el("div", "sol");
     sol.appendChild(top.firstChild); sol.appendChild(document.createTextNode(" "));
     sol.appendChild(el("div", "giris", "Giriş " + fiyatYaz(s, g.p) + " → " + x.lastPrice + " · " + gunSaat(g.t)));
