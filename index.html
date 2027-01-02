@@ -71,6 +71,7 @@ h2{font-size:13px;font-weight:600;color:var(--soluk);margin:12px 0 0}
 #kar .giris{font-size:11px;line-height:16px;color:var(--soluk);white-space:nowrap}
 .uclu{display:grid;grid-template-columns:minmax(max-content,41fr) minmax(max-content,32fr) minmax(max-content,27fr);gap:2px 4px;margin-top:5px;padding-top:5px;border-top:1px solid var(--cizgi);font-size:12px;line-height:20px;color:var(--soluk);font-variant-numeric:tabular-nums;white-space:nowrap}
 .uclu small{font-size:12px}
+.uclu div:nth-child(7){grid-column:1/-1} /* VWAP satırı */
 .uclu b{font-size:13px;font-weight:600;color:var(--yazi)}
 .uclu b.up{color:var(--artis)}
 .uclu b.down{color:var(--dusus)}
@@ -321,7 +322,7 @@ $("settings").addEventListener("change", function(e) {
   taraGerek = true; /* Ayarlar kapanınca yeniden taranır */
 });
 /* Oynaklık: ATR, son ATR_N kapanmış mumun gerçek aralığının (önceki kapanıştan sıçrama dahil) ortalaması, son kapanışın yüzdesi. Yalnızca Emir'deki coinler için istenir. Yön bildirmez; yalnızca bilgidir.
-   atrBy[coin] = { t: ölçüldüğü an, mum, v, son: son kapanmış mumun açılışı }. Mum yetmezse null. */
+   atrBy[coin] = { t: ölçüldüğü an, mum, v, son: son kapanmış mumun açılışı, gun, vwap }. Mum yetmezse null. */
 var ATR_N = 12, atrBy = {};
 function atrOlc(k, mum) {
   var c = closedOf(k, mum * 60000), top = 0;
@@ -332,6 +333,13 @@ function atrOlc(k, mum) {
   }
   return top / ATR_N / Number(c[0][4]) * 100;
 }
+/* VWAP: bugünün (00:00 UTC = 03:00 TSİ'den beri) cirosu ÷ işlem adedi, açık mum dahil; yani bugün el değiştiren coinlerin ortalama fiyatı. Oynaklıkla aynı istekten hesaplanır, yeni mum kapandıkça yenilenir. Yalnızca bilgidir. */
+function gunBasi() { return Math.floor(srvNow() / (24 * HOUR)) * 24 * HOUR; }
+function vwapOlc(k, gun) {
+  var ciro = 0, adet = 0;
+  k.forEach(function(c) { if (Number(c[0]) >= gun) { adet += Number(c[5]); ciro += Number(c[6]); } });
+  return adet > 0 ? ciro / adet : null;
+}
 /* Taze oynaklık ölçümü; TAZE'den eskiyse null: eski sayı yeniymiş gibi görünmesin */
 function atrTaze(s) { var o = atrBy[s]; return o && srvNow() - o.t < TAZE ? o : null; }
 /* Emir'deki coinlerin oynaklığını ölçer. Yeni mum kapanmadıysa sayı değişmez: istek atılmaz. Sonuç: verisi gelmeyen coin sayısı */
@@ -340,9 +348,10 @@ function atrYenile() {
   return pool(Object.keys(emirBy), PAR, function(s) {
     var o = atrBy[s];
     if (o && o.mum === mum && srvNow() < o.son + 2 * mum * 60000) { o.t = srvNow(); return; }
-    return get(klinePath(s, mum, ATR_N + 2)).then(function(r) {
+    var gun = gunBasi(), bugun = Math.floor((srvNow() - gun) / (mum * 60000)) + 1; /* bugünün mum sayısı, açık mum dahil */
+    return get(klinePath(s, mum, Math.max(ATR_N + 2, bugun + 1))).then(function(r) {
       var k = closedOf(r.list || [], mum * 60000);
-      atrBy[s] = { t: srvNow(), mum: mum, v: atrOlc(r.list || [], mum), son: k.length ? Number(k[0][0]) : 0 };
+      atrBy[s] = { t: srvNow(), mum: mum, v: atrOlc(r.list || [], mum), son: k.length ? Number(k[0][0]) : 0, gun: gun, vwap: vwapOlc(r.list || [], gun) };
     }).catch(function() { yok++; });
   }).then(function() { return yok; });
 }
@@ -750,9 +759,16 @@ function kararYaz() {
       /* ok: yalnızca süren ayın/haftanın/günün yönü (düşüp dönen ile hâlâ düşen ayrılsın) */
       var y = o ? Number(((son / o.o - 1) * 100).toFixed(1)) : 0;
       return [m[0], el("b", v.className, v.textContent)].concat(y ? el("i", "yon " + (y > 0 ? "up" : "down"), y > 0 ? " ▲" : " ▼") : []);
-    }))));
+    })).concat([vwapHucre(s, a, son)])));
     $("kar").appendChild(d);
   });
+}
+/* Kartın son satırı: VWAP ve fiyatın ona uzaklığı. Dünün VWAP'ı gösterilmez */
+function vwapHucre(s, a, son) {
+  var v = a && a.gun === gunBasi() ? a.vwap : null;
+  if (!v) return ["VWAP", el("b", "", "–")];
+  var f = Number(((son / v - 1) * 100).toFixed(1));
+  return ["VWAP", el("b", "", fiyatYaz(s, v)), " · fiyat ", el("b", f > 0 ? "up" : f < 0 ? "down" : "", f ? "%" + Math.abs(f).toFixed(1) + (f > 0 ? " üstünde" : " altında") : "aynı")];
 }
 function kararCiz() { kararYaz(); ahgYukle(); }
 
